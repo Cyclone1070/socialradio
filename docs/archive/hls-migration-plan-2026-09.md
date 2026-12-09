@@ -1,8 +1,14 @@
 # Archived: HLS Radio Streaming Migration & TDD Implementation Plan
 
-Moved out of `plan.md` on 2026-09-30 to keep the working plan focused. All phases in this
+**Status: historical, completed. Current runtime contract: [../architecture.md](../architecture.md).**
+
+Paths and file references below describe the pre-migration tree; some no longer
+exist. Use the current architecture doc for today's layout.
+
+Moved out of the working plan on 2026-09-30 to keep the plan focused. All phases in this
 document were completed; the verification summary at the end predates the MinIO archive and
-the FK column rename, and is superseded by the current `plan.md`.
+the FK column rename. The current `plan.md` no longer exists; completed implementation logs
+are in this archive.
 
 # HLS Radio Streaming Migration & TDD Implementation Plan
 
@@ -13,7 +19,7 @@ the FK column rename, and is superseded by the current `plan.md`.
 SocialRadio is an AI-powered radio backend that turns Reddit conversations into live call-in talk radio channels. It scrapes Reddit, clusters posts into topics, generates multi-speaker dialogue with an LLM, synthesizes speech with Microsoft Edge Neural TTS, and broadcasts the audio.
 
 ### 1.1 The Problem with the Current Architecture
-The current architecture delivers radio using **Icecast** fed by a **Liquidsoap** daemon (`liquidsoap/radio.liq`, `deployment/docker/icecast`):
+The pre-migration architecture delivered radio using **Icecast** fed by a **Liquidsoap** daemon (the old `liquidsoap/radio.liq` and Icecast deployment directory):
 
 | Bottleneck | Current Icecast + Liquidsoap Mechanics | Architectural Consequence |
 |---|---|---|
@@ -267,10 +273,10 @@ Every business rule, queue constraint, idle mechanic, and protocol invariant acr
 | Rule ID | Rule Name | Specification | Location in Repo |
 |---|---|---|---|
 | **I-1** | **Idle Threshold** | Idle threshold is configured via `IDLE_TIMEOUT_SECONDS`. Production default is 600s (10 minutes). Docker test environment is 3s. | `liquidsoap/radio.liq:14`, `docker-compose.yml:140`, `08-broadcast.sh:130` |
-| **I-2** | **Idle Detection Trigger** | The channel has had zero active listeners for longer than the idle threshold (quiet period exceeds 10 minutes; `now - lastActiveAt > IDLE_TIMEOUT_SECONDS`). | `radio.liq:71`, `docs/architecture-guidelines.md:33` |
+| **I-2** | **Idle Detection Trigger** | The channel has had zero active listeners for longer than the idle threshold (quiet period exceeds 10 minutes; `now - lastActiveAt > IDLE_TIMEOUT_SECONDS`). | `radio.liq:71`, `docs/architecture.md` (idle-freeze rule) |
 | **I-3** | **Idle Generation Pause** | While a channel is idle, background `bufferAhead`, LLM script generation (`src/script`), and TTS synthesis (`src/voice`) are **completely paused**. | `radio.liq:74`, `src/channel/README.md:50` |
 | **I-4** | **Countdown Interruption** | A listener connects while the idle countdown is still ticking (within the 10-minute window; `now - lastActiveAt <= IDLE_TIMEOUT_SECONDS`). The countdown is canceled, `lastActiveAt` resets to `now`, and playback proceeds without interruption. | `08-broadcast.sh:120-125` |
-| **I-5** | **Post-Idle Instant Wakeup** | A listener reconnects after the station has been silent and paused (quiet period exceeded 10 minutes; `now - lastActiveAt > IDLE_TIMEOUT_SECONDS`). The stream **resumes seamlessly from where the playhead was left off**. Zero unplayed content is skipped or wasted. | `docs/architecture-guidelines.md:34`, `08-broadcast.sh:135-141` |
+| **I-5** | **Post-Idle Instant Wakeup** | A listener reconnects after the station has been silent and paused (quiet period exceeded 10 minutes; `now - lastActiveAt > IDLE_TIMEOUT_SECONDS`). The stream **resumes seamlessly from where the playhead was left off**. Zero unplayed content is skipped or wasted. | `docs/architecture.md` (idle-freeze rule), `08-broadcast.sh:135-141` |
 
 ---
 
@@ -306,7 +312,7 @@ Every business rule, queue constraint, idle mechanic, and protocol invariant acr
 
 | Rule ID | Rule Name | Specification | Location in Repo |
 |---|---|---|---|
-| **S-1** | **4-Step Dialogue Structure** | Call-in talk scripts model a radio talk show across 4 steps: (1) Host Intro & Hook, (2) Caller Details, (3) Room Debate & Gap Angles, (4) Quick Drop & Reset. | `docs/script-structure.md:7-63` |
+| **S-1** | **4-Step Dialogue Structure** | Call-in talk scripts model a radio talk show across 4 steps: (1) Host Intro & Hook, (2) Caller Details, (3) Room Debate & Gap Angles, (4) Quick Drop & Reset. | `docs/script-format.md` (current format; the old four-step design is historical) |
 | **S-2** | **Speaker Voice Map** | Voices are strictly mapped to Edge Neural TTS models:<br/>• Dave (Host) -> `en-US-GuyNeural`<br/>• Sarah (Co-Host) -> `en-US-JennyNeural`<br/>• Caller -> `en-AU-NatashaNeural` | `src/voice/audio.service.ts:9-13` |
 | **S-3** | **Storage Blob Format** | Synthesized audio is concatenated and uploaded to S3/MinIO at key `audio/talk-<uuid>.mp3` with content type `audio/mpeg` and size greater than 10 KB. | `src/voice/audio.service.ts:65-75`, `07-ai-storage.sh:50` |
 
@@ -567,7 +573,7 @@ All tests use **deterministic database timestamp backdating** (`psql_run -c "UPD
 * Remove legacy `/next-track` handler and unused Liquidsoap DTOs.
 
 #### Cycle 7.3: Documentation & Guide Alignment
-* Update `docs/architecture-guidelines.md` (remove Icecast/Liquidsoap rules; document HLS).
+* Update `docs/architecture.md` (remove Icecast/Liquidsoap rules; document HLS).
 * Update `src/channel/README.md` and `deployment/tests/README.md`.
 
 #### Cycle 7.4: Full End-to-End Regression Verification Gate

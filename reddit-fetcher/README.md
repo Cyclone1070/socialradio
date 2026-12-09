@@ -1,8 +1,10 @@
 # reddit-fetcher
 
-Small HTTP service that renders Reddit pages in browserless and returns posts and
-comments for the socialradio backend. Reddit blocks anonymous `.json`, so every
-endpoint reads the rendered DOM instead.
+Small HTTP service that returns Reddit posts and comments for the socialradio
+backend. The default path renders pages in browserless and reads the DOM; an
+experimental server-rendered embed path is available behind
+`REDDIT_EMBED_COMMENTS=true`. Reddit blocks anonymous `.json`, so neither path
+uses it.
 
 ## Endpoints
 
@@ -19,6 +21,8 @@ endpoint reads the rendered DOM instead.
 | `BROWSERLESS_WS_URL` | Playwright WebSocket endpoint, e.g. `ws://localhost:4000/playwright?timeout=300000` |
 | `PORT` | HTTP port (defaults to 3000) |
 | `LOG_LEVEL` | Pino level (defaults to `info`) |
+| `REDDIT_EMBED_COMMENTS` | `true` tries the experimental embed before Chromium; default `false` |
+| `REDDIT_COMMENT_SOFT_CAP` | Early-stop comment cap once the word guard is met; default `250` |
 
 ## Commands
 
@@ -34,9 +38,9 @@ npm run gate     # prettier + eslint + tsc + jest
 | File | Responsibility |
 | --- | --- |
 | `src/browser-session.ts` | Browserless connection, per-subreddit context cache, reconnect policy, `evaluateSafely` |
-| `src/scraper.ts` | Endpoints: top posts, existence, comments; continuation orchestration |
+| `src/scraper.ts` | Top posts, existence, comments; continuation orchestration |
 | `src/app.ts`, `src/server.ts` | Express routes and process startup |
-| `src/pacer.ts` | Per-host request pacing |
+| `src/pacer.ts` | Per-key (subreddit) serialization plus a global concurrency cap and random delay |
 | `src/dom.ts` | Page scripts injected with `page.evaluate`; must stay import-free (ESLint enforces it) |
 | `src/comments.ts` | Comment parsing, reparenting, cap and dedupe |
 | `src/comment-collection.ts` | Expansion loop: batch clicks, growth waits, deadline |

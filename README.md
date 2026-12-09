@@ -16,7 +16,7 @@ requests, and the audio is static files served from object storage.
 
 | Path | What it is |
 |---|---|
-| `src/content` | Reddit acquisition: the page walk, dedup, the word-count guard, the scrape lease |
+| `src/content` | Reddit acquisition: scrape jobs, the fetcher client, dedup, the word-count guard, the scrape lease |
 | `src/channel` | Stations, the queue, the playhead, the HLS manifest, topic clustering |
 | `src/script` | Two-stage call-in script generation (LLM) |
 | `src/voice` | HTTP client for the speech service |
@@ -26,7 +26,7 @@ requests, and the audio is static files served from object storage.
 | `reddit-fetcher/` | Sidecar: browserless, reddit browsing, the pacing queue |
 | `voice-service/` | Sidecar: TTS engine, voice casting, concatenation, measured duration |
 | `deployment/` | Docker compose, the Tier 1 mocks, the test suites |
-| `docs/` | Architecture rules, the multi-instance audit, the script blueprint |
+| `docs/` | Start at `docs/README.md`: architecture, script format, Reddit, TTS, operations |
 
 ## Running it
 
@@ -86,9 +86,13 @@ availability, not a broken contract.
 
 ## Docs
 
-- [docs/gaps.md](docs/gaps.md) — what the product still needs, and what each gap blocks
-- [docs/architecture-guidelines.md](docs/architecture-guidelines.md) — placement rules, and the guardrails `src/architecture.spec.ts` enforces
-- [docs/scaling.md](docs/scaling.md) — running more than one instance: what is shared, what was fixed, the fetcher's pacing rule
-- [docs/script-structure.md](docs/script-structure.md) — the four-step call-in segment and the hook rules
-- [plan.md](plan.md) — the working log: what was fixed, why, and what is parked
-- [docs/archive/](docs/archive/) — completed plans, kept for the reasoning
+Start at [docs/README.md](docs/README.md). It has the current decisions and a task → doc map.
+
+- [docs/architecture.md](docs/architecture.md) — placement rules and the guardrails `src/architecture.spec.ts` enforces
+- [docs/script-format.md](docs/script-format.md) — the three-voice, four-stage call-in segment
+- [docs/reddit.md](docs/reddit.md) — the fetcher contract, embed flag, and one-fetcher rule
+- [docs/tts/README.md](docs/tts/README.md) — production Edge TTS vs the Late Line experiments
+- [docs/tts/gpu-runbook.md](docs/tts/gpu-runbook.md) — Modal/RunPod/L4 costs and deployment shape
+- [docs/operations/scaling.md](docs/operations/scaling.md) — multi-instance safety and deadlines
+- [docs/operations/roadmap.md](docs/operations/roadmap.md) — what is still missing and what each gap blocks
+- [docs/archive/](docs/archive/README.md) — completed plans and superseded research
