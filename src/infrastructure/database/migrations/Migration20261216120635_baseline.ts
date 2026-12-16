@@ -1,6 +1,6 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261216114411 extends Migration {
+export class Migration20261216120635_baseline extends Migration {
   override async up(): Promise<void> {
     this.addSql(
       `create table "break_liner" ("id" uuid not null default gen_random_uuid(), "text" varchar(255) not null, "file_path" varchar(255) not null, "duration_seconds" real not null, "created_at" timestamptz not null default now(), constraint "break_liner_pkey" primary key ("id"), constraint break_liner_duration_positive check (duration_seconds > 0));`,
@@ -21,6 +21,19 @@ export class Migration20261216114411 extends Migration {
     );
     this.addSql(
       `alter table "music_track" add constraint "music_track_file_path_unique" unique ("file_path");`,
+    );
+
+    this.addSql(
+      `create table "scrape_job" ("id" uuid not null default gen_random_uuid(), "dedupe_key" varchar(255) not null, "subreddit" varchar(255) not null, "state" varchar(20) not null default 'queued', "attempts" int not null default 0, "requested_at" timestamptz not null default now(), "run_at" timestamptz not null default now(), "leased_until" timestamptz null, "lease_owner" varchar(255) null, "started_at" timestamptz null, "finished_at" timestamptz null, "last_error" text null, "created_at" timestamptz not null default now(), constraint "scrape_job_pkey" primary key ("id"), constraint scrape_job_state_check check (state in ('queued', 'running', 'done', 'failed')));`,
+    );
+    this.addSql(
+      `create unique index "scrape_job_active_dedupe" on "scrape_job" ("dedupe_key") where state in ('queued', 'running');`,
+    );
+    this.addSql(
+      `create index "scrape_job_state_run_at_index" on "scrape_job" ("state", "run_at");`,
+    );
+    this.addSql(
+      `create index "scrape_job_leased_until_index" on "scrape_job" ("leased_until");`,
     );
 
     this.addSql(
@@ -165,6 +178,8 @@ export class Migration20261216114411 extends Migration {
     this.addSql(`drop table if exists "jingle" cascade;`);
 
     this.addSql(`drop table if exists "music_track" cascade;`);
+
+    this.addSql(`drop table if exists "scrape_job" cascade;`);
 
     this.addSql(`drop table if exists "subreddit" cascade;`);
 

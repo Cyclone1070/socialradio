@@ -4,7 +4,7 @@ import {
   BreakLinerSegmentSchema,
 } from './channel.schema';
 import { MusicTrackSchema, JingleSchema } from './media.schema';
-import { SubredditSchema } from './content.schema';
+import { ScrapeJobSchema, SubredditSchema } from './content.schema';
 import { UserSchema } from './user.schema';
 import * as allSchemas from './index';
 
@@ -148,6 +148,23 @@ describe('EntitySchema Database Constraint Specifications', () => {
   });
 
   describe('Content & User Schemas', () => {
+    it('enforces the scrape job state check and queue indexes', () => {
+      const checkNames = (ScrapeJobSchema.meta.checks ?? []).map((c) => c.name);
+      expect(checkNames).toContain('scrape_job_state_check');
+      expect(ScrapeJobSchema.meta.properties.dedupeKey.accessor).toBe(true);
+      expect(ScrapeJobSchema.meta.properties.state.accessor).toBe(true);
+      expect(ScrapeJobSchema.meta.properties.leaseOwner.accessor).toBe(true);
+
+      const indexes = ScrapeJobSchema.meta.indexes ?? [];
+      const activeDedupe = indexes.find(
+        (index) => index.name === 'scrape_job_active_dedupe',
+      );
+      expect(activeDedupe?.expression).toContain(
+        "where state in ('queued', 'running')",
+      );
+      expect(indexes).toHaveLength(3);
+    });
+
     it('enforces non-empty name and valid comment order checks on SubredditSchema', () => {
       const checkNames = (SubredditSchema.meta.checks ?? []).map((c) => c.name);
       expect(checkNames).toContain('subreddit_name_not_empty');
