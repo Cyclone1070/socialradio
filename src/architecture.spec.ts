@@ -697,7 +697,26 @@ describe('Rule 8: registered schemas match injected repositories', () => {
 });
 
 describe('Rule 9: persistence goes through the ORM', () => {
-  it('production code does not open connections or write raw SQL', () => {
+  const RAW_SQL_ALLOWLIST = new Set(['content/scrape-queue.service.ts']);
+  const RAW_SQL_CALL =
+    /\b(?:em|entityManager|manager|connection)\s*\.\s*execute\b/;
+
+  function rawSqlCallOffenders(
+    files: Array<{ file: string; source: string }>,
+  ): string[] {
+    const offenders: string[] = [];
+
+    for (const { file, source } of files) {
+      if (RAW_SQL_ALLOWLIST.has(file)) continue;
+      source.split('\n').forEach((line, index) => {
+        if (RAW_SQL_CALL.test(line)) offenders.push(`${file}:${index + 1}`);
+      });
+    }
+
+    return offenders;
+  }
+
+  it('production code does not open connections or use raw query-builder SQL', () => {
     const offenders: string[] = [];
 
     for (const file of productionFiles(rootSrcDir)) {
@@ -710,6 +729,30 @@ describe('Rule 9: persistence goes through the ORM', () => {
     }
 
     expect(offenders).toEqual([]);
+  });
+
+  it('confines handwritten SQL to the scrape queue service', () => {
+    const files = productionFiles(rootSrcDir).map((file) => ({
+      file: relative(file),
+      source: fs.readFileSync(file, 'utf-8'),
+    }));
+
+    expect(rawSqlCallOffenders(files)).toEqual([]);
+  });
+
+  it('reports a raw SQL call outside the allowlist, so the allowlist is really enforced', () => {
+    expect(
+      rawSqlCallOffenders([
+        {
+          file: 'content/scrape-queue.service.ts',
+          source: "await this.em.execute('select 1');",
+        },
+        {
+          file: 'content/other.service.ts',
+          source: "await this.em.execute('select 1');",
+        },
+      ]),
+    ).toEqual(['content/other.service.ts:1']);
   });
 });
 

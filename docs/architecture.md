@@ -3,7 +3,7 @@
 This is the placement and runtime contract for SocialRadio. It is a summary of
 the rules enforced by `src/architecture.spec.ts`; if they disagree, the spec wins.
 
-Last verified: **2026-12-09**.
+Last verified: **2026-12-16**.
 
 ## Runtime shape
 
@@ -70,13 +70,19 @@ scrape-worker (same app image, no HTTP port)
 | 6 | Entity files are plain objects; no ORM decorators |
 | 7 | Entity Date getters clone; array getters do not leak mutable references |
 | 8 | Registered schemas match injected repositories |
-| 9 | Persistence goes through the ORM; no raw connection or SQL |
+| 9 | Persistence goes through the ORM; no raw connections or query-builder SQL fragments. Handwritten SQL is confined to `src/content/scrape-queue.service.ts` (`em.execute`) for atomic queue and lease operations, and generated migrations. |
 | 10 | No `as unknown as` in production code |
 
 Every spec file is named after the implementation file it tests. A suite may not
 outlive its subject. Four declared area specs are the exception: this file, the ORM
 entity mapping, the schema snapshot, and the schema-directory suite. The spec file
 is the authority, not this table.
+
+Every table—including tables queried through the scrape queue's rare handwritten
+SQL—must be mapped by an `EntitySchema` so migration generation and the schema
+snapshot see it. The scrape queue is the only production file allowed to call
+`em.execute`; new raw-SQL persistence needs a deliberate allowlist change here and
+a matching schema mapping.
 
 ## HLS and the lazy playhead
 
