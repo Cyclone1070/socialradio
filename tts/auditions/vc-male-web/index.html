@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wide-range male targets — Jett, Neufeld, Greenman</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#0f1215; --panel:#171b20; --panel-2:#13171b; --line:#2b3239;
+    --ink:#e8ecef; --muted:#9aa4ad; --accent:#e6b45e; --good:#8dd6a8; --radius:14px;
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:linear-gradient(180deg,#12161a 0,#0f1215 340px); color:var(--ink); font:16px/1.6 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  a { color:var(--accent); text-underline-offset:3px; }
+  a:hover { color:#f2cf91; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
+  .skip { position:absolute; inset-inline-start:-9999px; inset-block-start:12px; z-index:20; background:var(--accent); color:#1b1407; padding:8px 12px; border-radius:8px; font-weight:700; }
+  .skip:focus { inset-inline-start:12px; }
+  header, main, footer { width:min(100% - 32px, 1040px); margin-inline:auto; }
+  header { padding:36px 0 8px; }
+  .eyebrow { margin:0 0 10px; color:var(--accent); font-size:.78rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+  h1 { margin:0 0 12px; font-size:clamp(2rem, 5.6vw, 3.35rem); line-height:1.04; letter-spacing:-.04em; }
+  h2 { margin:36px 0 12px; font-size:1.35rem; letter-spacing:-.015em; }
+  h3 { margin:0; font-size:1.4rem; letter-spacing:-.02em; }
+  .lede { max-width:78ch; margin:0 0 14px; color:var(--muted); font-size:1.04rem; }
+  .topbar { display:flex; flex-wrap:wrap; gap:7px 18px; align-items:center; margin:14px 0 4px; color:var(--muted); font-size:.84rem; }
+  .topbar a { color:var(--muted); }
+  .topbar a:hover { color:var(--accent); }
+  main { padding:8px 0 44px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px; box-shadow:0 14px 40px rgba(0,0,0,.16); }
+  .summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:20px 0 8px; }
+  .summary div { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel-2); }
+  .summary span { display:block; color:var(--muted); font-size:.7rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
+  .summary strong { display:block; margin:4px 0 2px; font-size:1.35rem; letter-spacing:-.03em; }
+  .summary em { color:var(--muted); font-size:.74rem; font-style:normal; }
+  .source-card { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr); gap:20px; align-items:start; }
+  .source-card h3 { margin-bottom:10px; }
+  .source-card .row-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:6px; font-size:.86rem; }
+  .source-card p { margin:0; }
+  .transcript { margin:0; padding:2px 0 2px 12px; border-inline-start:3px solid var(--accent); color:var(--ink); font-size:.93rem; }
+  .targets { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 26rem),1fr)); gap:16px; margin-top:14px; }
+  .target { background:var(--panel-2); }
+  .target-head { display:flex; justify-content:space-between; gap:14px; align-items:flex-start; }
+  .tag { margin:0 0 3px; color:var(--accent); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+  .engine { margin:4px 0 0; color:var(--muted); font-size:.78rem; }
+  .score { text-align:right; color:var(--muted); font-size:.68rem; line-height:1.3; flex:0 1 auto; }
+  .score .big { display:block; color:var(--ink); font-size:1.55rem; font-weight:800; letter-spacing:-.03em; line-height:1; }
+  .blurb { margin:10px 0 12px; color:var(--muted); font-size:.88rem; }
+  audio { display:block; inline-size:100%; block-size:40px; margin:0 0 10px; }
+  .audios { display:grid; gap:10px; margin-bottom:12px; }
+  .audio-row { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--bg); }
+  .row-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:7px; font-size:.82rem; color:var(--muted); }
+  .row-head strong { color:var(--ink); }
+  .row-head a { font-size:.7rem; }
+  .wav { display:inline-flex; align-items:center; min-height:26px; padding:1px 8px; border:1px solid var(--line); border-radius:999px; color:var(--accent); font-size:.68rem; font-weight:700; letter-spacing:.06em; text-decoration:none; text-transform:uppercase; }
+  .wav:hover { border-color:var(--accent); }
+  .target audio { margin-bottom:0; }
+  .stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin:0; }
+  .stats div { border:1px solid var(--line); border-radius:9px; padding:9px 10px; background:var(--panel); }
+  .stats dt { color:var(--muted); font-size:.62rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
+  .stats dd { margin:3px 0 0; font-size:1.02rem; font-weight:750; letter-spacing:-.02em; }
+  .stats dd span { display:block; margin-top:2px; color:var(--muted); font-size:.63rem; font-weight:400; letter-spacing:0; line-height:1.25; }
+  .why { margin:12px 0 0; padding-inline-start:20px; color:var(--muted); }
+  .why li { margin:8px 0; }
+  .why strong { color:var(--ink); }
+  .more { margin-top:12px; border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel-2); }
+  .more summary { cursor:pointer; color:var(--accent); font-weight:650; }
+  .more summary:hover { color:#f2cf91; }
+  .more p { color:var(--muted); font-size:.86rem; }
+  .credit { font-size:.76rem !important; }
+  footer { border-top:1px solid var(--line); padding:18px 0 48px; color:var(--muted); font-size:.8rem; }
+  footer p { margin:6px 0; }
+  code { color:var(--ink); font-size:.92em; }
+  @media (max-width:760px) {
+    header { padding-top:26px; }
+    .source-card { grid-template-columns:1fr; }
+    .stats { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  }
+  @media (max-width:560px) {
+    .summary { grid-template-columns:1fr; }
+  }
+  @media (max-width:460px) {
+    header, main, footer { width:min(100% - 24px, 1040px); }
+    .card { padding:14px; }
+    .stats { grid-template-columns:1fr; }
+    .score { display:none; }
+  }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <p class="eyebrow">Historic audition · 2026-12-15</p>
+  <h1>Wide-range male targets — Jett, Neufeld, Greenman</h1>
+  <p class="lede">Historical evidence only — external targets, not production cast. Your theory held for range: the wide references produced wider clones. The remaining problem is still distinctness — these voices are all less Bob-like than Fenrir, but none fully escapes him.</p>
+  <div class="topbar">
+    <span>OpenVoice V2</span><span>22.05 kHz</span><span>tau 0.3</span><span>Watermark off</span>
+  </div>
+  <div class="summary">
+    <div><span>Widest clone</span><strong>13.9 st</strong><em>Greenman · ref 14.9 st (Bob 14.8)</em></div>
+    <div><span>Most distinct from Bob</span><strong>0.34</strong><em>Neufeld · Praat baseline 0.61</em></div>
+    <div><span>Best target match</span><strong>0.60</strong><em>Jett · clone vs reference</em></div>
+  </div>
+</header>
+<main id="main">
+  <section aria-labelledby="listen-heading">
+    <h2 id="listen-heading">Listen</h2>
+    <p style="color:var(--muted);max-width:78ch;margin:0 0 12px;font-size:.88rem">Same 9.28 s Bob source for every clone. Two references are public-domain LibriVox readings; Jett is a clean energetic synthetic sample. Pick by ear — the numbers below only describe what changed.</p>
+    <article class="card source-card">
+      <div>
+        <h3>Source — Bob</h3>
+        <div class="row-head"><span><strong>Bob source</strong> · 9.28 s</span><a class="wav" href="source.wav" download>WAV</a></div>
+        <audio controls preload="metadata" src="play/source.wav" aria-label="Bob source clip" aria-details="bob-transcript"><a href="play/source.wav">Download audio</a></audio>
+        <div id="bob-transcript" class="transcript"><p>The city doesn’t really go quiet at night. It just changes hands. The people who keep it running come out, and the people who own it go to bed.</p></div>
+      </div>
+      <div>
+        <h3>References</h3>
+        <p style="color:var(--muted);font-size:.88rem;margin:0 0 10px"><strong>Jett</strong> 10.8 s · high, bright, energetic. <strong>Neufeld</strong> 16.4 s · high, bright LibriVox male. <strong>Greenman</strong> 17.6 s · acted Mark Twain protest speech.</p>
+        <p style="color:var(--muted);font-size:.88rem;margin:0">F0 range is p10–p90 in semitones. “Still Bob” and target likeness are WeSpeaker cosines. Raw numbers: <a href="eval-all.json">eval-all.json</a>.</p>
+      </div>
+    </article>
+    <div class="targets">
+      <article class="card target" id="jett"><div class="target-head"><div><p class="tag">Best balance</p><h3>Jett</h3><p class="engine">Energetic male · clean synthetic sample (ZONOS3 voice library) · 10.8 s</p></div><div class="score"><span class="big">0.48</span><span>still Bob<br>lower = less Bob<br>Praat baseline 0.61</span></div></div><p class="blurb">High, bright and lively. Target likeness holds at 0.60 and the clone keeps a wide-ish 10.8 st spread; some Bob bleed remains (0.48).</p><div class="audios"><div class="audio-row"><div class="row-head"><span><strong>Clone</strong> · Bob → Jett</span><a class="wav" href="openvoice-v2/jett.wav" download>WAV</a></div><audio controls loading="lazy" preload="metadata" src="play/openvoice-v2/jett.wav" aria-label="OpenVoice V2 clone with Jett target, reading the Bob line" aria-details="bob-transcript"><a href="play/openvoice-v2/jett.wav">Download audio</a></audio></div><div class="audio-row"><div class="row-head"><span><strong>Reference</strong> · Jett · 10.8 s</span><a class="wav" href="refs/jett.wav" download>WAV</a></div><audio controls loading="lazy" preload="metadata" src="play/refs/jett.wav" aria-label="Jett target reference clip" aria-details="ref-jett-transcript"><a href="play/refs/jett.wav">Download audio</a></audio></div></div><dl class="stats"><div><dt>Target likeness</dt><dd>0.60<span>clone vs reference</span></dd></div><div><dt>Praat similarity</dt><dd>0.42<span>clone vs Praat +10% Bob</span></dd></div><div><dt>F0 range</dt><dd>10.8 st<span>reference 13.8 st · Bob 14.8 st</span></dd></div><div><dt>F0 median</dt><dd>192.5 Hz<span>reference 186.5 Hz</span></dd></div><div><dt>UTMOS / NISQA</dt><dd>4.12 / 4.93<span>clone audio quality</span></dd></div><div><dt>Words right</dt><dd>100.0%<span>WER 0.0%; 9.28 s</span></dd></div></dl></article><article class="card target" id="neufeld"><div class="target-head"><div><p class="tag">Most distinct from Bob / Praat</p><h3>Neufeld</h3><p class="engine">The Lost World · LibriVox · reader Bob Neufeld (not our Bob) · 16.4 s</p></div><div class="score"><span class="big">0.34</span><span>still Bob<br>lower = less Bob<br>Praat baseline 0.61</span></div></div><p class="blurb">A real, high, bright male voice with a 13.5 st spread. The clone is furthest from Bob/Praat (0.34 / 0.29) and 11.1 st wide; target likeness is lower (0.23), so it reads as a new voice rather than a Neufeld copy.</p><div class="audios"><div class="audio-row"><div class="row-head"><span><strong>Clone</strong> · Bob → Neufeld</span><a class="wav" href="openvoice-v2/neufeld.wav" download>WAV</a></div><audio controls loading="lazy" preload="metadata" src="play/openvoice-v2/neufeld.wav" aria-label="OpenVoice V2 clone with Neufeld target, reading the Bob line" aria-details="bob-transcript"><a href="play/openvoice-v2/neufeld.wav">Download audio</a></audio></div><div class="audio-row"><div class="row-head"><span><strong>Reference</strong> · Neufeld · 16.4 s</span><a class="wav" href="refs/neufeld.wav" download>WAV</a></div><audio controls loading="lazy" preload="metadata" src="play/refs/neufeld.wav" aria-label="Neufeld target reference clip" aria-details="ref-neufeld-transcript"><a href="play/refs/neufeld.wav">Download audio</a></audio></div></div><dl class="stats"><div><dt>Target likeness</dt><dd>0.23<span>clone vs reference</span></dd></div><div><dt>Praat similarity</dt><dd>0.29<span>clone vs Praat +10% Bob</span></dd></div><div><dt>F0 range</dt><dd>11.1 st<span>reference 13.5 st · Bob 14.8 st</span></dd></div><div><dt>F0 median</dt><dd>180.9 Hz<span>reference 178.5 Hz</span></dd></div><div><dt>UTMOS / NISQA</dt><dd>4.07 / 4.87<span>clone audio quality</span></dd></div><div><dt>Words right</dt><dd>100.0%<span>WER 0.0%; 9.28 s</span></dd></div></dl></article><article class="card target" id="greenman"><div class="target-head"><div><p class="tag">Widest range</p><h3>Greenman</h3><p class="engine">Mark Twain&#x27;s Speeches · LibriVox · reader John Greenman · 17.6 s</p></div><div class="score"><span class="big">0.58</span><span>still Bob<br>lower = less Bob<br>Praat baseline 0.61</span></div></div><p class="blurb">An acted protest speech: the 14.9 st reference produced the widest clone yet at 13.9 st. Timbre still reads Bob-like (source 0.58, target 0.35).</p><div class="audios"><div class="audio-row"><div class="row-head"><span><strong>Clone</strong> · Bob → Greenman</span><a class="wav" href="openvoice-v2/greenman.wav" download>WAV</a></div><audio controls loading="lazy" preload="metadata" src="play/openvoice-v2/greenman.wav" aria-label="OpenVoice V2 clone with Greenman target, reading the Bob line" aria-details="bob-transcript"><a href="play/openvoice-v2/greenman.wav">Download audio</a></audio></div><div class="audio-row"><div class="row-head"><span><strong>Reference</strong> · Greenman · 17.6 s</span><a class="wav" href="refs/greenman.wav" download>WAV</a></div><audio controls loading="lazy" preload="metadata" src="play/refs/greenman.wav" aria-label="Greenman target reference clip" aria-details="ref-greenman-transcript"><a href="play/refs/greenman.wav">Download audio</a></audio></div></div><dl class="stats"><div><dt>Target likeness</dt><dd>0.35<span>clone vs reference</span></dd></div><div><dt>Praat similarity</dt><dd>0.39<span>clone vs Praat +10% Bob</span></dd></div><div><dt>F0 range</dt><dd>13.8 st<span>reference 14.9 st · Bob 14.8 st</span></dd></div><div><dt>F0 median</dt><dd>109.5 Hz<span>reference 106.4 Hz</span></dd></div><div><dt>UTMOS / NISQA</dt><dd>4.18 / 4.01<span>clone audio quality</span></dd></div><div><dt>Words right</dt><dd>100.0%<span>WER 0.0%; 9.28 s</span></dd></div></dl></article>
+    </div>
+    <details class="more">
+      <summary>Also tested — too Bob-like to shortlist</summary>
+      <ul><li><strong>Phil Chenevert</strong> — LibriVox; 11.8 → 13.5 st; target 0.52; still Bob 0.67.</li><li><strong>Guy</strong> — expressive Edge; 12.2 → 11.0 st; target 0.63; still Bob 0.68.</li><li><strong>Thaddeus</strong> — ZONOS3 announcer; 13.1 → 12.1 st; target 0.61; still Bob 0.64.</li></ul>
+    </details>
+  </section>
+
+  <section aria-labelledby="what-heading">
+    <h2 id="what-heading">What happened</h2>
+    <ul class="why">
+      <li><strong>The range theory is mostly right.</strong> F0 spread follows the reference: Greenman 14.9 → 13.9 st; Neufeld 13.5 → 11.1; Jett 13.8 → 10.8. The rejected flat targets were Roger 10.0 → 9.5 and Steffan 5.6 → 6.5; Fenrir was 12.1 → 12.1. A wider, more acted reference does yield a wider clone.</li>
+      <li><strong>Wider did not mean more distinct.</strong> Clone vs Bob cosine: Neufeld 0.34, Jett 0.48, Greenman 0.58; the Praat +10% baseline is 0.61. Target likeness goes the other way: Jett 0.60, Greenman 0.35, Neufeld 0.23. The real LibriVox recordings are wide but old/noisy, so OpenVoice captured their range more than their timbre.</li>
+      <li><strong>Where that leaves it.</strong> Jett is the best balance of new timbre, target fidelity and range. Neufeld is the clearest step away from Bob/Praat. Greenman is the strongest evidence for your range theory, but still reads Bob-like. If Jett still sounds too much like Bob, the next lever is the source clip rather than more references.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="transcript-heading">
+    <h2 id="transcript-heading">Reference transcripts &amp; credits</h2>
+    <details id="ref-jett-transcript" class="more"><summary>Jett reference transcript</summary><p>Current state-of-the-art on-device TTS models sacrifice cloning quality, controllability, and multilingual performance for the ability to operate in real time on weaker hardware.</p><p class="credit">Jett — energetic male reference sample from the ZONOS3 voice library.</p></details><details id="ref-neufeld-transcript" class="more"><summary>Neufeld reference transcript</summary><p>Suppose, he cried with feeble violence, that all the debts in the world were called up simultaneously and immediate payment insisted upon.</p><p class="credit">LibriVox, The Lost World by Arthur Conan Doyle, read by Bob Neufeld; excerpt 115.9–132.3 s of chapter 1. Public domain in the USA. <a href="https://archive.org/details/lostworld_1403_librivox">Source recording</a>.</p></details><details id="ref-greenman-transcript" class="more"><summary>Greenman reference transcript</summary><p>I rise to protest. I have kept still for years, but really I think there is no sufficient justification for this sort of thing.</p><p class="credit">LibriVox, Mark Twain&#x27;s Speeches, Part 1, “Plymouth Rock and the Pilgrims”, read by John Greenman; excerpt 93.9–111.5 s. Public domain in the USA. <a href="https://archive.org/details/marktwains_speeches_1309_librivox">Source recording</a>.</p></details>
+  </section>
+</main>
+<footer>
+  <p>Historic audition kept at <code>tts/auditions/vc-male-web/</code>. External targets are not production cast; the locked pipeline is Libra-TTS + OpenVoice V2 with base-8 derived voices (see <code>docs/tts/</code>). Raw numbers: <a href="eval-all.json">eval-all.json</a>, <a href="f0-analysis.json">f0-analysis.json</a>, <a href="sources.json">sources.json</a>.</p>
+  <p>Greenman and Neufeld are public-domain LibriVox recordings; Jett is a synthetic reference. Automated scores do not replace listening.</p>
+</footer>
+</body>
+</html>

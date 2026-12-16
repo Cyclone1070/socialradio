@@ -47,6 +47,46 @@ export function readCommentCount(doc: Document = document): number {
 }
 
 /**
+ * Counts words across rendered comment bodies without serializing the tree.
+ * Block boundaries are kept as spaces so paragraphs are not glued into one
+ * word. The collector uses this to stop at the word target.
+ */
+export function readCommentWordCount(doc: Document = document): number {
+  const blockTags = new Set([
+    'P',
+    'DIV',
+    'LI',
+    'UL',
+    'OL',
+    'BLOCKQUOTE',
+    'PRE',
+    'H1',
+    'H2',
+    'H3',
+    'H4',
+    'H5',
+    'H6',
+  ]);
+  const textOf = (node: Node): string => {
+    if (node.nodeType === 3) return node.textContent ?? '';
+    if (node.nodeType !== 1) return '';
+    const element = node as Element;
+    if (element.tagName === 'BR') return '\n';
+    const inner = Array.from(element.childNodes).map(textOf).join('');
+    return blockTags.has(element.tagName) ? ` ${inner} ` : inner;
+  };
+
+  let total = 0;
+  for (const comment of Array.from(doc.querySelectorAll('shreddit-comment'))) {
+    const body = comment.querySelector('[slot="comment"]');
+    if (!body) continue;
+    const text = Array.from(body.childNodes).map(textOf).join('');
+    total += text.trim().split(/\s+/).filter(Boolean).length;
+  }
+  return total;
+}
+
+/**
  * Clicks the first inline "more replies" control. Buttons expand in place;
  * anchors navigate to a continuation page and are deliberately ignored.
  */
@@ -398,6 +438,44 @@ export function readExpectedCommentCount(doc: Document = document): number {
   return Number(
     doc.querySelector('shreddit-post')?.getAttribute('comment-count') ?? 0,
   );
+}
+
+export interface PostAvailabilitySnapshot {
+  present: boolean;
+  author: string;
+  title: string;
+  selftext: string;
+  removedBanner: string;
+}
+
+/**
+ * Reads the rendered thread's post-level removal state. The caller treats a
+ * missing post element as unavailable, so a removed-thread shell cannot slip
+ * through and have its comments stored under a deleted post.
+ */
+export function readPostAvailability(
+  doc: Document = document,
+): PostAvailabilitySnapshot {
+  const post = doc.querySelector('shreddit-post');
+  if (!post) {
+    return {
+      present: false,
+      author: '',
+      title: '',
+      selftext: '',
+      removedBanner: '',
+    };
+  }
+  const body = post.querySelector('[slot="text-body"]');
+  const banner = post.querySelector('[slot="post-removed-banner"]');
+  const bannerText = (banner?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return {
+    present: true,
+    author: post.getAttribute('author') ?? '',
+    title: post.getAttribute('post-title') ?? '',
+    selftext: (body?.textContent ?? '').trim(),
+    removedBanner: banner ? bannerText || 'present' : '',
+  };
 }
 
 /** True for Reddit's JS-challenge interstitial URL. */

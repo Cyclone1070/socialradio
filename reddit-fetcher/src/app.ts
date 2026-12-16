@@ -3,6 +3,7 @@ import pino from 'pino';
 import pinoHttp from 'pino-http';
 import { Pacer } from './pacer';
 import { RedditScraper } from './scraper';
+import { DEFAULT_COMMENT_SORT, isCommentSort, type CommentSort } from './types';
 
 function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -50,11 +51,21 @@ export function createApp(
 
   app.get('/comments/:subreddit/:postId', (req, res) => {
     const { subreddit, postId } = req.params;
+    const rawCommentSort = req.query.commentSort;
+    if (rawCommentSort !== undefined && !isCommentSort(rawCommentSort)) {
+      res.status(400).json({
+        error: 'commentSort must be top or controversial',
+      });
+      return;
+    }
+    const commentSort: CommentSort = rawCommentSort ?? DEFAULT_COMMENT_SORT;
 
     void pacer
       .run(subreddit, async () => {
         try {
-          const comments = await scraper.fetchPostComments(subreddit, postId);
+          const comments = await scraper.fetchPostComments(subreddit, postId, {
+            commentSort,
+          });
           res.json({ comments });
         } catch (err) {
           logger.error({ err, subreddit, postId }, 'comments failed');

@@ -148,10 +148,13 @@ describe('EntitySchema Database Constraint Specifications', () => {
   });
 
   describe('Content & User Schemas', () => {
-    it('enforces non-empty name check on SubredditSchema', () => {
+    it('enforces non-empty name and valid comment order checks on SubredditSchema', () => {
       const checkNames = (SubredditSchema.meta.checks ?? []).map((c) => c.name);
       expect(checkNames).toContain('subreddit_name_not_empty');
+      expect(checkNames).toContain('subreddit_comment_sort_check');
       expect(SubredditSchema.meta.properties.name.accessor).toBe(true);
+      expect(SubredditSchema.meta.properties.commentSort.accessor).toBe(true);
+      expect(SubredditSchema.meta.properties.commentSort.default).toBe('top');
       expect(SubredditSchema.meta.properties.id.accessor).toBe(true);
       expect(SubredditSchema.meta.properties.createdAt.accessor).toBe(true);
     });

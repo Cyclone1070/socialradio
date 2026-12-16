@@ -1,8 +1,9 @@
 import type { Page, Response } from 'playwright-core';
 import {
+  DEFAULT_COMMENT_CAP,
+  DEFAULT_COMMENT_WORD_GOAL,
   collectComments,
   isPartialCommentRender,
-  shouldResumeForWordGuard,
 } from './comment-collection';
 import {
   fetchEmbeddedComments,
@@ -16,8 +17,10 @@ import {
   readExpectedCommentCount,
   dismissLoginModal,
   readCommentCount,
+  readCommentWordCount,
   readCommentTree,
   readPostFeed,
+  readPostAvailability,
   fetchMorePosts,
   scrollForMorePosts,
   isForbiddenPage,
@@ -26,12 +29,27 @@ import {
   waitForPostGrowth,
   waitForStableTree,
 } from './dom';
-import type { PostFeedSnapshot } from './dom';
+import type { PostAvailabilitySnapshot, PostFeedSnapshot } from './dom';
 import { finalizeComments } from './comments';
+import { postRemovalReason } from './post-gate';
 import { parseTopPosts } from './posts';
 
 function countWords(body: string | null | undefined): number {
   return (body ?? '').trim().split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Comment threads are opened in the source's chosen Reddit order (Top by
+ * default; Controversial for sources that want the argument). The same order
+ * is carried to continuation links.
+ */
+function commentsUrl(
+  path: string,
+  commentSort: CommentSort = DEFAULT_COMMENT_SORT,
+): string {
+  const url = new URL(path, 'https://www.reddit.com');
+  url.searchParams.set('sort', commentSort);
+  return url.toString();
 }
 
 const HREF_PAGE_LIMIT = 8;
@@ -43,7 +61,12 @@ import {
 } from './continuation-budget';
 import { BrowserSession } from './browser-session';
 import { withTimeout } from './timeout';
-import type { RedditCommentData, RedditPostData } from './types';
+import {
+  DEFAULT_COMMENT_SORT,
+  type CommentSort,
+  type RedditCommentData,
+  type RedditPostData,
+} from './types';
 import pino from 'pino';
 
 export class RedditScraper {
@@ -58,7 +81,7 @@ export class RedditScraper {
     private readonly embedFetcher: (
       subreddit: string,
       postId: string,
-      options?: { cap?: number },
+      options?: { cap?: number; commentSort?: CommentSort },
     ) => Promise<EmbeddedCommentsResult> = fetchEmbeddedComments,
   ) {
     this.logger = logger;
@@ -209,6 +232,8 @@ export class RedditScraper {
         ),
       readCount: () =>
         this.session.evaluateSafely<number>(page, readCommentCount),
+      readWordCount: () =>
+        this.session.evaluateSafely<number>(page, readCommentWordCount),
       clickMoreBatch: (maxClicks: number, force?: boolean) =>
         this.session.evaluateSafely<number>(page, clickMoreRepliesBatch, {
           maxClicks,
@@ -240,6 +265,7 @@ export class RedditScraper {
     postRedditId: string,
     deadline: number,
     settleMs?: number,
+    commentSort: CommentSort = DEFAULT_COMMENT_SORT,
   ): Promise<RedditCommentData[]> {
     const links = await this.session.evaluateSafely<
       { href: string; ownerId: string; depth?: number; more?: number }[]
@@ -257,7 +283,7 @@ export class RedditScraper {
         'newPage',
       );
       try {
-        await continuation.goto(`https://www.reddit.com${link.href}`, {
+        await continuation.goto(commentsUrl(link.href, commentSort), {
           waitUntil: 'domcontentloaded',
           timeout: openPlan.gotoTimeoutMs,
         });
@@ -302,6 +328,7 @@ export class RedditScraper {
     links: { href: string; ownerId: string; depth?: number; more?: number }[],
     baseWords: number,
     minWords: number,
+    commentSort: CommentSort = DEFAULT_COMMENT_SORT,
   ): Promise<{
     pages: number;
     emptyPages: number;
@@ -358,7 +385,7 @@ export class RedditScraper {
       try {
         continuation = await withTimeout(context.newPage(), 10_000, 'newPage');
         await withTimeout(
-          continuation.goto(`https://www.reddit.com${link.href}`, {
+          continuation.goto(commentsUrl(link.href, commentSort), {
             waitUntil: 'domcontentloaded',
             timeout: 20_000,
           }),
@@ -458,50 +485,66 @@ export class RedditScraper {
     subredditName: string,
     postRedditId: string,
     options: {
+      /** Safety ceiling on comments; collection normally stops at the word goal. */
       cap?: number;
-      /** Stop expanding at this cap when the word guard is already met. */
-      softCap?: number;
+      /** Stop expanding once comments contain this many words. */
+      wordGoal?: number;
       totalBudgetMs?: number;
       commentBudgetMs?: number;
-      /** Skip continuation tabs once inline comments reach this word count. */
-      minWordsForContinuations?: number;
+      /** Reddit comment order to read the thread in. */
+      commentSort?: CommentSort;
       /** Test-only: quiet time between expansion rounds. */
       settleMs?: number;
     } = {},
   ): Promise<RedditCommentData[]> {
+    const hardCap = options.cap ?? DEFAULT_COMMENT_CAP;
+    const wordGoal = options.wordGoal ?? DEFAULT_COMMENT_WORD_GOAL;
+    const commentSort = options.commentSort ?? DEFAULT_COMMENT_SORT;
+    // The embed surface exposes comments but no post-level removal state, so its
+    // comments are only a candidate. They are returned after the rendered thread
+    // post gate below passes; the embed never bypasses deleted/removed posts.
+    let embeddedCandidate: {
+      comments: RedditCommentData[];
+      words: number;
+      remaining: number | null;
+    } | null = null;
     if (process.env.REDDIT_EMBED_COMMENTS === 'true') {
       try {
         const embedded = await this.embedFetcher(subredditName, postRedditId, {
-          cap: options.cap ?? 500,
+          cap: hardCap,
+          commentSort,
         });
         const words = embedded.comments.reduce(
           (sum, comment) =>
             sum + comment.body.split(/\s+/).filter(Boolean).length,
           0,
         );
-        if (embedded.comments.length > 0 && words >= 2_500) {
-          this.logger.info(
+        if (embedded.comments.length > 0 && words >= wordGoal) {
+          embeddedCandidate = {
+            comments: embedded.comments,
+            words,
+            remaining: embedded.remaining,
+          };
+          this.logger.debug(
             {
               subreddit: subredditName,
               postId: postRedditId,
               returnedCount: embedded.comments.length,
               words,
-              remaining: embedded.remaining,
-              source: 'embed',
             },
-            'comments collected from embed',
+            'embed comments sufficient — verifying thread post',
           );
-          return embedded.comments;
+        } else {
+          this.logger.debug(
+            {
+              subreddit: subredditName,
+              postId: postRedditId,
+              returnedCount: embedded.comments.length,
+              words,
+            },
+            'embed comments insufficient — using browser',
+          );
         }
-        this.logger.debug(
-          {
-            subreddit: subredditName,
-            postId: postRedditId,
-            returnedCount: embedded.comments.length,
-            words,
-          },
-          'embed comments insufficient — using browser',
-        );
       } catch (err) {
         this.logger.warn(
           {
@@ -515,7 +558,10 @@ export class RedditScraper {
     }
     const startMs = Date.now();
     return this.session.withRetryOnDeadBrowser(subredditName, async (page) => {
-      const url = `https://www.reddit.com/r/${subredditName}/comments/${postRedditId}/`;
+      const url = commentsUrl(
+        `/r/${subredditName}/comments/${postRedditId}/`,
+        commentSort,
+      );
       const totalBudgetMs = options.totalBudgetMs ?? 80_000;
 
       const pageReadyMs = Date.now() - startMs;
@@ -627,6 +673,42 @@ export class RedditScraper {
           maxMs: 3_000,
         })
         .catch(() => 0);
+      const postState =
+        await this.session.evaluateSafely<PostAvailabilitySnapshot>(
+          page,
+          readPostAvailability,
+        );
+      const postUnavailable =
+        !postState || !postState.present
+          ? 'post element missing'
+          : postRemovalReason(postState);
+      if (postUnavailable) {
+        this.logger.warn(
+          {
+            subreddit: subredditName,
+            postId: postRedditId,
+            reason: postUnavailable,
+          },
+          'post deleted or removed — skipping comments',
+        );
+        return [];
+      }
+      if (embeddedCandidate) {
+        this.logger.info(
+          {
+            subreddit: subredditName,
+            postId: postRedditId,
+            returnedCount: embeddedCandidate.comments.length,
+            words: embeddedCandidate.words,
+            wordGoal,
+            remaining: embeddedCandidate.remaining,
+            source: 'embed',
+            postGate: 'passed',
+          },
+          'comments collected from embed',
+        );
+        return embeddedCandidate.comments;
+      }
 
       await this.session
         .evaluateSafely<number>(page, dismissLoginModal)
@@ -646,19 +728,13 @@ export class RedditScraper {
         if (exhausted) quotaStopped = true;
         return exhausted;
       };
-      const hardCap = options.cap ?? 500;
-      const softCap = Math.min(
-        options.softCap ?? (Number(process.env.REDDIT_COMMENT_SOFT_CAP) || 250),
-        hardCap,
-      );
-      const minWordsForContinuations =
-        options.minWordsForContinuations ?? 2_500;
       const budgetMs =
         options.commentBudgetMs ??
         Math.max(10_000, Math.min(remainingBudgetMs, 50_000));
       const baseResult = await collectComments(reader, {
         postId: postRedditId,
-        cap: softCap,
+        cap: hardCap,
+        wordGoal,
         settleMs: options.settleMs,
         // Page load can consume most of the old fixed 36s expansion window;
         // that stopped collection at 25 comments. Keep a real expansion
@@ -673,66 +749,24 @@ export class RedditScraper {
             postRedditId,
             Math.min(deadline, startMs + 45_000),
             options.settleMs,
+            commentSort,
           ),
         onPhase: (phase, ms) => {
           if (phase === 'continuation') continuationMs = ms;
         },
       });
-      let result = baseResult;
       let comments = baseResult.comments;
-      let inlineWords = comments.reduce(
+      const inlineWords = comments.reduce(
         (total, comment) => total + countWords(comment.body),
         0,
       );
-      if (
-        shouldResumeForWordGuard({
-          collected: comments.length,
-          softCap,
-          words: inlineWords,
-          minWords: minWordsForContinuations,
-        }) &&
-        Date.now() < deadline
-      ) {
-        const secondBudget = Math.max(
-          5_000,
-          Math.min(deadline - Date.now() - 5_000, 30_000),
-        );
-        const resumed = await collectComments(reader, {
-          postId: postRedditId,
-          cap: hardCap,
-          settleMs: options.settleMs,
-          budgetMs: secondBudget,
-          shouldStop,
-        });
-        if (resumed.comments.length > comments.length) {
-          result = {
-            ...resumed,
-            renderedCount: baseResult.renderedCount,
-            expandedCount: resumed.comments.length - baseResult.renderedCount,
-          };
-          comments = resumed.comments;
-          inlineWords = comments.reduce(
-            (total, comment) => total + countWords(comment.body),
-            0,
-          );
-          this.logger.debug(
-            {
-              subreddit: subredditName,
-              postId: postRedditId,
-              softCap,
-              returnedCount: comments.length,
-              words: inlineWords,
-            },
-            'soft comment cap resumed for word guard',
-          );
-        }
-      }
+      const inlineWordGoalReached = inlineWords >= wordGoal;
       if (
         !quotaStopped &&
+        !inlineWordGoalReached &&
         isPartialCommentRender({
           collected: comments.length,
           expected: expectedCommentCount,
-          softCap,
         })
       ) {
         throw new Error(
@@ -748,7 +782,7 @@ export class RedditScraper {
       }[] = [];
       // A thread that already clears the word gate cannot need a continuation
       // page. Skip the expensive visible-anchor layout read entirely.
-      if (inlineWords < minWordsForContinuations) {
+      if (!inlineWordGoalReached) {
         const visibleLookupStart = Date.now();
         const visibleLinks = await this.session
           .evaluateSafely<
@@ -771,11 +805,7 @@ export class RedditScraper {
       let continuationPages = 0;
       let continuationAdded = 0;
       let continuationStoppedByWords = false;
-      if (
-        links.length > 0 &&
-        inlineWords < minWordsForContinuations &&
-        Date.now() < deadline
-      ) {
+      if (links.length > 0 && !inlineWordGoalReached && Date.now() < deadline) {
         const merged: RedditCommentData[] = [];
         const visitedHrefs = new Set<string>();
         const continuation = await this.collectByHref(
@@ -787,7 +817,8 @@ export class RedditScraper {
           deadline,
           links,
           inlineWords,
-          minWordsForContinuations,
+          wordGoal,
+          commentSort,
         );
         continuationMs += continuation.elapsedMs;
         continuationStoppedByWords = continuation.stoppedByWords;
@@ -796,7 +827,7 @@ export class RedditScraper {
         if (merged.length > 0) {
           comments = finalizeComments(
             [...comments, ...merged],
-            options.cap ?? 500,
+            hardCap,
             postRedditId,
           );
         }
@@ -809,9 +840,11 @@ export class RedditScraper {
         {
           subreddit: subredditName,
           postId: postRedditId,
-          renderedCount: result.renderedCount,
-          expandedCount: result.expandedCount,
+          renderedCount: baseResult.renderedCount,
+          expandedCount: baseResult.expandedCount,
           returnedCount: comments.length,
+          wordGoal,
+          hardCap,
           loadMs,
           pageReadyMs,
           gotoMs,
@@ -824,9 +857,9 @@ export class RedditScraper {
           continuationStoppedByWords,
           inlineWords,
           ms: totalMs,
-          collectMs: result.timings?.totalMs ?? null,
+          collectMs: baseResult.timings?.totalMs ?? null,
           visibleLinksMs,
-          profile: result.timings ?? null,
+          profile: baseResult.timings ?? null,
         },
         'comments collected',
       );

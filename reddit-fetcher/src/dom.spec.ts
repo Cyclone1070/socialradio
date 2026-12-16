@@ -6,8 +6,10 @@ import {
   findVisibleContinuationLinks,
   findContinuationLinks,
   readCommentCount,
+  readCommentWordCount,
   readCommentTree,
   readExpectedCommentCount,
+  readPostAvailability,
   isForbiddenPage,
   isRedditChallengeUrl,
   readPostFeed,
@@ -26,6 +28,18 @@ describe('readCommentCount', () => {
     );
 
     expect(readCommentCount(document)).toBe(2);
+  });
+});
+
+describe('readCommentWordCount', () => {
+  it('counts words across comment bodies and keeps block boundaries', () => {
+    const document = doc(
+      '<shreddit-comment><div slot="comment"><p>One two</p><p>Three four</p></div></shreddit-comment>' +
+        '<shreddit-comment><div slot="comment">Five<br>Six</div></shreddit-comment>' +
+        '<div slot="comment">outside a comment</div>',
+    );
+
+    expect(readCommentWordCount(document)).toBe(6);
   });
 });
 
@@ -427,5 +441,60 @@ describe('isForbiddenPage', () => {
       true,
     );
     expect(isForbiddenPage(doc('<main></main>'))).toBe(false);
+  });
+});
+
+describe('readPostAvailability', () => {
+  it('reads the real deleted-by-user post', () => {
+    const document = doc(
+      '<shreddit-post id="t3_1io76zy" post-title="[deleted by user]" author="[deleted]" is-author-deleted="" disabled="" archived=""></shreddit-post>',
+    );
+
+    expect(readPostAvailability(document)).toEqual({
+      present: true,
+      author: '[deleted]',
+      title: '[deleted by user]',
+      selftext: '',
+      removedBanner: '',
+    });
+  });
+
+  it('reads the real Reddit-filters removed banner while the title still looks live', () => {
+    const document = doc(
+      '<shreddit-post id="t3_1io7wsm" post-title="I Will Create Stunning AI-Generated Headshots for LinkedIn, CV, Instagram &amp; More" author="Acrobatic-Worth-3224" post-type="text"><div slot="post-removed-banner"><span>Sorry, this post was removed by Reddit’s filters.</span></div></shreddit-post>',
+    );
+
+    expect(readPostAvailability(document)).toEqual({
+      present: true,
+      author: 'Acrobatic-Worth-3224',
+      title:
+        'I Will Create Stunning AI-Generated Headshots for LinkedIn, CV, Instagram & More',
+      selftext: '',
+      removedBanner: 'Sorry, this post was removed by Reddit’s filters.',
+    });
+  });
+
+  it('keeps the real live deleted-author post free of removal markers', () => {
+    const document = doc(
+      '<shreddit-post id="t3_1yh6f0m" post-title="What’s a bad career to enter right now?" author="[deleted]" is-author-deleted="" post-type="text" view-context="CommentsPage"></shreddit-post>',
+    );
+
+    expect(readPostAvailability(document)).toEqual({
+      present: true,
+      author: '[deleted]',
+      title: 'What’s a bad career to enter right now?',
+      selftext: '',
+      removedBanner: '',
+    });
+  });
+
+  it('fails closed when the post element is missing', () => {
+    expect(readPostAvailability(doc('<main></main>'))).toEqual({
+      present: false,
+      author: '',
+      title: '',
+      selftext: '',
+      removedBanner: '',
+    });
   });
 });

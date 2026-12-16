@@ -1,0 +1,60 @@
+{
+  "source": {
+    "file": "tts/quality/gate/comparison/bob-source.wav",
+    "text": "The city doesn’t really go quiet at night. It just changes hands. The people who keep it running come out, and the people who own it go to bed."
+  },
+  "candidates": [
+    {
+      "id": "jett",
+      "name": "Jett",
+      "reference": "refs/jett.wav",
+      "clone": "openvoice-v2/jett.wav",
+      "duration_s": 10.8,
+      "transcript": "Current state-of-the-art on-device TTS models sacrifice cloning quality, controllability, and multilingual performance for the ability to operate in real time on weaker hardware.",
+      "credit": "Jett — energetic male reference sample from the ZONOS3 voice library."
+    },
+    {
+      "id": "neufeld",
+      "name": "Neufeld",
+      "reference": "refs/neufeld.wav",
+      "clone": "openvoice-v2/neufeld.wav",
+      "duration_s": 16.4,
+      "transcript": "Suppose, he cried with feeble violence, that all the debts in the world were called up simultaneously and immediate payment insisted upon.",
+      "credit": "LibriVox, The Lost World by Arthur Conan Doyle, read by Bob Neufeld; excerpt 115.9–132.3 s of chapter 1. Public domain in the USA.",
+      "source_url": "https://archive.org/details/lostworld_1403_librivox"
+    },
+    {
+      "id": "greenman",
+      "name": "Greenman",
+      "reference": "refs/greenman.wav",
+      "clone": "openvoice-v2/greenman.wav",
+      "duration_s": 17.6,
+      "transcript": "I rise to protest. I have kept still for years, but really I think there is no sufficient justification for this sort of thing.",
+      "credit": "LibriVox, Mark Twain's Speeches, Part 1, “Plymouth Rock and the Pilgrims”, read by John Greenman; excerpt 93.9–111.5 s. Public domain in the USA.",
+      "source_url": "https://archive.org/details/marktwains_speeches_1309_librivox"
+    }
+  ],
+  "also_tested": [
+    {
+      "name": "Phil Chenevert",
+      "family": "LibriVox",
+      "f0_range": "11.8 → 13.5 st",
+      "target_likeness": "target 0.52",
+      "source_cosine": "still Bob 0.67"
+    },
+    {
+      "name": "Guy",
+      "family": "expressive Edge",
+      "f0_range": "12.2 → 11.0 st",
+      "target_likeness": "target 0.63",
+      "source_cosine": "still Bob 0.68"
+    },
+    {
+      "name": "Thaddeus",
+      "family": "ZONOS3 announcer",
+      "f0_range": "13.1 → 12.1 st",
+      "target_likeness": "target 0.61",
+      "source_cosine": "still Bob 0.64"
+    }
+  ]
+}

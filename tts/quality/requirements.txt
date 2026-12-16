@@ -1,0 +1,10 @@
+# Approved TTS quality gates (run from the repository root).
+# Python 3.12; install into a disposable environment, never inside the repo.
+numpy
+scipy
+soundfile
+faster-whisper
+jiwer
+speechonnxmetrics
+# Optional only for tts/quality/vendor/laion echo/comb detectors:
+torch

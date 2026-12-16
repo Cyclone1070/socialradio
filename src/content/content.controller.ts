@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Delete,
   Body,
   Param,
@@ -20,6 +21,8 @@ import {
 } from '../infrastructure/database/schemas/content.schema';
 import { JwtAuthGuard, RolesGuard, Roles } from '../infrastructure/auth';
 import { ScrapeSubredditDto } from './dto/scrape-subreddit.dto';
+import { UpdateSubredditDto } from './dto/update-subreddit.dto';
+import type { CommentSort } from './types/subreddit.types';
 
 @Controller('admin/feeds')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -60,6 +63,7 @@ export class ContentController {
       name: string;
       lastScrapedAt: Date | null;
       postCount: number;
+      commentSort: CommentSort;
     }>
   > {
     const subreddits = await this.subredditRepo.findAll();
@@ -73,8 +77,32 @@ export class ContentController {
         name: sub.name,
         lastScrapedAt: sub.lastScrapedAt,
         postCount: count,
+        commentSort: sub.commentSort,
       });
     }
     return result;
+  }
+
+  @Patch('subreddits/:subredditName')
+  async updateSubreddit(
+    @Param('subredditName') subredditName: string,
+    @Body() dto: UpdateSubredditDto,
+  ): Promise<{ id: string; name: string; commentSort: CommentSort }> {
+    // The path name is normalized the same way stored names are; otherwise a
+    // mixed-case source URL would look like an unknown source.
+    const normalizedName = subredditName?.trim().toLowerCase();
+    if (!normalizedName) throw new NotFoundException('subreddit not found');
+
+    const updated = await this.scraperService.setSubredditCommentSort(
+      normalizedName,
+      dto.commentSort,
+    );
+    if (!updated) throw new NotFoundException('subreddit not found');
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      commentSort: updated.commentSort,
+    };
   }
 }

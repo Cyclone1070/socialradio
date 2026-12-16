@@ -33,7 +33,7 @@ try {
     );
     comments += postComments.length;
     words += postWords;
-    if (postWords >= 2_500) valid += 1;
+    if (postWords >= 3_000) valid += 1;
     console.log(JSON.stringify({ post: post.id, ms: Date.now() - startedPost, comments: postComments.length, words: postWords, valid, considered }));
   }
   const result = { done: true, elapsedMs: Date.now() - started, considered, valid, comments, words };

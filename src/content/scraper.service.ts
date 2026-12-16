@@ -17,6 +17,8 @@ import { RedditScraperService } from './reddit-scraper.service';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { isUniqueViolation } from '../infrastructure/database/errors';
 import { ClaimLease, ClaimStore } from '../infrastructure/lease/claim-lease';
+import type { CommentSort } from './types/subreddit.types';
+import { redditPostRemovalReason } from './reddit-post-gate';
 
 type FetchedPage = Awaited<ReturnType<RedditScraperService['fetchTopPosts']>>;
 type FetchedPost = FetchedPage['posts'][number];
@@ -46,6 +48,10 @@ export const SCRAPE_CANDIDATE_LIMIT = 100;
 // It stops as soon as this many candidates pass the word guard and are stored.
 export const SCRAPE_SAVE_LIMIT = 20;
 
+// A post needs at least this many words across its comments to be kept. Keep in
+// sync with reddit-fetcher's DEFAULT_COMMENT_WORD_GOAL.
+export const MIN_COMMENT_WORDS = 3_000;
+
 // Cooldown applied after a scrape that yielded 0 new posts
 const SCRAPE_COOLDOWN_MS = 2 * 60 * 60 * 1000;
 
@@ -71,6 +77,23 @@ export class ScraperService {
   /** Creates the subreddit row without scraping, for callers that need the id. */
   async ensureSubreddit(subredditName: string): Promise<void> {
     await this.findOrCreateSubreddit(subredditName);
+  }
+
+  /**
+   * Changes how comments are ordered for future scrapes of this source. Stored
+   * posts are not re-fetched; the new order applies to posts collected next.
+   */
+  async setSubredditCommentSort(
+    subredditName: string,
+    commentSort: CommentSort,
+  ): Promise<Subreddit | null> {
+    const seed = new Subreddit();
+    seed.name = subredditName;
+    const subreddit = await this.subredditRepo.findOne({ name: seed.name });
+    if (!subreddit) return null;
+    subreddit.commentSort = commentSort;
+    await this.em.flush();
+    return subreddit;
   }
 
   async scrapeSubreddit(
@@ -118,6 +141,7 @@ export class ScraperService {
     try {
       let savedCount = 0;
       let consideredCount = 0;
+      let removedPostCount = 0;
       let pageCount = 0;
       let cursor: string | null = null;
       let prevFirstPostId: string | null = null;
@@ -167,6 +191,7 @@ export class ScraperService {
             cursor,
             viable: rawPosts.length,
             considered: consideredCount,
+            removed: removedPostCount,
             saved: savedCount,
           },
           'walk page fetched',
@@ -188,6 +213,21 @@ export class ScraperService {
           // Duplicates and word-guard rejects still consume the candidate budget.
           consideredCount += 1;
 
+          const removalReason = redditPostRemovalReason(rawPost);
+          if (removalReason) {
+            removedPostCount += 1;
+            this.logger.warn(
+              {
+                scrapeId,
+                sub: subredditName,
+                postId: rawPost.id,
+                reason: removalReason,
+              },
+              'post deleted or removed — skipping before comments',
+            );
+            continue;
+          }
+
           const exists = await this.postRepo.findOne({
             redditId: rawPost.id,
           });
@@ -204,6 +244,7 @@ export class ScraperService {
             rawComments = await this.redditScraperService.fetchPostComments(
               subredditName,
               rawPost.id,
+              { commentSort: subreddit.commentSort },
             );
           } catch (err) {
             this.logger.warn(
@@ -219,20 +260,20 @@ export class ScraperService {
             continue;
           }
 
-          // Word count guard: total words across all comments must be >= 2500
+          // Word count guard: total words across all comments must be >= 3,000.
           const totalWords = rawComments.reduce((sum, c) => {
             const body = c.body || '';
             return sum + body.split(/\s+/).filter(Boolean).length;
           }, 0);
 
-          if (totalWords < 2500) {
+          if (totalWords < MIN_COMMENT_WORDS) {
             this.logger.debug(
               {
                 scrapeId,
                 sub: subredditName,
                 postId: rawPost.id,
                 words: totalWords,
-                threshold: 2500,
+                threshold: MIN_COMMENT_WORDS,
               },
               'post below word guard',
             );
@@ -295,6 +336,7 @@ export class ScraperService {
           sub: subredditName,
           saved: savedCount,
           considered: consideredCount,
+          removed: removedPostCount,
           pages: pageCount,
           durationMs: Date.now() - startMs,
           stopReason,

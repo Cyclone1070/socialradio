@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content pipeline — SocialRadio Docs</title>
+<style>
+:root{
+  --bg:#0d0c0a; --panel:#171410; --panel-2:#1d1915; --line:#2e2820; --line-2:#3c3328;
+  --ink:#f4ebdd; --ink-2:#d8cbb9; --muted:#a99a86; --dim:#80715f;
+  --accent:#ffb38f; --accent-deep:#ff8b52;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{font-size:16px;color-scheme:dark;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button{font:inherit}
+[hidden]{display:none!important}
+a{color:inherit}
+.ambient{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(1100px 700px at 86% -15%,rgba(255,139,82,.15),transparent 62%),radial-gradient(900px 650px at -15% 34%,rgba(25,113,194,.13),transparent 58%),radial-gradient(760px 520px at 52% 112%,rgba(8,127,91,.08),transparent 65%)}
+.ambient::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(244,235,221,.14) 1px,transparent 1px);background-size:30px 30px;opacity:.22;-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.85),transparent 72%);mask-image:linear-gradient(to bottom,rgba(0,0,0,.85),transparent 72%)}
+.page{position:relative;z-index:1;max-width:1420px;margin:0 auto;padding:24px 28px 52px}
+.topnav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:15px;font-weight:650;letter-spacing:.005em;color:var(--ink)}
+.brand-mark{width:25px;height:25px;border-radius:8px;border:1px solid rgba(255,179,143,.5);background:rgba(255,179,143,.12);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.brand-mark::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(255,179,143,.16)}
+.brand-sep{color:var(--dim);font-weight:400}
+.navlinks{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.navlinks a{text-decoration:none;color:var(--muted);font-size:14px;line-height:1;padding:9px 13px;border-radius:999px;border:1px solid transparent;transition:color .15s,background .15s,border-color .15s}
+.navlinks a:hover{color:var(--ink);background:rgba(255,255,255,.04)}
+.navlinks a[aria-current="page"]{color:var(--ink);border-color:var(--line-2);background:rgba(34,28,22,.65)}
+.hero{padding:34px 2px 0}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px}
+.eyebrow{font:600 12px/1.4 var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+.status{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-2);border-radius:999px;padding:7px 11px;font:500 12px/1 var(--mono);letter-spacing:.04em;color:var(--ink-2);background:rgba(22,19,15,.7)}
+.status::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(255,179,143,.14)}
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(46px,6.8vw,82px);line-height:.94;letter-spacing:-.027em;margin:0 0 18px;max-width:920px}
+h1 em{font-style:italic;color:var(--accent)}
+.lede{font-size:1.0625rem;line-height:1.6;color:var(--ink-2);max-width:800px;margin:0}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:23px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:rgba(22,19,15,.55);border-radius:999px;padding:7px 11px;font:500 12px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--c);flex:0 0 auto}
+.legend .note{font-size:14px;color:var(--muted);margin-left:3px}
+.terms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 18px;margin:20px 0 0;padding:14px 0 0;border-top:1px solid var(--line);max-width:1120px}
+.terms>div{min-width:0}
+.terms dt{font:600 11px/1.4 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin:0 0 3px}
+.terms dd{margin:0;font-size:14px;line-height:1.45;color:var(--ink-2)}
+.graph-card{margin-top:28px;background:linear-gradient(180deg,rgba(25,21,17,.95),rgba(16,14,11,.97));border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.28);min-width:0}
+.graph-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:18px 22px 15px;border-bottom:1px solid rgba(46,40,32,.8)}
+.section-label{font:600 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.graph-head h2{font-family:var(--serif);font-weight:500;font-size:24px;letter-spacing:-.012em;margin:5px 0 0}
+.graph-hint{font-size:14px;color:var(--muted);margin:2px 0 0;text-align:right;line-height:1.5;max-width:360px}
+.mobile-hint{display:none}
+.dag-scroll{overflow-x:auto;overflow-y:hidden;background-image:radial-gradient(rgba(244,235,221,.08) 1px,transparent 1px);background-size:22px 22px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.dag-scroll::-webkit-scrollbar{height:8px}
+.dag-scroll::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:8px}
+.dag{position:relative;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);column-gap:64px;row-gap:44px;max-width:1100px;min-width:820px;margin:0 auto;padding:32px 26px 38px;align-items:start}
+.edges{position:absolute;top:0;left:0;pointer-events:none;z-index:0;overflow:visible}
+.node{position:relative;z-index:1;align-self:start;width:100%;min-width:0;border:1.5px solid var(--n-border);border-radius:16px;background:var(--n-bg);color:var(--n-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px rgba(0,0,0,.28);overflow:hidden;transition:opacity .25s ease,filter .25s ease,box-shadow .25s ease,transform .2s ease;scroll-margin-top:20px}
+.node:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 28px rgba(0,0,0,.36)}
+.node.is-selected{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 0 0 2px var(--accent),0 18px 42px rgba(0,0,0,.48)}
+.dag.has-selection .node.is-dim{opacity:.3;filter:saturate(.55)}
+.dag.has-selection .node.is-dim:hover{opacity:.65;filter:saturate(.8)}
+.node-toggle{display:flex;align-items:center;gap:14px;width:100%;padding:15px 18px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;border-radius:15px}
+.node-toggle:hover{background:rgba(255,255,255,.055)}
+.node-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+.node-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.node-kicker{display:flex;align-items:center;gap:6px;font:700 12px/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;opacity:.68}
+.node-kicker::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.85;flex:0 0 auto}
+.node-title{font-size:1rem;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.node-sub{font-size:.9375rem;font-weight:500;line-height:1.42;opacity:.78}
+.node-plus{position:relative;width:30px;height:30px;border:1px solid currentColor;border-radius:50%;flex:0 0 auto;opacity:.55;transition:opacity .2s,transform .28s ease}
+.node-plus::before,.node-plus::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:1.6px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%);transition:opacity .22s,transform .28s ease}
+.node-plus::after{transform:translate(-50%,-50%) rotate(90deg)}
+.node-toggle:hover .node-plus{opacity:.9}
+.node.is-open .node-plus{opacity:1;transform:rotate(180deg)}
+.node.is-open .node-plus::after{opacity:0;transform:translate(-50%,-50%) rotate(90deg)}
+.node--setup{--n-bg:#1b3347;--n-border:#4f8fc4;--n-ink:#e6f3ff}
+.node--auto{--n-bg:#2a2e31;--n-border:#7a858d;--n-ink:#eef3f6}
+.node--ai{--n-bg:#4b2d17;--n-border:#de8650;--n-ink:#ffeadb}
+.node--pool{--n-bg:#173b30;--n-border:#429b82;--n-ink:#e1faf2}
+.node--parked{--n-bg:#462222;--n-border:#bb6262;--n-ink:#ffe5e3}
+.node-detail{display:grid;grid-template-rows:0fr;transition:grid-template-rows .36s cubic-bezier(.22,.8,.24,1)}
+.node-detail-inner{overflow:hidden;min-height:0}
+.node.is-open .node-detail{grid-template-rows:1fr}
+.detail-panel{margin:0 12px 12px;padding:18px 20px 20px;background:#14110e;color:var(--ink-2);border:1px solid rgba(255,255,255,.08);border-radius:13px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.detail-kicker{font:700 12px/1.3 var(--mono);letter-spacing:.11em;text-transform:uppercase;margin:0 0 8px;color:var(--muted)}
+.detail-kicker.kicker--setup{color:#8ac5ff}
+.detail-kicker.kicker--auto{color:#c2c8ce}
+.detail-kicker.kicker--ai{color:#ffad7d}
+.detail-kicker.kicker--pool{color:#81dec2}
+.detail-kicker.kicker--parked{color:#ff9b94}
+.detail-panel h2{font-family:var(--serif);font-weight:500;font-size:1.9rem;line-height:1.07;letter-spacing:-.015em;margin:0 0 9px;color:var(--ink)}
+.detail-lede{font-size:1rem;line-height:1.6;color:var(--ink-2);margin:0 0 3px}
+.detail-panel h3{font:600 12px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}
+.how-list{list-style:none;margin:0;padding:0;counter-reset:how}
+.how-list li{counter-increment:how;position:relative;padding-left:26px;margin:10px 0;font-size:1rem;line-height:1.58;color:var(--ink-2)}
+.how-list li::before{content:counter(how,decimal-leading-zero);position:absolute;left:0;top:3px;font:600 11.5px/1.4 var(--mono);letter-spacing:.03em;color:var(--accent)}
+.by-slot{display:flex;flex-direction:column;gap:9px}
+.slot-note{background:rgba(34,28,22,.72);border:1px solid rgba(58,48,38,.9);border-radius:12px;padding:11px 13px 12px}
+.slot-pill{display:inline-block;font:700 11.5px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;color:var(--muted)}
+.slot-pill.callin{color:#ffc29e}
+.slot-pill.news{color:#8ac5ff}
+.slot-pill.report{color:#81dec2}
+.slot-note p{margin:0;font-size:1rem;line-height:1.55;color:var(--ink-2)}
+.leaves{margin:19px 0 0;padding-top:13px;border-top:1px dashed var(--line-2);font-size:1rem;line-height:1.55;color:var(--muted)}
+.leaves strong{color:var(--ink-2);font-weight:600}
+.edge{stroke:#776553;stroke-width:1.6;fill:none;transition:opacity .22s,stroke .22s}
+.edge.is-lit{stroke:#ffb38f;stroke-width:2.1}
+.edge.is-dim{opacity:.13}
+.edge-label{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.07em;fill:#a4937e;paint-order:stroke;stroke:#15120f;stroke-width:6px;stroke-linejoin:round;transition:opacity .22s}
+.edge-label.is-lit{fill:#ffb38f}
+.edge-label.is-dim{opacity:.13}
+.graph-foot{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;padding:13px 22px 14px;border-top:1px solid rgba(46,40,32,.8);font-size:14px;line-height:1.55;color:var(--muted)}
+.graph-foot strong{color:var(--ink-2);font-weight:600}
+.slots{margin-top:56px}
+.slots-head{max-width:820px;margin-bottom:22px}
+.slots-head h2{font-family:var(--serif);font-weight:500;font-size:clamp(34px,4.6vw,50px);line-height:1.02;letter-spacing:-.022em;margin:7px 0 12px}
+.slots-head p{font-size:1rem;line-height:1.62;color:var(--ink-2);margin:0}
+.slot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.slot-card{display:flex;flex-direction:column;min-width:0;background:linear-gradient(180deg,rgba(25,21,17,.88),rgba(17,15,12,.92));border:1px solid var(--line);border-radius:18px;padding:22px 22px 18px}
+.slot-card--insert{border-style:dashed;background:linear-gradient(180deg,rgba(20,18,15,.72),rgba(14,12,10,.82))}
+.slot-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.slot-no{font:600 12px/1.4 var(--mono);letter-spacing:.11em;color:var(--muted)}
+.slot-tag{font:600 11.5px/1.2 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);border:1px solid var(--line-2);padding:6px 9px;border-radius:999px;white-space:nowrap}
+.slot-card h3{font-family:var(--serif);font-weight:500;font-size:32px;line-height:1;letter-spacing:-.018em;margin:0 0 9px}
+.slot-tagline{font-size:1rem;line-height:1.55;color:var(--muted);margin:0 0 16px;min-height:50px}
+.slot-facts{margin:0;border-top:1px solid var(--line);padding-top:4px;display:flex;flex-direction:column;gap:0}
+.slot-facts>div{display:grid;grid-template-columns:94px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid rgba(46,40,32,.6)}
+.slot-facts>div:last-child{border-bottom:0;padding-bottom:0}
+.slot-facts dt{font:600 11.5px/1.6 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.slot-facts dd{margin:0;font-size:1rem;line-height:1.58;color:var(--ink-2)}
+.slots-meta{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.meta-note{border:1px solid var(--line);border-radius:14px;padding:15px 17px;background:rgba(19,16,13,.55)}
+.meta-note h4{font:600 12px/1.4 var(--mono);letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.meta-note p{font-size:1rem;line-height:1.58;color:var(--ink-2);margin:0}
+.footer{margin-top:46px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px 18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.footer a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--line-2)}
+.footer a:hover{color:var(--accent);border-color:var(--accent)}
+@media (max-width:1040px){
+  .terms{grid-template-columns:1fr 1fr;gap:9px 16px}
+  .slot-grid{grid-template-columns:1fr}
+  .slot-tagline{min-height:0}
+  .slots-meta{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  .page{padding:18px 16px 40px}
+  .hero{padding-top:26px}
+  h1{font-size:clamp(42px,13vw,62px)}
+  .lede{font-size:1rem}
+  .legend .note{flex-basis:100%;margin-left:0}
+  .graph-head{flex-direction:column;gap:6px;padding:16px 16px 13px}
+  .graph-hint{text-align:left;max-width:none}
+  .mobile-hint{display:inline}
+  .graph-foot{padding:12px 16px 13px}
+  .slots{margin-top:42px}
+  .slot-card{padding:18px 18px 16px}
+  .detail-panel{margin:0 8px 8px;padding:16px 16px 18px}
+  .detail-panel h2{font-size:1.65rem}
+  .node-toggle{padding:14px 15px;gap:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<div class="page">
+  <nav class="topnav" aria-label="Documentation">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>SocialRadio <span class="brand-sep">/</span> Docs</a>
+    <div class="navlinks">
+      <a href="index.html">Home</a>
+      <a href="content-pipeline.html" aria-current="page">Content pipeline</a>
+    </div>
+  </nav>
+  
+  <header class="hero">
+    <div class="topline">
+      <span class="eyebrow">Docs · Content pipeline</span>
+      <span class="status">Design proposal · not built yet</span>
+    </div>
+    <h1>How a story gets to <em>air.</em></h1>
+    <p class="lede">Content is generated on demand, not pre-built around the clock or tied to a timetable. When the show needs more, it fills the next slot on the line-up: gather raw posts and articles, group similar items into stories by one shared rule, check each story once, choose what fits, then write and voice it. Version 1 has two kinds of slot: a call-in (Reddit only) and a news roundup (RSS feeds only). Click any box to read the fuller explanation in place.</p>
+    <dl class="terms" aria-label="Key terms">
+      <div><dt>Slot</dt><dd>One entry on the line-up: a piece of content to generate when the show needs it — e.g., a call-in.</dd></div>
+      <div><dt>Kind</dt><dd>Call-in or news roundup — the two kinds of slot in version 1.</dd></div>
+      <div><dt>Line-up</dt><dd>The list of slots to generate — what comes next, not a timetable. The order is shuffled each loop.</dd></div>
+      <div><dt>Segment</dt><dd>The finished audio that fills one slot.</dd></div>
+      <div><dt>On demand</dt><dd>Made only when the show needs it, never pre-built around the clock.</dd></div>
+    </dl>
+    <div class="legend" aria-label="Diagram legend">
+      <span class="chip"><span class="dot" style="--c:#ff9b63"></span>AI step</span>
+      <span class="chip"><span class="dot" style="--c:#74b9f5"></span>Your setup</span>
+      <span class="chip"><span class="dot" style="--c:#b6bdc4"></span>Automatic</span>
+      <span class="chip"><span class="dot" style="--c:#58d6b0"></span>Ready stories</span>
+      <span class="chip"><span class="dot" style="--c:#ff8f87"></span>Set aside</span>
+      <span class="note">Only the three orange boxes use AI.</span>
+    </div>
+  </header>
+  <main>
+    <section class="graph-card" aria-labelledby="flow-title">
+      <div class="graph-head">
+        <div>
+          <span class="section-label">The flow</span>
+          <h2 id="flow-title">The whole journey at a glance</h2>
+        </div>
+        <p class="graph-hint">Click any box to expand its explanation in place. <span class="mobile-hint">Swipe the graph sideways on a phone.</span></p>
+      </div>
+      <div class="dag-scroll">
+        <div class="dag" id="dag" aria-label="Content pipeline flow">
+          <svg class="edges" id="edges" aria-hidden="true"></svg>
+            <article class="node node--setup" data-step="lineup" style="grid-column:1;grid-row:1">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-lineup">
+                <span class="node-copy">
+                  <span class="node-kicker">You set this up</span>
+                  <span class="node-title">Line up the show</span>
+                  <span class="node-sub">Set the slots to generate and what kind each is; each loop shuffles their order.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-lineup" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--setup" data-step="sources" style="grid-column:1;grid-row:2">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-sources">
+                <span class="node-copy">
+                  <span class="node-kicker">You set this up</span>
+                  <span class="node-title">Choose sources for each slot</span>
+                  <span class="node-sub">Pick Reddit communities for call-ins and RSS feeds for news roundups.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-sources" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--auto" data-step="collect" style="grid-column:1;grid-row:3">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-collect">
+                <span class="node-copy">
+                  <span class="node-kicker">Runs automatically</span>
+                  <span class="node-title">Collect and tidy</span>
+                  <span class="node-sub">Fetch new posts and articles, and turn them into one clean list.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-collect" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--auto" data-step="group" style="grid-column:1;grid-row:4">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-group">
+                <span class="node-copy">
+                  <span class="node-kicker">Runs automatically</span>
+                  <span class="node-title">Group items into stories</span>
+                  <span class="node-sub">Repeats and related items get bundled by one shared rule.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-group" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--ai" data-step="gate" style="grid-column:1;grid-row:5">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-gate">
+                <span class="node-copy">
+                  <span class="node-kicker">AI step · once per story</span>
+                  <span class="node-title">Judge each ready story</span>
+                  <span class="node-sub">Is it good enough for this slot? One AI answer, saved.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-gate" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--ai" data-step="ai-match" style="grid-column:2;grid-row:5">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-ai-match">
+                <span class="node-copy">
+                  <span class="node-kicker">AI step · only close calls</span>
+                  <span class="node-title">AI settles close calls</span>
+                  <span class="node-sub">Same story or not? Asked only when simple rules can’t tell.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-ai-match" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--pool" data-step="pool" style="grid-column:1;grid-row:6">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-pool">
+                <span class="node-copy">
+                  <span class="node-kicker">Ready stories</span>
+                  <span class="node-title">Approved stories</span>
+                  <span class="node-sub">Passed the check, with a score and reason, waiting for a slot.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-pool" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--parked" data-step="parked" style="grid-column:2;grid-row:6">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-parked">
+                <span class="node-copy">
+                  <span class="node-kicker">Set aside</span>
+                  <span class="node-title">Set aside, not retried</span>
+                  <span class="node-sub">Failed the check or went stale. We don’t keep re-judging them.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-parked" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--auto" data-step="pick" style="grid-column:1;grid-row:7">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-pick">
+                <span class="node-copy">
+                  <span class="node-kicker">Runs automatically</span>
+                  <span class="node-title">Pick the next story</span>
+                  <span class="node-sub">One story for a call-in slot, or a few fresh RSS stories for a news roundup.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-pick" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--ai" data-step="write" style="grid-column:1;grid-row:8">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-write">
+                <span class="node-copy">
+                  <span class="node-kicker">AI step · writes the script</span>
+                  <span class="node-title">Write the script</span>
+                  <span class="node-sub">Turns the chosen stories into a script for the hosts.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-write" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--auto" data-step="voice" style="grid-column:1;grid-row:9">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-voice">
+                <span class="node-copy">
+                  <span class="node-kicker">Runs automatically</span>
+                  <span class="node-title">Make the audio</span>
+                  <span class="node-sub">Assign voices, generate the speech and check the sound.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-voice" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+            <article class="node node--auto" data-step="broadcast" style="grid-column:1;grid-row:10">
+              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-broadcast">
+                <span class="node-copy">
+                  <span class="node-kicker">Runs automatically</span>
+                  <span class="node-title">Play it on air</span>
+                  <span class="node-sub">Plays in its turn, then gets marked as used.</span>
+                </span>
+                <span class="node-plus" aria-hidden="true"></span>
+              </button>
+              <div class="node-detail" id="panel-broadcast" aria-hidden="true"><div class="node-detail-inner"></div></div>
+            </article>
+        </div>
+      </div>
+      <div class="graph-foot">
+        <span><strong>No AI in the everyday work.</strong> Collecting, grouping, choosing and making audio follow fixed rules. Filling a slot never re-checks a story, and a story goes out only once — even when slots share a source.</span>
+        <span>Click a box again to close it. A few things aren’t drawn: what happens if a script or audio fails, the waiting period before a topic can be reused, and keeping the record of what has already gone out up to date.</span>
+      </div>
+    </section>
+    <section class="slots" id="slots" aria-labelledby="slots-title">
+      <div class="slots-head">
+        <span class="section-label">Kinds of slot</span>
+        <h2 id="slots-title">Same flow, different job.</h2>
+        <p>Every slot has a kind. Version 1 has two fixed kinds: a call-in and a news roundup. The kind decides where material comes from, what counts as a good story, how many stories the picking step takes, and what the writer is asked to produce. It does not change how items are grouped: one shared rule groups similar items for both. A field-reporter piece is an optional extra inside a news roundup, not a third kind of slot.</p>
+      </div>
+      <div class="slot-grid">
+        <article class="slot-card">
+          <div class="slot-top"><span class="slot-no">KIND 01</span><span class="slot-tag">Call-in</span></div>
+          <h3>Call-in</h3>
+          <p class="slot-tagline">One caller’s story, two hosts, and a conversation. The raw material is a bundle of posts and comments — not a script to read aloud.</p>
+          <dl class="slot-facts">
+            <div><dt>Where from</dt><dd>Reddit communities chosen for a call-in slot only. Comments count as material, not decoration.</dd></div>
+            <div><dt>Good if</dt><dd>Real people have something at stake, there is a clear dilemma or disagreement, the details are concrete, and a caller could carry the story.</dd></div>
+            <div><dt>How many</dt><dd>One approved story per call-in slot. Higher-scoring and fresher stories are more likely to be chosen, with some randomness; no AI.</dd></div>
+            <div><dt>Written as</dt><dd>A conversation between two hosts and one believable caller, built from the whole group. Both hosts get a distinct angle; the caller can push back.</dd></div>
+            <div><dt>Voices</dt><dd>Nina and Sam, plus a caller voiced from the approved set of guest voices, with a phone-line effect.</dd></div>
+          </dl>
+        </article>
+        <article class="slot-card">
+          <div class="slot-top"><span class="slot-no">KIND 02</span><span class="slot-tag">News roundup</span></div>
+          <h3>News roundup</h3>
+          <p class="slot-tagline">Host Bob walks through a few of the day’s stories, with an optional short piece from a field reporter.</p>
+          <dl class="slot-facts">
+            <div><dt>Where from</dt><dd>RSS news feeds only. Every article keeps the publication’s name, headline, summary, publish time and link so it can be credited.</dd></div>
+            <div><dt>Good if</dt><dd>Recent, important, clear, from a named publication, and safe to credit. Not a rumour, an old event or a duplicate.</dd></div>
+            <div><dt>How many</dt><dd>One or a few fresh RSS articles per news roundup slot — one is enough for a short roundup, and no stockpile is needed. One may be marked for a field reporter.</dd></div>
+            <div><dt>Written as</dt><dd>Host Bob introduces each story, credits where it came from and links them smoothly. An optional short field-reporter piece can sit inside the same script.</dd></div>
+            <div><dt>Voices</dt><dd>Bob, plus an occasional reporter voice from the approved set of guest voices, with an on-location effect — the same voice if the reporter returns.</dd></div>
+          </dl>
+        </article>
+        <article class="slot-card slot-card--insert">
+          <div class="slot-top"><span class="slot-no">EXTRA</span><span class="slot-tag">Inside news · optional</span></div>
+          <h3>Field reporter</h3>
+          <p class="slot-tagline">An occasional short piece from the scene. Not its own slot, and not a new host.</p>
+          <dl class="slot-facts">
+            <div><dt>Where</dt><dd>Inside a news roundup. A reporter piece is never a separate slot on the line-up.</dd></div>
+            <div><dt>When</dt><dd>The picking step may mark one chosen story for a reporter if the news roundup slot allows it and the story has a strong scene, detail or quote.</dd></div>
+            <div><dt>Written as</dt><dd>The news writer drafts the reporter’s lines in the same script. Host Bob introduces the reporter and picks up the thread afterwards.</dd></div>
+            <div><dt>Voice</dt><dd>An approved reporter voice with an on-location effect. If the reporter becomes a regular, they keep the same voice.</dd></div>
+            <div><dt>Good if</dt><dd>It passes the same quality check as the rest of the news roundup, plus one extra question: is there something worth reporting from the scene?</dd></div>
+            <div><dt>Not</dt><dd>A live interview, and not a standalone segment. Optional means it does not have to happen every roundup.</dd></div>
+          </dl>
+        </article>
+      </div>
+      <div class="slots-meta">
+        <div class="meta-note">
+          <h4>Fixed for now</h4>
+          <p>Version 1 has two fixed kinds of slot, plus the optional reporter piece. For each slot you can choose where its material comes from and a few simple settings: focus, length, number of stories, and whether a reporter can appear. New kinds of slot and custom instructions are on hold until these two are working well.</p>
+        </div>
+        <div class="meta-note">
+          <h4>Outside this flow</h4>
+          <p>Music, breaks and station announcements are handled by the station’s playback queue. This flow only answers the question “what fills the next slot?” It never invents a new kind of slot or changes the line-up.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <span>SocialRadio Docs · Content pipeline</span>
+<span><a href="index.html">← All docs</a> · <a href="content-pipeline-low-level-design.md">Build plan</a> · Proposed design · 16 Dec 2026 · not built into the app yet</span>
+  </footer>
+</div>
+<template id="detail-lineup">
+  <p class="detail-kicker kicker--setup">You set this up</p>
+  <h2>Line up the show</h2>
+  <p class="detail-lede">The line-up is the show’s plan for what to generate next: a list of slots. Each slot has a kind, a length and a job to do. The order of the slots is shuffled each time through the loop. It is not a timetable — slots have no fixed times, and the next one is filled only when the show needs more content.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>Version 1 has two kinds of slot: a <strong>call-in</strong>, where one caller’s story starts a conversation with the hosts, and a <strong>news roundup</strong>, where the host walks through a few of the day’s stories. A field reporter is an optional extra inside a news roundup, not a third kind of slot.</li>
+    <li>For each slot you choose the basics: where its stories come from, how long it runs, how many stories it needs, and whether a reporter may appear.</li>
+    <li>The order of the slots is shuffled on every pass through the line-up, so the news roundup does not sit in the same place each time. Counts, lengths and breaks stay the same.</li>
+    <li>Nothing is generated around the clock: the next slot is made only when the show needs it.</li>
+    <li>You cannot write your own kind of slot in version 1. New kinds will be added carefully once these two are working well.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Who hosts, which Reddit communities it draws from, and how long it runs.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Which RSS news feeds it draws from, how many articles to cover, and whether a field reporter can appear.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> the next slot to fill — its kind, its sources, its voices and its limits.</p>
+</template>
+<template id="detail-sources">
+  <p class="detail-kicker kicker--setup">You set this up</p>
+  <h2>Choose sources for each slot</h2>
+  <p class="detail-lede">This is where you decide where each slot is allowed to look for material. A slot’s source list is a list of places to watch, not a set of stories reserved for that slot. Every slot has its own small list, so a call-in slot and a news roundup slot can look in different places.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>A source is simply a place stories come from: a Reddit community (a subreddit) for call-ins, or a news site’s RSS feed for news roundups. You attach sources to a slot’s list, and the same source can appear on more than one slot’s list — you don’t have to add the same community or feed again for every slot.</li>
+    <li>Sharing a source does not duplicate content. For example, two call-in slots on the line-up can both watch the same community; they both draw from that source, not from separate copies of it. The material is collected once, and a story is held by one slot at a time: once a slot chooses it, other slots can no longer choose it. Once it goes out, it is marked used for the whole show.</li>
+    <li>Each Reddit community also has a comment order. <strong>Top</strong> (the default) reads the most-upvoted comments first; <strong>Controversial</strong> reads the comments people are most split on first. Use Controversial for a call-in community where disagreement is the point. The order belongs to the source, so every call-in slot watching that community uses it, and a change applies to later scrapes. RSS feeds are articles only and have no comment order. It changes what is read first, not what passes the checks.</li>
+    <li>The kind of slot decides what you can attach. A call-in uses Reddit communities only. A news roundup uses RSS news feeds only.</li>
+    <li>You can also set limits here — for example, how many items one publication or community may contribute to a roundup. That stops a single source from taking over and helps the roundup cover a mix of places.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Reddit communities only. The raw material is the posts and comments people write there.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>RSS news feeds only. Every article keeps the publication’s name, headline, summary, publish time and link, so the script can tell listeners where it came from.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> the list of places to check for new material, plus any limits on how much one source can contribute.</p>
+</template>
+<template id="detail-collect">
+  <p class="detail-kicker kicker--auto">Automatic · no AI</p>
+  <h2>Collect and tidy</h2>
+  <p class="detail-lede">This step fetches the raw material from every source you chose and turns it into one clean, consistent list. It makes no judgements about what is good.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+<li>It pulls new posts and their comment threads from the Reddit communities chosen for call-ins, and new articles from the RSS feeds chosen for news roundups. Each Reddit community has a comment order — Top by default, or Controversial for a community where the argument is the point — and threads are opened in that order, so the comments that fit the source are read first. Collection stops at 3,000 words of comments — roughly 15 minutes of speech. A comment-count safety ceiling and time budgets stop huge, low-word threads from dragging on. Comments are kept in full once collected — exact text and which comment each one replies to. Nothing is sampled, summarised or trimmed. For a call-in, the argument in the comments is part of the story.</li>
+    <li>Every item is recorded in the same way: where it came from, who wrote it, when it was published, its title, text and link, and how much attention it has received. News articles also keep the publication’s name, headline, summary, publish time and link.</li>
+    <li>Each source is collected once for the whole show, even if several slots watch it, so sharing a source never fetches the same material twice.</li>
+    <li>Exact duplicates are removed — the same post seen twice, the same link shared again, or the same article arriving through two sources. All of this runs in the background, without AI.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+<div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Posts and the comment threads collected for them. A post with one short answer is weaker material than a real argument with several people taking part.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>RSS news articles. The publication, headline, summary, publish time and link are kept so stories can be grouped, chosen and credited later.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> a clean list of new items, each labelled with where it came from.</p>
+</template>
+<template id="detail-group">
+  <p class="detail-kicker kicker--auto">Automatic · AI only for close calls</p>
+  <h2>Group items into stories</h2>
+  <p class="detail-lede">A single post or article is rarely the whole story. This step bundles repeats and related items together, so the writer receives the full picture and the same story doesn’t run twice.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>Obvious copies are caught first: the same post, link or article — including copies shared into another community. Then the system compares meaning with a simple rule that scores how alike two items are, not AI, to see whether new items belong with an existing story.</li>
+    <li>One rule handles every item, with no separate version per slot kind. Reddit posts group only with Reddit posts for call-ins, and RSS articles group only with RSS articles for news roundups, so a story never mixes the two materials. Similar items — about the same story or situation — join the same story.</li>
+    <li>Stories grow as new items arrive. Clear matches join automatically; genuinely unclear pairs go to the AI check on close calls, and everything else moves on to the quality check. Once a story has enough material, it goes to that quality check too.</li>
+    <li>Anything that has already gone out in any slot is remembered, so a fresh post about a story we have already covered is held back instead of being treated as new.</li>
+  </ul>
+  <p class="leaves"><strong>What it hands on:</strong> one group per story, with its Reddit posts and comments or its RSS articles and the context around them, ready for the quality check.</p>
+</template>
+<template id="detail-ai-match">
+  <p class="detail-kicker kicker--ai">AI step · close calls only</p>
+  <h2>AI settles close calls</h2>
+  <p class="detail-lede">This is the only place AI helps with grouping, and it only gets involved when the simple rules are unsure whether two items are about the same story.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>Most items never reach this step. A quick rule that scores how alike two items are settles clear matches and clear non-matches; only genuinely unclear pairs are set aside for AI.</li>
+    <li>AI receives short summaries — title, where the item came from, time and a couple of lines — not full threads or articles. It answers one question: are these the same story? The same question is used for Reddit posts and RSS articles.</li>
+    <li>The answer is used to join the items or keep them apart, then saved so the same pair is never asked about again. The number of checks is limited, and a small sample is reviewed by a person so a wrong match can be caught.</li>
+  </ul>
+  <p class="leaves"><strong>What it hands on:</strong> a settled answer — one combined story, or two separate ones — ready for the quality check.</p>
+</template>
+<template id="detail-gate">
+  <p class="detail-kicker kicker--ai">AI step · once per story, then remembered</p>
+  <h2>Judge each ready story</h2>
+  <p class="detail-lede">When a story has enough material to stand on its own, AI judges it once: is this good enough for the slot it is meant for? The answer is saved, so the story is never judged again just because a slot needs filling.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>Quick, simple checks come first: is it safe and genuine, not spam, and substantial enough? Only stories that pass those checks reach the AI judge.</li>
+    <li>For each ready story, AI reads the full post or article and every collected comment — no excerpt, selected top comments or AI summary — then applies the standard for that kind of slot and gives a simple answer — good enough or not — plus a score and a short reason. That judgement is the heart of the check: is it interesting, useful, clear and right for this slot?</li>
+    <li>The answer is saved with the story. A story that is still growing waits until it is ready; the answer is only revisited if the story changes in a meaningful way or becomes too old.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p><strong>Good if:</strong> real people have something at stake, there is a clear dilemma or disagreement, the thread has concrete details, and a caller could carry the story. Not outrage bait or a one-line joke.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p><strong>Good if:</strong> it is recent, important, clear, from a named publication, and we can clearly say where it came from. Not a rumour, not an old event, not something we have already covered.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> a story that passed, with its score and reason, into the pool — or a clear reason to set it aside.</p>
+</template>
+<template id="detail-pool">
+  <p class="detail-kicker kicker--pool">Ready stories · checked and scored</p>
+  <h2>Approved stories</h2>
+  <p class="detail-lede">Every story that passes the quality check waits here with its score and reason attached. This is the pool the picking step chooses from. Nothing here is judged again.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>There is one pool. A story remembers which sources it came from and how old it is, so it can be offered to any slot whose list includes one of those sources: Reddit stories to call-ins, RSS stories to news roundups. There is only one copy of the story: once a slot picks it, it is held there, and once it goes out, it is marked used for the whole show.</li>
+    <li>Alongside each story are its score, the short reason it passed, the items inside it, and when it last changed. The picking step can see all of this and make simple choices without AI.</li>
+    <li>Stories that have already gone out leave the pool. If a new story forms around something we have already covered, it is compared with the record of what has already gone out and held back if it is the same story.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One story fills one slot. Keep a good stock of stories so there is always a choice and the show can avoid repeats.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>No stockpile needed. Fresh RSS stories can fill the next news slot as soon as they pass the check; keep only what the next roundup needs.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> fresh, approved stories for the next slot.</p>
+</template>
+<template id="detail-parked">
+  <p class="detail-kicker kicker--parked">Set aside · not retried</p>
+  <h2>Set aside, not retried</h2>
+  <p class="detail-lede">Not every story that is ready ends up being good enough. A story that fails the quality check, goes stale or has already been covered is set aside, rather than being judged again and again.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li><strong>Failed the check:</strong> the reason is saved with the story, so the same material does not come back into the pool. If a genuinely different version forms later, it can be judged as a new story.</li>
+    <li><strong>Too old:</strong> stories past their use-by date drop out of the picking step. A fresh story about the same subject can still form later.</li>
+    <li><strong>Already gone out or waiting to be reused:</strong> those are tracked in the record of what has already gone out, not here. They are skipped when any slot is filled. This is the part this one-way diagram leaves out.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Weak material, stale threads, outrage bait or another version of a situation that has already gone out.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Thin or stale articles, old events, rumours, duplicates or events already covered.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> a cleaner pool of approved stories, and no repeated AI checks on the same set-aside story.</p>
+</template>
+<template id="detail-pick">
+  <p class="detail-kicker kicker--auto">Automatic · no AI</p>
+  <h2>Pick the next story</h2>
+  <p class="detail-lede">When the show needs more content, the line-up says which slot is next; this step fills it from the approved stories. It is deliberately simple and rule-based — no AI, and no re-judging.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>It only considers stories that fit the slot: they must come from the sources chosen for that slot, be recent enough, and have not already gone out, been held for another slot, or been used too recently.</li>
+    <li><strong>Call-in:</strong> it takes one story. Higher-scoring and fresher stories are more likely to be chosen, with some randomness so the show stays varied — or simply random when several good options are available. It also tries not to repeat the same source or theme in consecutive slots.</li>
+    <li><strong>News roundup:</strong> it takes the fresh RSS stories it needs for this roundup: one is enough, a few make it fuller. It may mark one story as suitable for the field reporter. Stories are ordered by simple rules: how recent they are, how well they scored, and how well they mix when several feeds are configured.</li>
+    <li>The chosen stories are held for this slot and marked as in use, so no other slot can pick them. No AI is called. If the script is later rejected, the next attempt can choose again without judging the stories a second time.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One approved story becomes one caller’s story. Choosing at random, with a nudge towards higher-scoring and fresher stories, keeps the show varied without AI.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>A few fresh RSS articles become one roundup, with an optional reporter piece. A mix of publications matters when several feeds are configured.</p></div>
+    <div class="slot-note"><span class="slot-pill report">Field reporter</span><p>Only when the news roundup slot allows it: one chosen story may be marked for a reporter if it has a strong scene, detail or quote to report from.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> the chosen stories, held for this slot, on their way to the writer.</p>
+</template>
+<template id="detail-write">
+  <p class="detail-kicker kicker--ai">AI step · writes the script</p>
+  <h2>Write the script</h2>
+  <p class="detail-lede">The writer turns the chosen stories into a script for the hosts. It sees the instructions for this slot, a little context from the previous segment, and the chosen material — never the stories that were rejected or left behind.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li><strong>Call-in:</strong> the whole group becomes one believable caller and a natural back-and-forth. The caller’s situation is drawn from the whole group, not just the first post. Both hosts get a distinct angle, and the caller can push back.</li>
+    <li><strong>News roundup:</strong> the host introduces the selected stories and says clearly where each one came from. If a field reporter was picked, the host introduces them, they deliver a short piece, and the host picks the thread back up afterwards.</li>
+    <li>Only three things go in: the slot’s instructions (kind, voices, length, focus), the full text of the chosen stories (post/article text plus every collected comment), and the previous segment for context. The result is checked for structure, voices, length and a smooth handover from the previous segment; if it fails, the writer tries again. No excerpts, selected top comments or AI summaries are passed in, and no rejected stories are ever shown to it.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Two hosts and one caller. The material is raw inspiration, not a script to read aloud; the hosts can pick up viewpoints from the comments without listing them.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Host Bob and the selected news stories, plus an optional field-reporter piece. Everything said is credited to where it came from, and no facts or quotes are invented.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> a finished, checked script with its voices and timing, plus the stories it was written from.</p>
+</template>
+<template id="detail-voice">
+  <p class="detail-kicker kicker--auto">Automatic · speech and sound</p>
+  <h2>Make the audio</h2>
+  <p class="detail-lede">This step turns the finished script into sound, using the voices already chosen for the show. The writer does not pick voices; each role in the script is matched to the right voice from the approved set.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>Each role is matched to a voice. The regular hosts use their own established voices. Callers and field reporters use voices from a small, pre-approved set of guest voices, with a phone-line or on-location effect.</li>
+    <li><strong>Call-in:</strong> Nina and Sam host; one caller gets a guest voice with a phone-line treatment. <strong>News roundup:</strong> Bob hosts; an optional reporter gets a voice with an on-location treatment and keeps the same voice if they return.</li>
+    <li>The sound goes through the approved voice system and its automated quality checks, with a person listening as the final test. No new hosts, voices or voice systems are introduced here.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Nina and Sam use their own voices; the caller uses an approved guest voice with a phone-line effect. One caller voice per segment keeps the scene easy to follow.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Bob uses his own voice; a reporter uses an approved voice with an on-location effect. The reporter appears occasionally and keeps the same voice each time. Bob is always the host.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> finished audio for the segment, ready for the queue.</p>
+</template>
+<template id="detail-broadcast">
+  <p class="detail-kicker kicker--auto">Automatic · final step</p>
+  <h2>Play it on air</h2>
+  <p class="detail-lede">The finished segment joins the station’s playback queue and plays when its turn comes. Music, breaks and station announcements still sit between segments; this step only places the finished segment.</p>
+  <h3>How it works</h3>
+  <ul class="how-list">
+    <li>The audio, script and a note of where the material came from are passed to the station’s playback queue. It plays the segment in its turn and keeps the existing breaks, music and announcements around it.</li>
+    <li>Once it has gone out, the stories inside it are marked as used for the whole show and their topics are paused for a while. That record is how later posts about the same story are recognised and held back.</li>
+    <li>The reason it was chosen stays with it — which stories, which slot it filled, what score — so a bad segment can be traced later without asking AI again.</li>
+  </ul>
+  <h3>Call-in vs. news roundup</h3>
+  <div class="by-slot">
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One story is used up, and its topic is paused for a while. A new angle on the same situation needs fresh material and must pass the quality check on its own.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>The selected stories are used up and each is marked as used. A reporter piece stays attached to the story it covered.</p></div>
+  </div>
+  <p class="leaves"><strong>What it hands on:</strong> a finished segment and an up-to-date record of what has been used — the part this one-way diagram doesn’t show.</p>
+</template>
+<script>
+(function () {
+  var EDGES = [
+    { from: "lineup", to: "sources" },
+    { from: "sources", to: "collect" },
+    { from: "collect", to: "group" },
+    { from: "group", to: "gate", label: "CLEAR", labelDx: 14, labelDy: 0, anchor: "start" },
+    { from: "group", to: "ai-match", label: "NOT SURE", labelDx: 10, labelDy: -10, anchor: "start" },
+    { from: "ai-match", to: "gate", mode: "side" },
+    { from: "gate", to: "pool", label: "PASSES", labelDx: 14, labelDy: 0, anchor: "start" },
+    { from: "gate", to: "parked", label: "FAILS", labelDx: 12, labelDy: 8, anchor: "start" },
+    { from: "pool", to: "pick" },
+    { from: "pick", to: "write" },
+    { from: "write", to: "voice" },
+    { from: "voice", to: "broadcast" }
+  ];
+  var dag = document.getElementById("dag");
+  var svg = document.getElementById("edges");
+  var nodeEls = {};
+  var toggles = {};
+  dag.querySelectorAll(".node").forEach(function (node) {
+    var id = node.dataset.step;
+    nodeEls[id] = node;
+    toggles[id] = node.querySelector(".node-toggle");
+  });
+  var templates = {};
+  document.querySelectorAll("template[id^='detail-']").forEach(function (tpl) {
+    templates[tpl.id.replace("detail-", "")] = tpl;
+  });
+  var activeStep = null;
+  var NS = "http://www.w3.org/2000/svg";
+  function pathFor(start) {
+    var incoming = {}, outgoing = {};
+    EDGES.forEach(function (e) {
+      if (!outgoing[e.from]) outgoing[e.from] = [];
+      if (!incoming[e.to]) incoming[e.to] = [];
+      outgoing[e.from].push(e.to);
+      incoming[e.to].push(e.from);
+    });
+    function walk(first, map) {
+      var seen = new Set();
+      var stack = [first];
+      while (stack.length) {
+        var cur = stack.pop();
+        (map[cur] || []).forEach(function (next) {
+          if (!seen.has(next)) { seen.add(next); stack.push(next); }
+        });
+      }
+      return seen;
+    }
+    var up = walk(start, incoming);
+    var down = walk(start, outgoing);
+    var nodes = new Set([start]);
+    up.forEach(function (n) { nodes.add(n); });
+    down.forEach(function (n) { nodes.add(n); });
+    var edges = new Set();
+    EDGES.forEach(function (e) {
+      if (nodes.has(e.from) && nodes.has(e.to)) edges.add(e.from + ">" + e.to);
+    });
+    return { nodes: nodes, edges: edges };
+  }
+  function hit(cx, cy, w, h, ux, uy) {
+    var pad = 5;
+    var tx = Math.abs(ux) > 0.0001 ? (w / 2 + pad) / Math.abs(ux) : 1e9;
+    var ty = Math.abs(uy) > 0.0001 ? (h / 2 + pad) / Math.abs(uy) : 1e9;
+    var d = Math.min(tx, ty);
+    return { x: cx + ux * d, y: cy + uy * d };
+  }
+  function drawEdges() {
+    var dagRect = dag.getBoundingClientRect();
+    var width = dag.offsetWidth;
+    var height = dag.offsetHeight;
+    if (!width || !height) return;
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svg.innerHTML = '<defs><marker id="arrow" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8a7762"></path></marker><marker id="arrow-lit" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ffb38f"></path></marker></defs>';
+    var active = activeStep ? pathFor(activeStep) : null;
+    EDGES.forEach(function (edge) {
+      var aEl = nodeEls[edge.from];
+      var bEl = nodeEls[edge.to];
+      if (!aEl || !bEl) return;
+      var a = aEl.getBoundingClientRect();
+      var b = bEl.getBoundingClientRect();
+      var pad = 6;
+      var s, t;
+      if (edge.mode === "side") {
+        var off = 56;
+        s = { x: a.left - dagRect.left - pad, y: a.top - dagRect.top + off };
+        t = { x: b.right - dagRect.left + pad, y: b.top - dagRect.top + off };
+      } else {
+        s = { x: a.left - dagRect.left + a.width / 2, y: a.bottom - dagRect.top + pad };
+        t = { x: b.left - dagRect.left + b.width / 2, y: b.top - dagRect.top - pad };
+      }
+      var key = edge.from + ">" + edge.to;
+      var lit = active ? active.edges.has(key) : false;
+      var state = activeStep ? (lit ? " is-lit" : " is-dim") : "";
+      var p = document.createElementNS(NS, "path");
+      p.setAttribute("d", "M " + s.x.toFixed(1) + " " + s.y.toFixed(1) + " L " + t.x.toFixed(1) + " " + t.y.toFixed(1));
+      p.setAttribute("class", "edge" + state);
+      p.setAttribute("marker-end", lit ? "url(#arrow-lit)" : "url(#arrow)");
+      svg.appendChild(p);
+      if (edge.label) {
+        var label = document.createElementNS(NS, "text");
+        label.setAttribute("x", ((s.x + t.x) / 2 + (edge.labelDx || 0)).toFixed(1));
+        label.setAttribute("y", ((s.y + t.y) / 2 + (edge.labelDy || 0)).toFixed(1));
+        label.setAttribute("text-anchor", edge.anchor || "middle");
+        label.setAttribute("dominant-baseline", "central");
+        label.setAttribute("class", "edge-label" + state);
+        label.textContent = edge.label;
+        svg.appendChild(label);
+      }
+    });
+  }
+  function applyHighlight() {
+    var nodes = dag.querySelectorAll(".node");
+    if (!activeStep) {
+      dag.classList.remove("has-selection");
+      nodes.forEach(function (n) {
+        n.classList.remove("is-selected", "is-path", "is-dim");
+      });
+    } else {
+      var active = pathFor(activeStep);
+      dag.classList.add("has-selection");
+      nodes.forEach(function (n) {
+        var id = n.dataset.step;
+        n.classList.toggle("is-selected", id === activeStep);
+        n.classList.toggle("is-path", active.nodes.has(id) && id !== activeStep);
+        n.classList.toggle("is-dim", !active.nodes.has(id));
+      });
+    }
+    drawEdges();
+  }
+  function scheduleDraw() {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(drawEdges);
+  }
+  var raf = 0;
+  function closeNode(id, focus) {
+    var node = nodeEls[id];
+    if (!node) return;
+    node.classList.remove("is-open");
+    toggles[id].setAttribute("aria-expanded", "false");
+    var detail = node.querySelector(".node-detail");
+    detail.setAttribute("aria-hidden", "true");
+    if (activeStep === id) activeStep = null;
+    applyHighlight();
+    scheduleDraw();
+    setTimeout(scheduleDraw, 380);
+    if (focus) toggles[id].focus();
+  }
+  function openNode(id) {
+    var node = nodeEls[id];
+    var tpl = templates[id];
+    if (!node || !tpl || activeStep === id) return;
+    if (activeStep) closeNode(activeStep, false);
+    var detail = node.querySelector(".node-detail");
+    var inner = detail.querySelector(".node-detail-inner");
+    if (!inner.innerHTML.trim()) inner.innerHTML = '<div class="detail-panel">' + tpl.innerHTML + "</div>";
+    activeStep = id;
+    node.classList.remove("is-open");
+    void node.offsetHeight;
+    node.classList.add("is-open");
+    toggles[id].setAttribute("aria-expanded", "true");
+    detail.setAttribute("aria-hidden", "false");
+    applyHighlight();
+    scheduleDraw();
+    setTimeout(scheduleDraw, 380);
+    setTimeout(scheduleDraw, 460);
+  }
+  Object.keys(toggles).forEach(function (id) {
+    toggles[id].addEventListener("click", function () {
+      if (activeStep === id) closeNode(id, true);
+      else openNode(id);
+    });
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && activeStep) closeNode(activeStep, true);
+  });
+  dag.querySelectorAll(".node-detail").forEach(function (detail) {
+    detail.addEventListener("transitionend", scheduleDraw);
+  });
+  window.addEventListener("resize", scheduleDraw);
+  if (window.ResizeObserver) new ResizeObserver(scheduleDraw).observe(dag);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleDraw);
+  window.addEventListener("load", scheduleDraw);
+  requestAnimationFrame(drawEdges);
+})();
+</script>
+</body>
+</html>

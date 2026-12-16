@@ -117,7 +117,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c1',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p1',
@@ -132,6 +132,104 @@ describe('ScraperService', () => {
       // it stays empty forever. Both rows commit together or neither does.
       expect(mockEntityManager.transactional).toHaveBeenCalledTimes(1);
       expect(mockEntityManager.upsertMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips posts the fetcher marked deleted or removed before fetching comments', async () => {
+      const subEntity = Object.assign(new Subreddit(), {
+        id: 'sub-uuid',
+        name: 'AskReddit',
+        lastScrapedAt: null,
+      });
+      jest.spyOn(service, 'cleanupOldData').mockResolvedValue(undefined);
+      mockSubredditRepo.findOne.mockResolvedValue(subEntity);
+      mockPostRepo.findOne.mockResolvedValue(null);
+      mockRedditScraper.fetchTopPosts.mockResolvedValue({
+        posts: [
+          {
+            id: '1io76zy',
+            title: '[deleted by user]',
+            selftext: '',
+            author: '[deleted]',
+            score: 0,
+            created_utc: 1739408857,
+          },
+          {
+            id: '1yh6f0m',
+            title: 'What’s a bad career to enter right now?',
+            selftext: '',
+            author: '[deleted]',
+            score: 10615,
+            created_utc: 1796865689,
+          },
+        ],
+        after: null,
+        isInvalid: false,
+      });
+      mockRedditScraper.fetchPostComments.mockResolvedValue([
+        {
+          id: '1yh6f0m_c1',
+          body: 'hello '.repeat(3100).trim(),
+          author: 'user',
+          score: 10,
+          parent_id: 't3_1yh6f0m',
+          created_utc: 1719999999,
+        },
+      ]);
+
+      const result = await service.scrapeSubreddit('AskReddit');
+
+      expect(result).toEqual({ scrapedPostsCount: 1 });
+      expect(mockRedditScraper.fetchPostComments).toHaveBeenCalledTimes(1);
+      expect(mockRedditScraper.fetchPostComments).toHaveBeenCalledWith(
+        'AskReddit',
+        '1yh6f0m',
+        { commentSort: 'top' },
+      );
+      expect(mockPostRepo.findOne).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads comments in the source's configured order", async () => {
+      const subEntity = Object.assign(new Subreddit(), {
+        id: 'sub-uuid',
+        name: 'AskReddit',
+        lastScrapedAt: null,
+        commentSort: 'controversial',
+      });
+      jest.spyOn(service, 'cleanupOldData').mockResolvedValue(undefined);
+      mockSubredditRepo.findOne.mockResolvedValue(subEntity);
+      mockPostRepo.findOne.mockResolvedValue(null);
+      mockRedditScraper.fetchTopPosts.mockResolvedValue({
+        posts: [
+          {
+            id: 'p1',
+            title: 'T 1',
+            selftext: '',
+            author: 'op',
+            score: 10,
+            created_utc: 1719999999,
+          },
+        ],
+        after: null,
+        isInvalid: false,
+      });
+      mockRedditScraper.fetchPostComments.mockResolvedValue([
+        {
+          id: 'c1',
+          body: 'hello '.repeat(3100).trim(),
+          author: 'user',
+          score: 10,
+          parent_id: 't3_p1',
+          created_utc: 1719999999,
+        },
+      ]);
+
+      await service.scrapeSubreddit('AskReddit');
+
+      expect(mockRedditScraper.fetchPostComments).toHaveBeenCalledWith(
+        'AskReddit',
+        'p1',
+        { commentSort: 'controversial' },
+      );
     });
 
     it('carries on when another run already stored the same post', async () => {
@@ -168,7 +266,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c1',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p1',
@@ -225,7 +323,7 @@ describe('ScraperService', () => {
         .mockResolvedValueOnce([
           {
             id: 'c2',
-            body: 'hello '.repeat(2600).trim(),
+            body: 'hello '.repeat(3100).trim(),
             author: 'user',
             score: 10,
             parent_id: 't3_p2',
@@ -336,7 +434,7 @@ describe('ScraperService', () => {
         const comment = () => [
           {
             id: 'c1',
-            body: 'hello '.repeat(2600).trim(),
+            body: 'hello '.repeat(3100).trim(),
             author: 'user',
             score: 10,
             parent_id: 't3_p1',
@@ -412,7 +510,7 @@ describe('ScraperService', () => {
         const comment = () => [
           {
             id: 'c1',
-            body: 'hello '.repeat(2600).trim(),
+            body: 'hello '.repeat(3100).trim(),
             author: 'user',
             score: 10,
             parent_id: 't3_p1',
@@ -518,7 +616,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p',
@@ -564,7 +662,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p',
@@ -628,7 +726,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p',
@@ -653,6 +751,7 @@ describe('ScraperService', () => {
       expect(mockRedditScraper.fetchPostComments).toHaveBeenCalledWith(
         subName,
         'fresh',
+        { commentSort: 'top' },
       );
     });
 
@@ -691,7 +790,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p',
@@ -772,7 +871,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p',
@@ -873,7 +972,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p',
@@ -890,6 +989,7 @@ describe('ScraperService', () => {
       expect(mockRedditScraper.fetchPostComments).not.toHaveBeenCalledWith(
         subName,
         'post21',
+        { commentSort: 'top' },
       );
       const savedPosts = (
         mockEntityManager.persist.mock.calls as Array<[unknown]>
@@ -900,7 +1000,7 @@ describe('ScraperService', () => {
       expect(savedPosts[19].redditId).toBe('post20');
     });
 
-    it('should scrape new posts and comments, filtering out posts with under 2500 words and capping at 20 saved posts', async () => {
+    it('should scrape new posts and comments, filtering out posts with under 3000 words and capping at 20 saved posts', async () => {
       const subName = 'AskReddit';
       const subEntity = Object.assign(new Subreddit(), {
         id: 'sub-uuid',
@@ -969,7 +1069,7 @@ describe('ScraperService', () => {
       const post3Comments = [
         {
           id: 'c3',
-          body: 'hello '.repeat(2700).trim(),
+          body: 'hello '.repeat(3200).trim(),
           author: 'user3',
           score: 10,
           parent_id: 't3_post3',
@@ -1003,14 +1103,17 @@ describe('ScraperService', () => {
       expect(mockRedditScraper.fetchPostComments).toHaveBeenCalledWith(
         subName,
         'post1',
+        { commentSort: 'top' },
       );
       expect(mockRedditScraper.fetchPostComments).toHaveBeenCalledWith(
         subName,
         'post2',
+        { commentSort: 'top' },
       );
       expect(mockRedditScraper.fetchPostComments).toHaveBeenCalledWith(
         subName,
         'post3',
+        { commentSort: 'top' },
       );
 
       const savedPosts = (
@@ -1100,7 +1203,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c1',
-          body: 'word '.repeat(2600).trim(),
+          body: 'word '.repeat(3100).trim(),
           author: 'someone',
           score: 7,
           parent_id: 't3_p1',
@@ -1229,7 +1332,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c1',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p1',
@@ -1322,7 +1425,7 @@ describe('ScraperService', () => {
       mockRedditScraper.fetchPostComments.mockResolvedValue([
         {
           id: 'c',
-          body: 'hello '.repeat(2600).trim(),
+          body: 'hello '.repeat(3100).trim(),
           author: 'user',
           score: 10,
           parent_id: 't3_p',
@@ -1424,6 +1527,40 @@ describe('ScraperService', () => {
         }),
         expect.stringContaining('page fetch'),
       );
+    });
+  });
+
+  describe('setSubredditCommentSort', () => {
+    it('saves the comment order on an existing source and flushes it', async () => {
+      const subEntity = Object.assign(new Subreddit(), {
+        id: 'sub-uuid',
+        name: 'askreddit',
+        lastScrapedAt: null,
+        commentSort: 'top',
+      });
+      mockSubredditRepo.findOne.mockResolvedValue(subEntity);
+
+      const updated = await service.setSubredditCommentSort(
+        '  AskReddit  ',
+        'controversial',
+      );
+
+      expect(updated).toBe(subEntity);
+      expect(subEntity.commentSort).toBe('controversial');
+      expect(mockSubredditRepo.findOne).toHaveBeenCalledWith({
+        name: 'askreddit',
+      });
+      expect(mockEntityManager.flush).toHaveBeenCalled();
+    });
+
+    it('returns null without flushing for a source that does not exist', async () => {
+      mockSubredditRepo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.setSubredditCommentSort('missing', 'controversial'),
+      ).resolves.toBeNull();
+
+      expect(mockEntityManager.flush).not.toHaveBeenCalled();
     });
   });
 });

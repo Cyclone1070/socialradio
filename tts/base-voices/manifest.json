@@ -1,0 +1,65 @@
+{
+  "model": "Ekam/Libra-TTS",
+  "mode": "fixed voices, no style, no pace, no tags, no reference",
+  "sr": 24000,
+  "text": "The city doesn’t really go quiet at night. It just changes hands. The people who keep it running come out, and the people who own it go to bed.",
+  "generator": "tts/pipeline/libra_base_voices.py",
+  "clips": [
+    {
+      "voice": "nina",
+      "gender": "female",
+      "audio_s": 8.8,
+      "wpm": 197.7,
+      "path": "tts/base-voices/nina.wav"
+    },
+    {
+      "voice": "sofia",
+      "gender": "female",
+      "audio_s": 9.6,
+      "wpm": 181.2,
+      "path": "tts/base-voices/sofia.wav"
+    },
+    {
+      "voice": "aliya",
+      "gender": "female",
+      "audio_s": 9.2,
+      "wpm": 189.1,
+      "path": "tts/base-voices/aliya.wav"
+    },
+    {
+      "voice": "maya",
+      "gender": "female",
+      "audio_s": 10.64,
+      "wpm": 163.5,
+      "path": "tts/base-voices/maya.wav"
+    },
+    {
+      "voice": "omar",
+      "gender": "male",
+      "audio_s": 9.44,
+      "wpm": 184.3,
+      "path": "tts/base-voices/omar.wav"
+    },
+    {
+      "voice": "jon",
+      "gender": "male",
+      "audio_s": 8.48,
+      "wpm": 205.2,
+      "path": "tts/base-voices/jon.wav"
+    },
+    {
+      "voice": "bob",
+      "gender": "male",
+      "audio_s": 9.28,
+      "wpm": 187.5,
+      "path": "tts/base-voices/bob.wav"
+    },
+    {
+      "voice": "sam",
+      "gender": "male",
+      "audio_s": 8.72,
+      "wpm": 199.5,
+      "path": "tts/base-voices/sam.wav"
+    }
+  ]
+}

@@ -1,6 +1,13 @@
+import {
+  COMMENT_SORTS,
+  DEFAULT_COMMENT_SORT,
+  type CommentSort,
+} from '../types/subreddit.types';
+
 export class Subreddit {
   private _id!: string;
   private _name!: string;
+  private _commentSort: CommentSort = DEFAULT_COMMENT_SORT;
   private _lastScrapedAt: Date | null = null;
   private _scrapeStartedAt: Date | null = null;
   private _scrapeCooldownUntil: Date | null = null;
@@ -37,6 +44,17 @@ export class Subreddit {
       throw new Error('Subreddit name cannot be empty');
     }
     this._name = trimmed;
+  }
+
+  get commentSort(): CommentSort {
+    return this._commentSort;
+  }
+
+  set commentSort(value: CommentSort) {
+    if (!(COMMENT_SORTS as readonly string[]).includes(value)) {
+      throw new Error('commentSort must be top or controversial');
+    }
+    this._commentSort = value;
   }
 
   get lastScrapedAt(): Date | null {

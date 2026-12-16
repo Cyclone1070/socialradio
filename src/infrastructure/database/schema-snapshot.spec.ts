@@ -53,10 +53,12 @@ describe('Migration schema snapshot', () => {
 
   describe('committed migrations', () => {
     it('are migrations that only contain generated statements', () => {
-      expect(migrationFiles()).toHaveLength(2);
+      expect(migrationFiles()).toHaveLength(1);
 
+      // A generated down migration drops columns it added; data rewrites,
+      // renames and hand-written column alters are still rejected.
       const statements = migrationSql().match(
-        /rename column|drop column|alter column|update "|insert into/gi,
+        /rename column|alter column|update "|insert into/gi,
       );
 
       expect(statements).toBeNull();

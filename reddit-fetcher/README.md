@@ -11,8 +11,27 @@ uses it.
 | Route | Returns |
 | --- | --- |
 | `GET /top-posts/:subreddit?limit=N` | Rendered weekly top posts; `after` is always `null` |
-| `GET /comments/:subreddit/:postId` | Rendered comment tree, expanded in place |
+| `GET /comments/:subreddit/:postId` | Rendered comment tree, expanded in the requested order toward the 3,000-word target |
 | `GET /exists/:subreddit` | `{ valid: boolean }` from the rendered community shell |
+
+`GET /comments/:subreddit/:postId` accepts an optional
+`commentSort=top|controversial` query (default `top`). An unknown value returns 400
+before a browser opens. The main thread, continuation links, and the optional embed
+all carry the selected order.
+
+## Deleted and removed posts
+
+`parseTopPosts` drops content-removed `shreddit-post` entries before returning
+them, and `fetchPostComments` checks the rendered thread post before collecting
+comments. Missing post elements, removal titles or notice selftext, and the real
+`[slot="post-removed-banner"]` element (for example
+`Sorry, this post was removed by Reddit’s filters.`) fail closed; the endpoint
+returns `[]`, which the app rejects with its word guard. A deleted or missing
+author, including Reddit’s `is-author-deleted` attribute, is not a removal
+signal. See `src/post-gate.ts` and `readPostAvailability` in `src/dom.ts`. The
+optional `REDDIT_EMBED_COMMENTS=true` path does not read post-level removal state
+itself; its comments are returned only after the rendered thread post gate
+passes.
 
 ## Environment
 
@@ -21,8 +40,7 @@ uses it.
 | `BROWSERLESS_WS_URL` | Playwright WebSocket endpoint, e.g. `ws://localhost:4000/playwright?timeout=300000` |
 | `PORT` | HTTP port (defaults to 3000) |
 | `LOG_LEVEL` | Pino level (defaults to `info`) |
-| `REDDIT_EMBED_COMMENTS` | `true` tries the experimental embed before Chromium; default `false` |
-| `REDDIT_COMMENT_SOFT_CAP` | Early-stop comment cap once the word guard is met; default `250` |
+| `REDDIT_EMBED_COMMENTS` | `true` tries the experimental embed before Chromium; default `false`. Its comments still require the rendered thread post gate. |
 
 ## Commands
 
@@ -38,16 +56,18 @@ npm run gate     # prettier + eslint + tsc + jest
 | File | Responsibility |
 | --- | --- |
 | `src/browser-session.ts` | Browserless connection, per-subreddit context cache, reconnect policy, `evaluateSafely` |
-| `src/scraper.ts` | Top posts, existence, comments; continuation orchestration |
+| `src/scraper.ts` | Top posts, existence, comments in the requested order (`top` default or `controversial`); continuation orchestration |
 | `src/app.ts`, `src/server.ts` | Express routes and process startup |
 | `src/pacer.ts` | Per-key (subreddit) serialization plus a global concurrency cap and random delay |
 | `src/dom.ts` | Page scripts injected with `page.evaluate`; must stay import-free (ESLint enforces it) |
 | `src/comments.ts` | Comment parsing, reparenting, cap and dedupe |
-| `src/comment-collection.ts` | Expansion loop: batch clicks, growth waits, deadline |
-| `src/posts.ts` | `shreddit-post` parser |
+| `src/comment-collection.ts` | Expansion loop: batch clicks, growth waits, word target, deadline |
+| `src/embed-comments.ts` | Experimental server-rendered embed fetch, selected-order URL, parser |
+| `src/posts.ts` | `shreddit-post` parser; drops deleted/removed posts |
+| `src/post-gate.ts` | Pure deleted/removed post predicate shared by feed and thread gate |
 | `src/continuation-budget.ts` | Pure time-budget planning for continuation pages |
 | `src/timeout.ts` | `withTimeout` helper |
-| `src/types.ts` | Public post/comment shapes |
+| `src/types.ts` | Public post/comment shapes and comment-order constants |
 
 Tests are colocated (`*.spec.ts`); the repository's architecture spec enforces the
 one-spec-per-implementation naming.
@@ -79,7 +99,11 @@ FETCHER_URL=http://127.0.0.1:3013 npm run regression:check
 
 The check fails on any non-200/429, invalid or duplicate comments, broken
 parents, less than 90% of baseline comments or words, or a catastrophic
-slowdown. The checked-in baseline is the rendered path (embed disabled). `npm run smoke:sub -- AskReddit` additionally walks the real listing
+slowdown. The checked-in baseline is the rendered path (embed disabled), recorded
+on 2026-11-25 under the old 250-comment soft cap. Re-record it with
+`npm run regression:record` after changing collection rules such as the
+3,000-word target or comment ordering; its comment counts and times no longer
+describe current runs. `npm run smoke:sub -- AskReddit` additionally walks the real listing
 and requires 20 valid posts; it is the end-to-end 20-save smoke rather than a
 four-post microbenchmark. The time gate is deliberately loose (`REGRESSION_TIME_CEILING=2.5`
 and `REGRESSION_ABSOLUTE_MAX_MS=90000`) because Reddit's render time is the
@@ -90,31 +114,49 @@ algorithmic latency comparisons.
 `LIVE_QA_MIN_WORDS`, `LIVE_QA_MAX_MS`, and `--manual`; it exits non-zero on
 any 429 or failed gate.
 
-## Comment cap and word guard
+## Comment target and safety limits
 
-The rendered collector stops at `REDDIT_COMMENT_SOFT_CAP` (default 250) when
-the comments collected so far already clear the 2,500-word validity guard. If
-the soft cap is reached below 2,500 words it resumes collecting to the hard
-cap of 500. This keeps the validity contract while avoiding a full 500-comment
-expansion on every high-volume thread. On the live 20-post smoke this reduced
-the subreddit wall time from roughly 15–18 minutes (500-comment path) to
-6–7 minutes, with all 20 posts valid.
+Comments are read in the order requested for the source: Top by default, or
+Controversial when configured. The main thread, continuation links, and the
+optional embed carry the selected order (`commentsUrl` in `src/scraper.ts`;
+`fetchEmbeddedComments` in `src/embed-comments.ts`), so the comments Reddit ranks
+for that order load and expand first. The final set is sorted by score descending,
+then creation time, then id (`finalizeComments` in `src/comments.ts`), so any cap
+slice keeps the highest-scored collected comments. Controversial changes which
+comments are collected; it does not change that score-first final order or add a
+content filter.
+
+Expansion stops as soon as the rendered comment bodies reach 3,000 words
+(`DEFAULT_COMMENT_WORD_GOAL` in `src/comment-collection.ts`, counted in the page by
+`readCommentWordCount` in `src/dom.ts`). The app keeps a post only at 3,000+ comment
+words (`MIN_COMMENT_WORDS` in `src/content/scraper.service.ts`), so the target
+matches the validity guard; there is no separate 250-comment early stop. Expanding
+the tree is headless Playwright work and costs time and rate-limit budget, so
+collection should stop once there is enough material. A 3,000-comment safety
+ceiling (`DEFAULT_COMMENT_CAP`), the smaller continuation-page caps, and the time
+budgets stop pathological low-word threads. There is no soft-cap resume pass.
 
 The rendered path is also guarded against partial renders: a thread advertising
-hundreds of comments but exposing only 25 with no controls is retried once on
-a fresh context rather than being returned as a short thread. A page that stops
-growing while controls remain, a JS-challenge interstitial, and a browserless
-request timeout are all retried once through the reconnect policy.
+hundreds of comments but exposing only 25 with no controls is retried once on a
+fresh context rather than being returned as a short thread. This check is skipped
+when the collected comments already meet the word target, since a short top-comment
+render can be legitimate. A page that stops growing while controls remain, a
+JS-challenge interstitial, and a browserless request timeout are all retried once
+through the reconnect policy.
 
 ## Comment source: server-rendered embed
 
 `REDDIT_EMBED_COMMENTS` (default `false`; experimental) fetches Reddit's public
-`/r/<sub>/comments/<id>/.embed?limit=500` view before opening Chromium. It is
-server-rendered and costs one rate-limit unit per post, versus roughly nine
-units and 15–25s for a hydrated comment page. The parser extracts the same
-public fields (id, body, author, score, parent, relative timestamp), strips
-image-preview URLs, dedupes, caps at 500, and falls back to Chromium when the
-embed request fails or returns fewer than 2,500 words.
+`/r/<sub>/comments/<id>/.embed?limit=500&sort=<commentSort>` view before opening
+Chromium, using the source's order (Top by default). It is server-rendered and
+costs one rate-limit unit per post. The parser extracts the same public fields
+(id, body, author, score, parent, relative timestamp), strips image-preview URLs,
+dedupes, applies the cap (default 3,000; the preview request itself is limited to
+Reddit's 500 comments), and falls back to Chromium when the embed request fails or
+returns fewer than 3,000 words. Because the embed has no post-level removal
+state, even a sufficient embed still opens the thread page to run the
+deleted/removed post gate; only then are its comments returned, so it saves
+comment expansion rather than the post-gate browser check.
 
 Caveats: the embed's timestamps are relative (`6 days ago`), so `created_utc`
 is approximate; the embed is a Reddit legacy surface and can change without
@@ -125,8 +167,12 @@ official embed is preview-only.
 ## Safe settings discovered by live testing
 
 - Keep `GROWTH_TIMEOUT_MS = 2000`: lowering it to 1200 lost a comment.
-- Keep the soft cap at 250 for latency; the hard-cap resume protects the word
-  guard on low-density threads.
+- Keep the 3,000-word target in sync with the app's `MIN_COMMENT_WORDS` guard, and
+  carry the source's requested order to main, continuation, and embed URLs
+  (`commentsUrl` in `src/scraper.ts`). Do not hard-code `top`: a Controversial
+  source must not fall back to Top on continuation or embed pages. The 3,000-comment
+  ceiling is a backstop for low-word threads; do not reintroduce a 250-comment early
+  stop.
 - Do not add a fixed post-click sleep; growth is event-driven and the final
   tree is re-read.
 - Do not abort image/font/media requests: Reddit stopped rendering comments.

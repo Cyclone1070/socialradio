@@ -1,8 +1,4 @@
-import {
-  collectComments,
-  isPartialCommentRender,
-  shouldResumeForWordGuard,
-} from './comment-collection';
+import { collectComments, isPartialCommentRender } from './comment-collection';
 
 const tree = (n: number) => ({
   html: Array.from(
@@ -17,6 +13,7 @@ function makeReader() {
   return {
     readTree: jest.fn(),
     readCount: jest.fn().mockResolvedValue(2),
+    readWordCount: jest.fn().mockResolvedValue(0),
     clickMoreBatch: jest.fn().mockResolvedValue(0),
     waitForGrowth: jest.fn().mockResolvedValue(false),
   };
@@ -37,50 +34,17 @@ const chainTree = (n: number) => {
 
 describe('isPartialCommentRender', () => {
   it('flags a 25-comment render of an 853-comment thread', () => {
-    expect(
-      isPartialCommentRender({ collected: 25, expected: 853, softCap: 300 }),
-    ).toBe(true);
-    expect(
-      isPartialCommentRender({ collected: 300, expected: 853, softCap: 300 }),
-    ).toBe(false);
-    expect(
-      isPartialCommentRender({ collected: 25, expected: 50, softCap: 300 }),
-    ).toBe(false);
-    expect(
-      isPartialCommentRender({ collected: 50, expected: 131, softCap: 250 }),
-    ).toBe(false);
-    expect(
-      isPartialCommentRender({ collected: 250, expected: 1_648, softCap: 250 }),
-    ).toBe(false);
-  });
-});
-
-describe('shouldResumeForWordGuard', () => {
-  it('resumes only when the soft cap was hit before the word guard', () => {
-    expect(
-      shouldResumeForWordGuard({
-        collected: 300,
-        softCap: 300,
-        words: 2_000,
-        minWords: 2_500,
-      }),
-    ).toBe(true);
-    expect(
-      shouldResumeForWordGuard({
-        collected: 300,
-        softCap: 300,
-        words: 4_000,
-        minWords: 2_500,
-      }),
-    ).toBe(false);
-    expect(
-      shouldResumeForWordGuard({
-        collected: 120,
-        softCap: 300,
-        words: 2_000,
-        minWords: 2_500,
-      }),
-    ).toBe(false);
+    expect(isPartialCommentRender({ collected: 25, expected: 853 })).toBe(true);
+    expect(isPartialCommentRender({ collected: 300, expected: 853 })).toBe(
+      false,
+    );
+    expect(isPartialCommentRender({ collected: 25, expected: 50 })).toBe(false);
+    expect(isPartialCommentRender({ collected: 50, expected: 131 })).toBe(
+      false,
+    );
+    expect(isPartialCommentRender({ collected: 250, expected: 1_648 })).toBe(
+      false,
+    );
   });
 });
 
@@ -384,6 +348,84 @@ describe('collectComments', () => {
     await collectComments(reader, { ...opts, budgetMs: 0 });
 
     expect(reader.clickMoreBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('collectComments word target', () => {
+  it('stops expanding once the rendered comments reach the word goal', async () => {
+    const reader = makeReader();
+    reader.readTree.mockResolvedValueOnce(tree(2)).mockResolvedValue(tree(5));
+    reader.readWordCount.mockResolvedValueOnce(100).mockResolvedValueOnce(300);
+    reader.readCount.mockResolvedValueOnce(5);
+    reader.waitForGrowth.mockResolvedValueOnce(true);
+    reader.clickMoreBatch.mockResolvedValueOnce(3);
+
+    const { comments } = await collectComments(reader, {
+      ...opts,
+      wordGoal: 300,
+    });
+
+    expect(comments).toHaveLength(5);
+    expect(comments.map((comment) => comment.id)).toEqual([
+      'c0',
+      'c1',
+      'c2',
+      'c3',
+      'c4',
+    ]);
+    expect(reader.clickMoreBatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not click when the initial render already meets the word goal', async () => {
+    const reader = makeReader();
+    reader.readTree.mockResolvedValue(tree(3));
+    reader.readWordCount.mockResolvedValue(300);
+
+    const { comments } = await collectComments(reader, {
+      ...opts,
+      wordGoal: 300,
+    });
+
+    expect(comments).toHaveLength(3);
+    expect(reader.clickMoreBatch).not.toHaveBeenCalled();
+  });
+
+  it('skips continuation pages when the inline comments meet the word goal', async () => {
+    const reader = makeReader();
+    reader.readTree.mockResolvedValue(tree(2));
+    reader.readWordCount.mockResolvedValue(2);
+    const collectContinuations = jest.fn().mockResolvedValue([]);
+
+    await collectComments(reader, {
+      ...opts,
+      wordGoal: 2,
+      minInlineForContinuations: 100,
+      continuationsOnlyBelowChainDepth: 10,
+      collectContinuations,
+    });
+
+    expect(collectContinuations).not.toHaveBeenCalled();
+  });
+
+  it('falls back to counting tree words when the reader has no word counter', async () => {
+    const reader = {
+      readTree: jest
+        .fn()
+        .mockResolvedValueOnce(tree(1))
+        .mockResolvedValue(tree(3)),
+      readCount: jest.fn().mockResolvedValueOnce(3),
+      clickMoreBatch: jest.fn().mockResolvedValueOnce(2),
+      waitForGrowth: jest.fn().mockResolvedValueOnce(true),
+    };
+
+    const { comments } = await collectComments(reader, {
+      postId: 'post1',
+      settleMs: 0,
+      wordGoal: 6,
+    });
+
+    expect(comments).toHaveLength(3);
+    expect(reader.clickMoreBatch).toHaveBeenCalledTimes(1);
   });
 });
 

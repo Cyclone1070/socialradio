@@ -25,8 +25,9 @@ requests, and the audio is static files served from object storage.
 | `src/infrastructure` | Database, storage, logging, auth guards, healthcheck, the shared claim lease |
 | `reddit-fetcher/` | Sidecar: browserless, reddit browsing, the pacing queue |
 | `voice-service/` | Sidecar: TTS engine, voice casting, concatenation, measured duration |
+| `tts/` | Locked TTS assets: base voices, runners, quality gates, approved audition |
 | `deployment/` | Docker compose, the Tier 1 mocks, the test suites |
-| `docs/` | Start at `docs/README.md`: architecture, script format, Reddit, TTS, operations |
+| `docs/` | Main docs at `docs/index.html`; `docs/README.md` is the reference map: architecture, script format, Reddit, TTS, operations |
 
 ## Running it
 
@@ -64,7 +65,13 @@ compose network. A station needs rows in the music, break liner and jingle table
 | `POST` | `/admin/feeds/scrape` | admin |
 | `GET` | `/admin/feeds/scrape/:jobId` | admin |
 | `GET` | `/admin/feeds/subreddits` | admin |
+| `PATCH` | `/admin/feeds/subreddits/:subredditName` | admin |
 | `DELETE` | `/admin/feeds/cache` | admin |
+
+Reddit sources default to Reddit's Top comment order. `PATCH /admin/feeds/subreddits/:subredditName`
+accepts `{ "commentSort": "controversial" }` (or `"top"`) to set the order used for future scrapes;
+`GET /admin/feeds/subreddits` includes each source's current `commentSort`. See
+[docs/reddit.md](docs/reddit.md).
 
 There is no sign-up route: the admin account is seeded at boot from `ADMIN_EMAIL` / `ADMIN_PASSWORD`,
 and that is the only account that can exist today.
@@ -90,9 +97,11 @@ Start at [docs/README.md](docs/README.md). It has the current decisions and a ta
 
 - [docs/architecture.md](docs/architecture.md) — placement rules and the guardrails `src/architecture.spec.ts` enforces
 - [docs/script-format.md](docs/script-format.md) — the three-voice, four-stage call-in segment
-- [docs/reddit.md](docs/reddit.md) — the fetcher contract, embed flag, and one-fetcher rule
-- [docs/tts/README.md](docs/tts/README.md) — production Edge TTS vs the Late Line experiments
-- [docs/tts/gpu-runbook.md](docs/tts/gpu-runbook.md) — Modal/RunPod/L4 costs and deployment shape
+- [docs/reddit.md](docs/reddit.md) — the fetcher contract, per-source comment order, embed flag, and one-fetcher rule
+- [docs/tts/README.md](docs/tts/README.md) — locked Libra-TTS + OpenVoice V2 pipeline; current state
+- [docs/tts/cast.md](docs/tts/cast.md) — Nina + Sam (talk show), Bob (news), and the derived guest pool
+- [docs/tts/pipeline.md](docs/tts/pipeline.md) — render, conversion, costs, and gaps
+- [docs/tts/quality-gates.md](docs/tts/quality-gates.md) — approved gates and how to run them
 - [docs/operations/scaling.md](docs/operations/scaling.md) — multi-instance safety and deadlines
 - [docs/operations/roadmap.md](docs/operations/roadmap.md) — what is still missing and what each gap blocks
 - [docs/archive/](docs/archive/README.md) — completed plans and superseded research

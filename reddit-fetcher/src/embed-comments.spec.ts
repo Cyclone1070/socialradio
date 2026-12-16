@@ -99,10 +99,33 @@ describe('fetchEmbeddedComments', () => {
 
     const [requestedUrl] = fetchImpl.mock.calls[0] as unknown as [string];
     expect(requestedUrl).toBe(
-      'https://www.reddit.com/r/test/comments/p1/.embed?limit=500',
+      'https://www.reddit.com/r/test/comments/p1/.embed?limit=500&sort=top',
     );
     expect(result.comments).toHaveLength(1);
     expect(result.remaining).toBe(88);
+  });
+
+  it('requests controversial comment order when configured', async () => {
+    const html = rawPayload(comment('c1', 'hello'));
+    const fetchImpl = jest.fn(() =>
+      Promise.resolve({
+        status: 200,
+        ok: true,
+        headers: { get: () => null },
+        text: () => Promise.resolve(html),
+      }),
+    );
+
+    await fetchEmbeddedComments('test', 'p1', {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      now: 1_800_000_000,
+      commentSort: 'controversial',
+    });
+
+    const [requestedUrl] = fetchImpl.mock.calls[0] as unknown as [string];
+    expect(requestedUrl).toBe(
+      'https://www.reddit.com/r/test/comments/p1/.embed?limit=500&sort=controversial',
+    );
   });
 
   it('times out a hung embed request', async () => {

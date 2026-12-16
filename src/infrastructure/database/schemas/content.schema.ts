@@ -14,6 +14,7 @@ export const SubredditSchema = new EntitySchema<Subreddit>({
       accessor: true,
     },
     name: { type: 'string', unique: true, accessor: true },
+    commentSort: { type: 'string', default: 'top', accessor: true },
     lastScrapedAt: { type: 'Date', nullable: true, accessor: true },
     scrapeStartedAt: { type: 'Date', nullable: true, accessor: true },
     scrapeCooldownUntil: { type: 'Date', nullable: true, accessor: true },
@@ -28,6 +29,10 @@ export const SubredditSchema = new EntitySchema<Subreddit>({
     {
       name: 'subreddit_name_not_empty',
       expression: 'length(trim(name)) > 0',
+    },
+    {
+      name: 'subreddit_comment_sort_check',
+      expression: "comment_sort in ('top', 'controversial')",
     },
   ],
 });

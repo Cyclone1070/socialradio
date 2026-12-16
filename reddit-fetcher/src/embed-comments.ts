@@ -1,7 +1,15 @@
 import { JSDOM } from 'jsdom';
 import { finalizeComments } from './comments';
+import { DEFAULT_COMMENT_CAP } from './comment-collection';
 import { withTimeout } from './timeout';
-import type { RedditCommentData } from './types';
+import {
+  DEFAULT_COMMENT_SORT,
+  type CommentSort,
+  type RedditCommentData,
+} from './types';
+
+/** The preview-only embed surface is requested with its legacy 500-comment limit. */
+const EMBED_COMMENT_REQUEST_LIMIT = 500;
 
 const RELATIVE_UNITS: Record<string, number> = {
   second: 1,
@@ -85,7 +93,7 @@ export function parseEmbeddedComments(
   input: string,
   postId: string,
   now: number,
-  cap = 500,
+  cap = DEFAULT_COMMENT_CAP,
 ): RedditCommentData[] {
   const html = embeddedHtml(input);
   const document = new JSDOM(`<div id="root">${html}</div>`).window.document;
@@ -145,6 +153,7 @@ export async function fetchEmbeddedComments(
   postId: string,
   options: {
     cap?: number;
+    commentSort?: CommentSort;
     now?: number;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
@@ -152,7 +161,8 @@ export async function fetchEmbeddedComments(
 ): Promise<EmbeddedCommentsResult> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 15_000;
-  const url = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/comments/${encodeURIComponent(postId)}/.embed?limit=500`;
+  const commentSort = options.commentSort ?? DEFAULT_COMMENT_SORT;
+  const url = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/comments/${encodeURIComponent(postId)}/.embed?limit=${EMBED_COMMENT_REQUEST_LIMIT}&sort=${commentSort}`;
   const controller = new AbortController();
   const abortTimer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -190,7 +200,7 @@ export async function fetchEmbeddedComments(
         body,
         postId,
         options.now ?? Math.floor(Date.now() / 1000),
-        options.cap ?? 500,
+        options.cap ?? DEFAULT_COMMENT_CAP,
       ),
       remaining: Number.isFinite(remaining) ? remaining : null,
     };

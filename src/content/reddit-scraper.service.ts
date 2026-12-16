@@ -8,6 +8,10 @@ import {
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
+import {
+  DEFAULT_COMMENT_SORT,
+  type CommentSort,
+} from './types/subreddit.types';
 
 // Public data shapes produced by the reddit-fetcher container (mirrors
 // `reddit-fetcher/src/types.ts` — identity/UA/cookies live there now).
@@ -151,14 +155,15 @@ export class RedditScraperService {
   async fetchPostComments(
     subredditName: string,
     postRedditId: string,
+    options: { commentSort?: CommentSort } = {},
   ): Promise<RedditCommentData[]> {
-    const body = await this.getJson(
-      `/comments/${subredditName}/${postRedditId}`,
-    );
+    const route = `/comments/${subredditName}/${postRedditId}`;
+    const commentSort = options.commentSort ?? DEFAULT_COMMENT_SORT;
+    const body = await this.getJson(`${route}?commentSort=${commentSort}`);
     const { comments } = parseFetcherPayload(
       commentsResponseSchema,
       body,
-      `/comments/${subredditName}/${postRedditId}`,
+      route,
     );
     return comments;
   }

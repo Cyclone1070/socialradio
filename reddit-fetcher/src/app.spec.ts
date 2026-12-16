@@ -71,7 +71,53 @@ describe('GET /comments/:subreddit/:postId', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ comments });
-    expect(scraper.fetchPostComments).toHaveBeenCalledWith('webdev', 'postabc');
+    expect(scraper.fetchPostComments).toHaveBeenCalledWith(
+      'webdev',
+      'postabc',
+      {
+        commentSort: 'top',
+      },
+    );
+  });
+
+  it('relays the requested comment sort to the scraper', async () => {
+    scraper.fetchPostComments.mockResolvedValue([]);
+
+    const app = createApp(
+      scraper as unknown as RedditScraper,
+      new Pacer({ minDelayMs: 0, maxDelayMs: 0 }),
+    );
+    const res = await request(app).get(
+      '/comments/webdev/postabc?commentSort=controversial',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ comments: [] });
+    expect(scraper.fetchPostComments).toHaveBeenCalledWith(
+      'webdev',
+      'postabc',
+      {
+        commentSort: 'controversial',
+      },
+    );
+  });
+
+  it('rejects an unsupported comment sort before calling the scraper', async () => {
+    scraper.fetchPostComments.mockClear();
+
+    const app = createApp(
+      scraper as unknown as RedditScraper,
+      new Pacer({ minDelayMs: 0, maxDelayMs: 0 }),
+    );
+    const res = await request(app).get(
+      '/comments/webdev/postabc?commentSort=best',
+    );
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'commentSort must be top or controversial',
+    });
+    expect(scraper.fetchPostComments).not.toHaveBeenCalled();
   });
 });
 

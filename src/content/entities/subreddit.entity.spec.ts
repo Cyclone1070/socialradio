@@ -60,4 +60,17 @@ describe('SubredditEntity Invariants & Encapsulation', () => {
       sub.lastScrapedAt = new Date('invalid');
     }).toThrow('lastScrapedAt must be a valid Date or null');
   });
+
+  it('defaults comment order to top and rejects unsupported orders', () => {
+    const sub = new Subreddit('askreddit');
+    expect(sub.commentSort).toBe('top');
+
+    sub.commentSort = 'controversial';
+    expect(sub.commentSort).toBe('controversial');
+
+    expect(() => {
+      sub.commentSort = 'new' as never;
+    }).toThrow('commentSort must be top or controversial');
+    expect(sub.commentSort).toBe('controversial');
+  });
 });

@@ -1,0 +1,32 @@
+{
+  "version": "structural-v1",
+  "frozen_utc": "2026-12-14T12:04:52.999900+00:00",
+  "rules": {
+    "clip_fail": 0.001,
+    "clip_warn": 0.0001,
+    "quality_low": 2.4,
+    "quality_fail_count": 2,
+    "quality_warn_count": 1,
+    "stoi_fail": 0.8,
+    "stoi_warn": 0.85,
+    "wer_delta_fail": 0.1,
+    "wer_abs_fail": 0.15,
+    "wer_delta_warn": 0.05,
+    "wer_abs_warn": 0.1
+  },
+  "calibration_ids": [
+    "calib-libra-a",
+    "calib-vcc-m"
+  ],
+  "validation_ids": [
+    "calib-libra-b",
+    "calib-vcc-f"
+  ],
+  "comparison_used": false,
+  "coverage": "Clipping, ASR/STOI damage, and multi-predictor quality collapse. Isolated short dropouts and subtle artifacts are not detected; quality warnings are not perceptual verdicts.",
+  "sources": {
+    "vcc": "VCC2018 evaluation, CC BY 4.0, https://datashare.ed.ac.uk/handle/10283/3061",
+    "tts": "Fresh Libra Bob lines not used in the comparison or stress set"
+  },
+  "sha256": "9c853f340ac6cb5c18ad5588c90dcfc4fa09632fea7162a6fc54772088e44d38"
+}

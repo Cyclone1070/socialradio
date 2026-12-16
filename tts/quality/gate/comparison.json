@@ -1,0 +1,78 @@
+{
+  "config_sha256": "9c853f340ac6cb5c18ad5588c90dcfc4fa09632fea7162a6fc54772088e44d38",
+  "config_file_sha256_before": "7ddf0865c75607ed4b17f05ae86e705731642e76377a1d5eb2673d5c888025a5",
+  "config_file_sha256_after": "7ddf0865c75607ed4b17f05ae86e705731642e76377a1d5eb2673d5c888025a5",
+  "unchanged": true,
+  "source_transcript": "The city doesn't really go quiet at night, it just changes hands. The people who keep it running come out, and the people who own it go to bed.",
+  "baseline_wer": 0.0,
+  "rows": [
+    {
+      "id": "praat-24k",
+      "file": "praat-24k.wav",
+      "wer": 0.0,
+      "transcript": "The city doesn't really go quiet at night. It just changes hands. The people who keep it running come out, and the people who own it go to bed.",
+      "mos": {
+        "utmos": 4.177501678466797,
+        "dnsmos.sig": 3.6092326158443293,
+        "dnsmos.bak": 4.166348035608031,
+        "dnsmos.ovrl": 3.3905179051934087,
+        "nisqa.mos": 4.800130367279053,
+        "nisqa.noi": 4.444164752960205,
+        "nisqa.dis": 4.609674453735352,
+        "nisqa.col": 4.466954708099365,
+        "nisqa.loud": 4.495279312133789,
+        "stoi": 0.8871512968753659,
+        "estoi": 0.8118143528823044
+      },
+      "structural": {
+        "duration_s": 9.28,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "rms_db": -18.43
+      },
+      "baseline_wer": 0.0,
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "stoi": 0.8871512968753659
+      }
+    },
+    {
+      "id": "phase-112",
+      "file": "phase-112.wav",
+      "wer": 0.0,
+      "transcript": "The city doesn't really go quiet at night. It just changes hands. The people who keep it running come out, and the people who own it go to bed.",
+      "mos": {
+        "utmos": 3.993084192276001,
+        "dnsmos.sig": 3.4930478212449048,
+        "dnsmos.bak": 3.9526089797759507,
+        "dnsmos.ovrl": 3.1887146780519733,
+        "nisqa.mos": 4.5279436111450195,
+        "nisqa.noi": 4.321249961853027,
+        "nisqa.dis": 4.488735675811768,
+        "nisqa.col": 4.2870988845825195,
+        "nisqa.loud": 4.151442527770996,
+        "stoi": 0.938752277810946,
+        "estoi": 0.8930860347397606
+      },
+      "structural": {
+        "duration_s": 9.28,
+        "peak": 0.9114,
+        "clip_frac": 0.0,
+        "rms_db": -18.27
+      },
+      "baseline_wer": 0.0,
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "stoi": 0.938752277810946
+      }
+    }
+  ]
+}

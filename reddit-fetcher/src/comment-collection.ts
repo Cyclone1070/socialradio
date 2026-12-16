@@ -30,6 +30,8 @@ export interface CommentTreeReader {
   readTree(): Promise<{ html: string; count: number }>;
   /** Counts comments without transferring the tree. */
   readCount(): Promise<number>;
+  /** Counts words across rendered comment bodies without transferring the tree. */
+  readWordCount?(): Promise<number>;
   clickMoreBatch(maxClicks: number, force?: boolean): Promise<number>;
   /** Resolves true when the rendered comment count exceeds `previousCount`. */
   waitForGrowth(previousCount: number, timeoutMs: number): Promise<boolean>;
@@ -43,7 +45,10 @@ export interface CommentTreeReader {
 export interface CollectCommentsOptions {
   postId: string;
   collectContinuations?: () => Promise<RedditCommentData[]>;
+  /** Hard safety ceiling on comments; collection normally stops at the word goal. */
   cap?: number;
+  /** Stop expanding once the rendered comments contain at least this many words. */
+  wordGoal?: number;
   budgetMs?: number;
   /** Skip continuation pages when this many inline comments were collected. */
   minInlineForContinuations?: number;
@@ -58,13 +63,37 @@ export interface CollectCommentsOptions {
   now?: () => number;
 }
 
-export const DEFAULT_COMMENT_CAP = 500;
+/** Hard safety ceiling on returned comments; the word target normally stops first. */
+export const DEFAULT_COMMENT_CAP = 3_000;
+/** Default word target for comments; keep in sync with the app's validity guard. */
+export const DEFAULT_COMMENT_WORD_GOAL = 3_000;
 export const DEFAULT_COMMENT_BUDGET_MS = 90_000;
 
 const CLICK_BATCH = 32;
 const GROWTH_TIMEOUT_MS = 2_000;
 const SETTLE_MS = 0;
 const STABLE_ROUNDS = 2;
+
+function wordsInCommentBody(body: string): number {
+  return body.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function wordsInTree(html: string): number {
+  return parseCommentTree(html).reduce(
+    (sum, raw) => sum + wordsInCommentBody(raw.body),
+    0,
+  );
+}
+
+/**
+ * Comment-count floor for the partial-render check. This is a heuristic, not a
+ * collection cap: a challenged render exposes a tiny fraction of the advertised
+ * total, while a legitimate short render can expose only part of it once
+ * deleted/removed comments and collapsed branches are accounted for. The scraper
+ * only applies this check while the word target is still unmet, so a short render
+ * with enough words is kept.
+ */
+const PARTIAL_RENDER_COMMENT_FLOOR = 250;
 
 /**
  * Detects a page that rendered only a fraction of the thread's advertised
@@ -74,27 +103,15 @@ const STABLE_ROUNDS = 2;
 export function isPartialCommentRender(arg: {
   collected: number;
   expected: number;
-  softCap: number;
 }): boolean {
   if (!Number.isFinite(arg.expected) || arg.expected < 200) return false;
   // A normal render can legitimately expose only part of the advertised total
   // (deleted/removed comments, collapsed branches). A challenged render is a
   // tiny fraction, not merely half.
-  return arg.collected < Math.min(arg.softCap, Math.floor(arg.expected * 0.25));
-}
-
-/**
- * True when the soft cap was reached before the word guard, so collection must
- * continue to the hard cap. This preserves validity without always paying for
- * 500 comments on high-volume threads.
- */
-export function shouldResumeForWordGuard(arg: {
-  collected: number;
-  softCap: number;
-  words: number;
-  minWords: number;
-}): boolean {
-  return arg.collected >= arg.softCap && arg.words < arg.minWords;
+  return (
+    arg.collected <
+    Math.min(PARTIAL_RENDER_COMMENT_FLOOR, Math.floor(arg.expected * 0.25))
+  );
 }
 
 /**
@@ -107,6 +124,7 @@ export async function collectComments(
   options: CollectCommentsOptions,
 ): Promise<CollectCommentsResult> {
   const cap = options.cap ?? DEFAULT_COMMENT_CAP;
+  const wordGoal = options.wordGoal;
   const budgetMs = options.budgetMs ?? DEFAULT_COMMENT_BUDGET_MS;
   const now = options.now ?? Date.now;
   const settleMs = options.settleMs ?? SETTLE_MS;
@@ -130,8 +148,23 @@ export async function collectComments(
   let stableRounds = 0;
   let stalledRounds = 0;
   let forcedSweeps = 0;
+  let words = 0;
 
-  while (lastCount < cap && now() < deadline) {
+  if (wordGoal !== undefined) {
+    try {
+      words = reader.readWordCount
+        ? await reader.readWordCount()
+        : wordsInTree(tree.html);
+    } catch {
+      words = wordsInTree(tree.html);
+    }
+  }
+
+  while (
+    lastCount < cap &&
+    (wordGoal === undefined || words < wordGoal) &&
+    now() < deadline
+  ) {
     if (options.shouldStop?.()) break;
     rounds += 1;
     let clicked: number;
@@ -196,6 +229,25 @@ export async function collectComments(
     }
     lastCount = current;
     if (options.shouldStop?.()) break;
+    if (wordGoal !== undefined) {
+      if (reader.readWordCount) {
+        try {
+          words = await reader.readWordCount();
+        } catch {
+          // Keep the last count; the cap and deadline still bound the loop.
+        }
+      } else {
+        try {
+          const treeReadStart = now();
+          tree = await reader.readTree();
+          words = wordsInTree(tree.html);
+          countReadMs += now() - treeReadStart;
+        } catch {
+          // Keep the last count; the cap and deadline still bound the loop.
+        }
+      }
+      if (words >= wordGoal) break;
+    }
     if (stalledRounds >= 3) {
       throw new Error(
         'reddit comment tree stopped expanding while controls remained',
@@ -238,6 +290,11 @@ export async function collectComments(
   const comments = parseCommentTree(tree.html).map((raw) =>
     toRedditComment(raw, options.postId),
   );
+  const parsedWords = comments.reduce(
+    (sum, comment) => sum + wordsInCommentBody(comment.body),
+    0,
+  );
+  const wordGoalReached = wordGoal !== undefined && parsedWords >= wordGoal;
 
   const enoughInline =
     comments.length >= (options.minInlineForContinuations ?? Infinity);
@@ -246,6 +303,7 @@ export async function collectComments(
     (options.continuationsOnlyBelowChainDepth ?? Infinity);
   if (
     comments.length < cap &&
+    !wordGoalReached &&
     !enoughInline &&
     !deepEnough &&
     options.collectContinuations &&

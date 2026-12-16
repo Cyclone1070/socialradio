@@ -96,6 +96,62 @@ describe('RedditScraperService (HTTP client)', () => {
     });
   });
 
+  describe('fetchPostComments', () => {
+    const comment = {
+      id: 'c1',
+      body: 'hello',
+      author: 'alice',
+      score: 5,
+      parent_id: 'postabc',
+      created_utc: 1_760_000_000,
+    };
+    const requestUrl = (input: RequestInfo | URL): string =>
+      input instanceof URL
+        ? input.href
+        : typeof input === 'string'
+          ? input
+          : input.url;
+
+    it('asks for Top comment order by default', async () => {
+      let seen = '';
+      fetchMock.mockImplementationOnce((input: RequestInfo | URL) => {
+        seen = requestUrl(input);
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ comments: [comment] }),
+        } as Response);
+      });
+
+      const result = await service.fetchPostComments('webdev', 'postabc');
+
+      expect(result).toEqual([comment]);
+      expect(seen).toBe(
+        'http://fetcher:3001/comments/webdev/postabc?commentSort=top',
+      );
+    });
+
+    it('asks for controversial order when the source configures it', async () => {
+      let seen = '';
+      fetchMock.mockImplementationOnce((input: RequestInfo | URL) => {
+        seen = requestUrl(input);
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ comments: [comment] }),
+        } as Response);
+      });
+
+      await service.fetchPostComments('webdev', 'postabc', {
+        commentSort: 'controversial',
+      });
+
+      expect(seen).toBe(
+        'http://fetcher:3001/comments/webdev/postabc?commentSort=controversial',
+      );
+    });
+  });
+
   describe('round-trip logs', () => {
     it('logs a debug line per successful fetcher call with path, status and ms', async () => {
       const debugSpy = jest

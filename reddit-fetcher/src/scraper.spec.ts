@@ -31,6 +31,13 @@ jest.mock('fingerprint-generator', () => ({
 }));
 
 process.env.REDDIT_EMBED_COMMENTS = 'false';
+const livePostState = {
+  present: true,
+  author: 'author',
+  title: 'Post title',
+  selftext: '',
+  removedBanner: '',
+};
 
 const { chromium } = jest.requireMock<{
   chromium: { use: jest.Mock; connect: jest.Mock };
@@ -43,7 +50,10 @@ function makePageMock() {
     goto: jest.fn().mockResolvedValue(undefined),
     waitForSelector: jest.fn().mockResolvedValue(true),
     waitForFunction: jest.fn().mockResolvedValue(undefined),
-    evaluate: jest.fn(),
+    evaluate: jest.fn((fn: () => unknown) => {
+      if (fn.name === 'readPostAvailability') return livePostState;
+      return undefined;
+    }) as jest.Mock,
     close: jest.fn().mockResolvedValue(undefined),
     context: jest.fn(),
     url: jest
@@ -280,7 +290,7 @@ describe('RedditScraper.fetchPostComments', () => {
 
     expect(result).toEqual(collected.comments);
     expect(page.goto).toHaveBeenCalledWith(
-      'https://www.reddit.com/r/webdev/comments/postabc/',
+      'https://www.reddit.com/r/webdev/comments/postabc/?sort=top',
       expect.anything(),
     );
     expect(page.waitForSelector).toHaveBeenCalledWith(
@@ -293,48 +303,187 @@ describe('RedditScraper.fetchPostComments', () => {
     });
     const [readerArg, optionsArg] = collectComments.mock.calls[0] as [
       { readTree: unknown; clickMoreBatch: unknown },
-      { postId: string; budgetMs: number; collectContinuations: unknown },
+      {
+        postId: string;
+        budgetMs: number;
+        cap: number;
+        wordGoal: number;
+        collectContinuations: unknown;
+      },
     ];
     expect(typeof readerArg.readTree).toBe('function');
     expect(typeof readerArg.clickMoreBatch).toBe('function');
     expect(optionsArg.postId).toBe('postabc');
+    expect(optionsArg.cap).toBe(3_000);
+    expect(optionsArg.wordGoal).toBe(3_000);
     expect(optionsArg.budgetMs).toBeLessThanOrEqual(85_000);
     expect(typeof optionsArg.collectContinuations).toBe('function');
   });
 
-  it('resumes to the hard cap when the soft cap misses the word guard', async () => {
+  it('skips comments when the thread post title is [deleted by user]', async () => {
+    const page = makePageMock();
+    page.evaluate.mockImplementation((fn: () => unknown) => {
+      if (fn.name === 'isForbiddenPage') return false;
+      if (fn.name === 'waitForStableTree') return 0;
+      if (fn.name === 'readPostAvailability') {
+        return {
+          present: true,
+          author: '[deleted]',
+          title: '[deleted by user]',
+          selftext: '',
+          removedBanner: '',
+        };
+      }
+      throw new Error(`unexpected evaluate: ${fn.name}`);
+    });
+    chromium.connect.mockResolvedValue(makeBrowserMock(page));
+
+    const scraper = new RedditScraper('ws://browserless:3000');
+    const result = await scraper.fetchPostComments('webdev', 'postabc', {
+      settleMs: 0,
+    });
+
+    expect(result).toEqual([]);
+    expect(collectComments).not.toHaveBeenCalled();
+  });
+
+  it('skips comments when the thread has the real Reddit-filters removed banner', async () => {
+    const page = makePageMock();
+    page.evaluate.mockImplementation((fn: () => unknown) => {
+      if (fn.name === 'isForbiddenPage') return false;
+      if (fn.name === 'waitForStableTree') return 0;
+      if (fn.name === 'readPostAvailability') {
+        return {
+          present: true,
+          author: 'Acrobatic-Worth-3224',
+          title:
+            'I Will Create Stunning AI-Generated Headshots for LinkedIn, CV, Instagram & More',
+          selftext: '',
+          removedBanner: 'Sorry, this post was removed by Reddit’s filters.',
+        };
+      }
+      throw new Error(`unexpected evaluate: ${fn.name}`);
+    });
+    chromium.connect.mockResolvedValue(makeBrowserMock(page));
+
+    const scraper = new RedditScraper('ws://browserless:3000');
+    const result = await scraper.fetchPostComments('webdev', 'postabc', {
+      settleMs: 0,
+    });
+
+    expect(result).toEqual([]);
+    expect(collectComments).not.toHaveBeenCalled();
+  });
+
+  it('keeps comments when the thread author is deleted but the post content is live', async () => {
+    const page = makePageMock();
+    page.evaluate.mockImplementation((fn: () => unknown) => {
+      if (fn.name === 'readPostAvailability') {
+        return {
+          present: true,
+          author: '[deleted]',
+          title: 'What’s a bad career to enter right now?',
+          selftext: '',
+          removedBanner: '',
+        };
+      }
+      return undefined;
+    });
+    chromium.connect.mockResolvedValue(makeBrowserMock(page));
+    collectComments.mockResolvedValue(collected);
+
+    const scraper = new RedditScraper('ws://browserless:3000');
+    const result = await scraper.fetchPostComments('webdev', 'postabc', {
+      settleMs: 0,
+    });
+
+    expect(result).toEqual(collected.comments);
+    expect(collectComments).toHaveBeenCalled();
+  });
+
+  it('opens the thread in Reddit controversial order when requested', async () => {
     const page = makePageMock();
     chromium.connect.mockResolvedValue(makeBrowserMock(page));
-    const short = Array.from({ length: 300 }, (_, i) => ({
-      id: `s${i}`,
-      body: 'one',
-      author: 'a',
-      score: 1,
-      parent_id: 'postabc',
-      created_utc: 1,
-    }));
-    const full = Array.from({ length: 500 }, (_, i) => ({
-      ...short[i % short.length],
-      id: `f${i}`,
-      body: 'one two three four five six seven eight',
-    }));
-    collectComments
-      .mockResolvedValueOnce({
-        comments: short,
-        renderedCount: 25,
-        expandedCount: 275,
-      })
-      .mockResolvedValueOnce({
-        comments: full,
-        renderedCount: 300,
-        expandedCount: 200,
-      });
+    collectComments.mockResolvedValue(collected);
+
+    const scraper = new RedditScraper('ws://browserless:3000');
+    await scraper.fetchPostComments('webdev', 'postabc', {
+      settleMs: 0,
+      commentSort: 'controversial',
+    });
+
+    expect(page.goto).toHaveBeenCalledWith(
+      'https://www.reddit.com/r/webdev/comments/postabc/?sort=controversial',
+      expect.anything(),
+    );
+  });
+
+  it('keeps a short top-comment render once it meets the 3,000-word target', async () => {
+    const actual = jest.requireActual<typeof import('./comment-collection')>(
+      './comment-collection',
+    );
+    collectComments.mockImplementation(actual.collectComments);
+
+    const longBody = 'word '.repeat(3_000).trim();
+    const treeHtml = `<shreddit-comment thingid="t1_a" author="alice" score="10" created="2026-11-13T00:00:00.000000+0000" depth="0"><div slot="comment">${longBody}</div></shreddit-comment>`;
+    const page = makePageMock();
+    page.evaluate.mockImplementation((fn: () => unknown) => {
+      switch (fn.name) {
+        case 'readExpectedCommentCount':
+          return 1_648;
+        case 'readCommentWordCount':
+          return 3_000;
+        case 'readCommentTree':
+          return { html: treeHtml, count: 1 };
+        case 'readCommentCount':
+          return 1;
+        case 'isForbiddenPage':
+          return false;
+        case 'waitForStableTree':
+          return 1;
+        case 'readPostAvailability':
+          return livePostState;
+        case 'dismissLoginModal':
+          return 0;
+        default:
+          throw new Error(`unexpected evaluate: ${fn.name}`);
+      }
+    });
+    chromium.connect.mockResolvedValue(makeBrowserMock(page));
 
     const scraper = new RedditScraper('ws://browserless:3000');
     const result = await scraper.fetchPostComments('webdev', 'postabc');
 
-    expect(collectComments).toHaveBeenCalledTimes(2);
-    expect(result).toHaveLength(500);
+    expect(result).toHaveLength(1);
+    expect(result[0].body).toBe(longBody);
+  });
+
+  it('rejects a tiny render of a large thread while below the word target', async () => {
+    const page = makePageMock();
+    page.evaluate.mockImplementation((fn: () => unknown) => {
+      if (fn.name === 'readExpectedCommentCount') return 1_648;
+      if (fn.name === 'readPostAvailability') return livePostState;
+      return 0;
+    });
+    chromium.connect.mockResolvedValue(makeBrowserMock(page));
+    collectComments.mockResolvedValue({
+      comments: Array.from({ length: 25 }, (_, i) => ({
+        id: `c${i}`,
+        body: 'short comment',
+        author: 'a',
+        score: 1,
+        parent_id: 'postabc',
+        created_utc: 1,
+      })),
+      renderedCount: 25,
+      expandedCount: 0,
+    });
+
+    const scraper = new RedditScraper('ws://browserless:3000');
+
+    await expect(
+      scraper.fetchPostComments('webdev', 'postabc'),
+    ).rejects.toThrow(/rendered only 25 of 1648 comments/);
   });
 
   it('fails when reddit redirects to a different thread', async () => {
@@ -389,7 +538,7 @@ describe('RedditScraper.fetchPostComments', () => {
       scraper.fetchPostComments('webdev', 'postabc'),
     ).rejects.toThrow(/timed out/);
 
-    expect(page.evaluate).toHaveBeenCalledTimes(6);
+    expect(page.evaluate).toHaveBeenCalledTimes(4);
   });
 
   it('merges a continuation page and drops the duplicate linked comment', async () => {
@@ -409,6 +558,8 @@ describe('RedditScraper.fetchPostComments', () => {
       switch (fn.name) {
         case 'readCommentCount':
           return 2;
+        case 'readCommentWordCount':
+          return 0;
         case 'readExpectedCommentCount':
           return 0;
         case 'readCommentTree':
@@ -432,6 +583,8 @@ describe('RedditScraper.fetchPostComments', () => {
           return 0;
         case 'waitForStableTree':
           return 2;
+        case 'readPostAvailability':
+          return livePostState;
         case 'waitForCommentGrowth':
           return false;
         default:
@@ -446,6 +599,8 @@ describe('RedditScraper.fetchPostComments', () => {
       switch (fn.name) {
         case 'readCommentCount':
           return 2;
+        case 'readCommentWordCount':
+          return 0;
         case 'readExpectedCommentCount':
           return 0;
         case 'readCommentTree':
@@ -464,6 +619,8 @@ describe('RedditScraper.fetchPostComments', () => {
           return 0;
         case 'waitForStableTree':
           return 2;
+        case 'readPostAvailability':
+          return livePostState;
         case 'waitForCommentGrowth':
           return false;
         default:
@@ -483,6 +640,7 @@ describe('RedditScraper.fetchPostComments', () => {
     const scraper = new RedditScraper('ws://browserless:3000');
     const comments = await scraper.fetchPostComments('webdev', 'postabc', {
       settleMs: 0,
+      commentSort: 'controversial',
     });
 
     expect(comments.map((c) => c.id)).toEqual(['owner', 'child']);
@@ -490,10 +648,75 @@ describe('RedditScraper.fetchPostComments', () => {
     expect(mainPage.goto).toHaveBeenCalledTimes(1);
     expect(context.newPage).toHaveBeenCalledTimes(1);
     expect(continuationPage.goto).toHaveBeenCalledWith(
-      'https://www.reddit.com/r/webdev/comments/postabc/comment/owner/?force-legacy-sct=1',
+      'https://www.reddit.com/r/webdev/comments/postabc/comment/owner/?force-legacy-sct=1&sort=controversial',
       expect.anything(),
     );
     expect(continuationPage.close).toHaveBeenCalled();
+  });
+
+  it('uses the requested sort for visible continuation links', async () => {
+    const page = makePageMock();
+    const continuationPage = makePageMock();
+    const context = {
+      newPage: jest.fn().mockResolvedValue(continuationPage),
+      close: jest.fn().mockResolvedValue(undefined),
+    };
+    page.context.mockReturnValue(context);
+    page.evaluate.mockImplementation((fn: () => unknown) => {
+      if (fn.name === 'findVisibleContinuationLinks') {
+        return [
+          {
+            href: '/r/webdev/comments/postabc/comment/owner/?force-legacy-sct=1',
+            ownerId: 't1_owner',
+          },
+        ];
+      }
+      if (fn.name === 'readPostAvailability') return livePostState;
+      return 0;
+    });
+    continuationPage.evaluate.mockResolvedValue(0);
+    chromium.connect.mockResolvedValue(makeBrowserMock(page));
+    collectComments
+      .mockResolvedValueOnce({
+        comments: [
+          {
+            id: 'owner',
+            body: 'short',
+            author: 'alice',
+            score: 10,
+            parent_id: 'postabc',
+            created_utc: 1,
+          },
+        ],
+        renderedCount: 1,
+        expandedCount: 0,
+      })
+      .mockResolvedValueOnce({
+        comments: [
+          {
+            id: 'child',
+            body: 'deep reply',
+            author: 'bob',
+            score: 3,
+            parent_id: 'owner',
+            created_utc: 1,
+          },
+        ],
+        renderedCount: 1,
+        expandedCount: 0,
+      });
+
+    const scraper = new RedditScraper('ws://browserless:3000');
+    const comments = await scraper.fetchPostComments('webdev', 'postabc', {
+      settleMs: 0,
+      commentSort: 'controversial',
+    });
+
+    expect(comments.map((c) => c.id)).toEqual(['owner', 'child']);
+    expect(continuationPage.goto).toHaveBeenCalledWith(
+      'https://www.reddit.com/r/webdev/comments/postabc/comment/owner/?force-legacy-sct=1&sort=controversial',
+      expect.anything(),
+    );
   });
 
   it('waits for a stable tree with a three second cap', async () => {
@@ -566,6 +789,8 @@ describe('RedditScraper.fetchPostComments', () => {
       switch (fn.name) {
         case 'readCommentCount':
           return 2;
+        case 'readCommentWordCount':
+          return 0;
         case 'readExpectedCommentCount':
           return 0;
         case 'readCommentTree':
@@ -584,6 +809,8 @@ describe('RedditScraper.fetchPostComments', () => {
           return 0;
         case 'waitForStableTree':
           return 2;
+        case 'readPostAvailability':
+          return livePostState;
         case 'waitForCommentGrowth':
           return false;
         default:
@@ -734,7 +961,7 @@ describe('forbidden thread through the route', () => {
 describe('RedditScraper embedded comment source', () => {
   const longComment = {
     id: 'c1',
-    body: 'word '.repeat(2_600),
+    body: 'word '.repeat(3_100),
     author: 'a1',
     score: 10,
     parent_id: 'postabc',
@@ -750,26 +977,30 @@ describe('RedditScraper embedded comment source', () => {
     process.env.REDDIT_EMBED_COMMENTS = 'false';
   });
 
-  it('uses the embed response and never opens a browser when it is sufficient', async () => {
+  it('uses the embed response only after the browser post gate passes', async () => {
     const embedFetcher = jest.fn().mockResolvedValue({
       comments: [longComment],
       remaining: 80,
     });
+    const page = makePageMock();
+    chromium.connect.mockResolvedValue(makeBrowserMock(page));
     const scraper = new RedditScraper(
       'ws://browserless:3000',
       makeFakeLogger(),
       embedFetcher,
     );
 
-    const result = await scraper.fetchPostComments('webdev', 'postabc');
+    const result = await scraper.fetchPostComments('webdev', 'postabc', {
+      commentSort: 'controversial',
+    });
 
     expect(result).toEqual([longComment]);
     expect(embedFetcher).toHaveBeenCalledWith(
       'webdev',
       'postabc',
-      expect.objectContaining({ cap: 500 }),
+      expect.objectContaining({ cap: 3_000, commentSort: 'controversial' }),
     );
-    expect(chromium.connect).not.toHaveBeenCalled();
+    expect(chromium.connect).toHaveBeenCalled();
   });
 
   it('falls back to the browser when the embed request fails', async () => {
@@ -790,11 +1021,17 @@ describe('RedditScraper embedded comment source', () => {
       expandedCount: 1,
     });
 
-    const result = await scraper.fetchPostComments('webdev', 'postabc');
+    const result = await scraper.fetchPostComments('webdev', 'postabc', {
+      commentSort: 'controversial',
+    });
 
     expect(result).toEqual([longComment]);
     expect(embedFetcher).toHaveBeenCalled();
     expect(chromium.connect).toHaveBeenCalled();
+    expect(page.goto).toHaveBeenCalledWith(
+      'https://www.reddit.com/r/webdev/comments/postabc/?sort=controversial',
+      expect.anything(),
+    );
   });
 
   it('falls back to the browser when the embed has too few words', async () => {
@@ -822,6 +1059,41 @@ describe('RedditScraper embedded comment source', () => {
     const result = await scraper.fetchPostComments('webdev', 'postabc');
 
     expect(result).toEqual([longComment]);
+    expect(embedFetcher).toHaveBeenCalled();
+    expect(chromium.connect).toHaveBeenCalled();
+  });
+
+  it('discards embed comments when the thread has the real Reddit-filters removed banner', async () => {
+    const embedFetcher = jest.fn().mockResolvedValue({
+      comments: [longComment],
+      remaining: 80,
+    });
+    const page = makePageMock();
+    page.evaluate.mockImplementation((fn: () => unknown) => {
+      if (fn.name === 'isForbiddenPage') return false;
+      if (fn.name === 'waitForStableTree') return 0;
+      if (fn.name === 'readPostAvailability') {
+        return {
+          present: true,
+          author: 'Acrobatic-Worth-3224',
+          title:
+            'I Will Create Stunning AI-Generated Headshots for LinkedIn, CV, Instagram & More',
+          selftext: '',
+          removedBanner: 'Sorry, this post was removed by Reddit’s filters.',
+        };
+      }
+      throw new Error(`unexpected evaluate: ${fn.name}`);
+    });
+    chromium.connect.mockResolvedValue(makeBrowserMock(page));
+    const scraper = new RedditScraper(
+      'ws://browserless:3000',
+      makeFakeLogger(),
+      embedFetcher,
+    );
+
+    const result = await scraper.fetchPostComments('webdev', 'postabc');
+
+    expect(result).toEqual([]);
     expect(embedFetcher).toHaveBeenCalled();
     expect(chromium.connect).toHaveBeenCalled();
   });

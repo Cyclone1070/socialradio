@@ -1,0 +1,229 @@
+{
+  "sr": 24000,
+  "items": [
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "clean",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__clean.wav"
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise30",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__noise30.wav"
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise20",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__noise20.wav"
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise10",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__noise10.wav"
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "clip",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__clip.wav"
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "lowpass4k",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__lowpass4k.wav"
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "phase_rand",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__phase_rand.wav"
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "dropout",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__dropout.wav"
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "clean",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__clean.wav"
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise30",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__noise30.wav"
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise20",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__noise20.wav"
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise10",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__noise10.wav"
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "clip",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__clip.wav"
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "lowpass4k",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__lowpass4k.wav"
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "phase_rand",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__phase_rand.wav"
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "dropout",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__dropout.wav"
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "clean",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__clean.wav"
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise30",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__noise30.wav"
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise20",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__noise20.wav"
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise10",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__noise10.wav"
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "clip",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__clip.wav"
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "lowpass4k",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__lowpass4k.wav"
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "phase_rand",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__phase_rand.wav"
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "dropout",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__dropout.wav"
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "clean",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__clean.wav"
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise30",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__noise30.wav"
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise20",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__noise20.wav"
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise10",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__noise10.wav"
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "clip",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__clip.wav"
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "lowpass4k",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__lowpass4k.wav"
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "phase_rand",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__phase_rand.wav"
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "dropout",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__dropout.wav"
+    }
+  ]
+}

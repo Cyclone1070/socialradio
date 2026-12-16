@@ -1,0 +1,618 @@
+{
+  "config": {
+    "version": "structural-v1",
+    "frozen_utc": "2026-12-14T12:04:52.999900+00:00",
+    "rules": {
+      "clip_fail": 0.001,
+      "clip_warn": 0.0001,
+      "quality_low": 2.4,
+      "quality_fail_count": 2,
+      "quality_warn_count": 1,
+      "stoi_fail": 0.8,
+      "stoi_warn": 0.85,
+      "wer_delta_fail": 0.1,
+      "wer_abs_fail": 0.15,
+      "wer_delta_warn": 0.05,
+      "wer_abs_warn": 0.1
+    },
+    "calibration_ids": [
+      "calib-libra-a",
+      "calib-vcc-m"
+    ],
+    "validation_ids": [
+      "calib-libra-b",
+      "calib-vcc-f"
+    ],
+    "comparison_used": false,
+    "coverage": "Clipping, ASR/STOI damage, and multi-predictor quality collapse. Isolated short dropouts and subtle artifacts are not detected; quality warnings are not perceptual verdicts.",
+    "sources": {
+      "vcc": "VCC2018 evaluation, CC BY 4.0, https://datashare.ed.ac.uk/handle/10283/3061",
+      "tts": "Fresh Libra Bob lines not used in the comparison or stress set"
+    },
+    "sha256": "9c853f340ac6cb5c18ad5588c90dcfc4fa09632fea7162a6fc54772088e44d38"
+  },
+  "train": {
+    "n": 16,
+    "pass": 8,
+    "warn": 2,
+    "fail": 6,
+    "clean_fail": 0,
+    "severe_covered": 6,
+    "severe_covered_total": 6,
+    "severe_all": 8,
+    "severe_all_fail": 6
+  },
+  "validation": {
+    "n": 16,
+    "pass": 7,
+    "warn": 2,
+    "fail": 7,
+    "clean_fail": 0,
+    "severe_covered": 6,
+    "severe_covered_total": 6,
+    "severe_all": 8,
+    "severe_all_fail": 6
+  },
+  "rows": [
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "clean",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 1.0
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise30",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9994961345000664
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise20",
+      "wer": 0.0,
+      "expected": "mild",
+      "gate": {
+        "status": "warn",
+        "hard": [],
+        "warn": [
+          "1/3 quality predictors < 2.4"
+        ],
+        "quality_low_count": 1,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.995102650291825
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise10",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "2/3 quality predictors < 2.4"
+        ],
+        "warn": [],
+        "quality_low_count": 2,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9681633490395929
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "clip",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "clipping fraction 0.1028"
+        ],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9362647815618066
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "lowpass4k",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9997627929399043
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "phase_rand",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "3/3 quality predictors < 2.4"
+        ],
+        "warn": [],
+        "quality_low_count": 3,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.8577987901809094
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "dropout",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9739437145348568
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "clean",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 1.0
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise30",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.992408040541191
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise20",
+      "wer": 0.0,
+      "expected": "mild",
+      "gate": {
+        "status": "warn",
+        "hard": [],
+        "warn": [
+          "1/3 quality predictors < 2.4"
+        ],
+        "quality_low_count": 1,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9632004857996437
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise10",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "3/3 quality predictors < 2.4"
+        ],
+        "warn": [],
+        "quality_low_count": 3,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.8751090027925608
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "clip",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "clipping fraction 0.0993"
+        ],
+        "warn": [
+          "1/3 quality predictors < 2.4"
+        ],
+        "quality_low_count": 1,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.8852154267942071
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "lowpass4k",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9996105227682162
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "phase_rand",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "3/3 quality predictors < 2.4"
+        ],
+        "warn": [],
+        "quality_low_count": 3,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.8559132269712011
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "dropout",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9886233218271238
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "clean",
+      "wer": 0.0769,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0769,
+        "stoi": 1.0
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise30",
+      "wer": 0.0769,
+      "expected": "acceptable",
+      "gate": {
+        "status": "warn",
+        "hard": [],
+        "warn": [
+          "1/3 quality predictors < 2.4"
+        ],
+        "quality_low_count": 1,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0769,
+        "stoi": 0.9982832901098556
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise20",
+      "wer": 0.1538,
+      "expected": "mild",
+      "gate": {
+        "status": "warn",
+        "hard": [],
+        "warn": [
+          "1/3 quality predictors < 2.4",
+          "WER 15.4%, +7.7% over source"
+        ],
+        "quality_low_count": 1,
+        "wer_delta": 0.0769,
+        "wer_abs": 0.1538,
+        "stoi": 0.9873851897793791
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise10",
+      "wer": 0.2308,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "3/3 quality predictors < 2.4",
+          "WER 23.1%, +15.4% over source"
+        ],
+        "warn": [],
+        "quality_low_count": 3,
+        "wer_delta": 0.1539,
+        "wer_abs": 0.2308,
+        "stoi": 0.9335538228093522
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "clip",
+      "wer": 0.0769,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "clipping fraction 0.1530"
+        ],
+        "warn": [
+          "1/3 quality predictors < 2.4"
+        ],
+        "quality_low_count": 1,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0769,
+        "stoi": 0.897241477306756
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "lowpass4k",
+      "wer": 0.0769,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0769,
+        "stoi": 0.9995115661329064
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "phase_rand",
+      "wer": 0.0769,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "3/3 quality predictors < 2.4"
+        ],
+        "warn": [
+          "STOI 0.829"
+        ],
+        "quality_low_count": 3,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0769,
+        "stoi": 0.8286260603367732
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "dropout",
+      "wer": 0.0769,
+      "expected": "severe",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0769,
+        "stoi": 0.9763859864006849
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "clean",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9999999999999999
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise30",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9865636968158413
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise20",
+      "wer": 0.0,
+      "expected": "mild",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "2/3 quality predictors < 2.4"
+        ],
+        "warn": [],
+        "quality_low_count": 2,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9477051397686312
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise10",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "3/3 quality predictors < 2.4"
+        ],
+        "warn": [
+          "STOI 0.849"
+        ],
+        "quality_low_count": 3,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.8486515207183113
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "clip",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "clipping fraction 0.0857"
+        ],
+        "warn": [
+          "1/3 quality predictors < 2.4"
+        ],
+        "quality_low_count": 1,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.8775172804562452
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "lowpass4k",
+      "wer": 0.0,
+      "expected": "acceptable",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.9996163506803462
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "phase_rand",
+      "wer": 0.0,
+      "expected": "severe",
+      "gate": {
+        "status": "fail",
+        "hard": [
+          "3/3 quality predictors < 2.4"
+        ],
+        "warn": [
+          "STOI 0.825"
+        ],
+        "quality_low_count": 3,
+        "wer_delta": 0.0,
+        "wer_abs": 0.0,
+        "stoi": 0.8250924272699806
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "dropout",
+      "wer": 0.0435,
+      "expected": "severe",
+      "gate": {
+        "status": "pass",
+        "hard": [],
+        "warn": [],
+        "quality_low_count": 0,
+        "wer_delta": 0.0435,
+        "wer_abs": 0.0435,
+        "stoi": 0.9739562753978588
+      }
+    }
+  ]
+}

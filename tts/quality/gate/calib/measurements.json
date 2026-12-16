@@ -1,0 +1,932 @@
+{
+  "rows": [
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "clean",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__clean.wav",
+      "wer": 0.0,
+      "transcript": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "mos": {
+        "utmos": 4.321015357971191,
+        "dnsmos.sig": 3.5380465872049136,
+        "dnsmos.bak": 4.035917324868536,
+        "dnsmos.ovrl": 3.243266116784596,
+        "nisqa.mos": 4.97707986831665,
+        "nisqa.noi": 4.605526924133301,
+        "nisqa.dis": 4.736009120941162,
+        "nisqa.col": 4.513533115386963,
+        "nisqa.loud": 4.62764835357666,
+        "stoi": 1.0,
+        "estoi": 0.9999999999999983
+      },
+      "structural": {
+        "duration_s": 5.417,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0013,
+        "rms_db": -18.17
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise30",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__noise30.wav",
+      "wer": 0.0,
+      "transcript": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "mos": {
+        "utmos": 3.762132167816162,
+        "dnsmos.sig": 3.435492590347631,
+        "dnsmos.bak": 3.4000341153555698,
+        "dnsmos.ovrl": 2.9155295038728375,
+        "nisqa.mos": 3.4976413249969482,
+        "nisqa.noi": 1.6357837915420532,
+        "nisqa.dis": 4.666417598724365,
+        "nisqa.col": 4.04950475692749,
+        "nisqa.loud": 4.194929122924805,
+        "stoi": 0.9994961345000664,
+        "estoi": 0.997073305174377
+      },
+      "structural": {
+        "duration_s": 5.417,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -18.12
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise20",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__noise20.wav",
+      "wer": 0.0,
+      "transcript": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "mos": {
+        "utmos": 3.4436326026916504,
+        "dnsmos.sig": 3.539554594319568,
+        "dnsmos.bak": 2.506788072525636,
+        "dnsmos.ovrl": 2.484668432064059,
+        "nisqa.mos": 2.2011377811431885,
+        "nisqa.noi": 1.4569216966629028,
+        "nisqa.dis": 4.391005039215088,
+        "nisqa.col": 4.230295658111572,
+        "nisqa.loud": 3.877825975418091,
+        "stoi": 0.995102650291825,
+        "estoi": 0.9774505405633168
+      },
+      "structural": {
+        "duration_s": 5.417,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -18.33
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "noise10",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__noise10.wav",
+      "wer": 0.0,
+      "transcript": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "mos": {
+        "utmos": 2.4037389755249023,
+        "dnsmos.sig": 3.5086714155639083,
+        "dnsmos.bak": 1.8098427024234958,
+        "dnsmos.ovrl": 2.1119187324671036,
+        "nisqa.mos": 1.4887969493865967,
+        "nisqa.noi": 1.4176453351974487,
+        "nisqa.dis": 3.839768648147583,
+        "nisqa.col": 3.4594919681549072,
+        "nisqa.loud": 2.736677885055542,
+        "stoi": 0.9681633490395929,
+        "estoi": 0.8656583904472802
+      },
+      "structural": {
+        "duration_s": 5.417,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -18.04
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "clip",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__clip.wav",
+      "wer": 0.0,
+      "transcript": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "mos": {
+        "utmos": 3.1622512340545654,
+        "dnsmos.sig": 3.295148981300762,
+        "dnsmos.bak": 3.896480563249316,
+        "dnsmos.ovrl": 2.9714256104174455,
+        "nisqa.mos": 2.5072684288024902,
+        "nisqa.noi": 3.992060422897339,
+        "nisqa.dis": 3.771780014038086,
+        "nisqa.col": 3.4614758491516113,
+        "nisqa.loud": 2.51098895072937,
+        "stoi": 0.9362647815618066,
+        "estoi": 0.8853883960247483
+      },
+      "structural": {
+        "duration_s": 5.417,
+        "peak": 1.0,
+        "clip_frac": 0.102763,
+        "zero_run_s": 0.0003,
+        "rms_db": -7.05
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "lowpass4k",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__lowpass4k.wav",
+      "wer": 0.0,
+      "transcript": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "mos": {
+        "utmos": 4.262801170349121,
+        "dnsmos.sig": 3.525322641908498,
+        "dnsmos.bak": 4.056764506371239,
+        "dnsmos.ovrl": 3.2343198831607296,
+        "nisqa.mos": 4.741707801818848,
+        "nisqa.noi": 4.476964950561523,
+        "nisqa.dis": 4.7559428215026855,
+        "nisqa.col": 4.186962604522705,
+        "nisqa.loud": 4.482738018035889,
+        "stoi": 0.9997627929399043,
+        "estoi": 0.9994755642572004
+      },
+      "structural": {
+        "duration_s": 5.417,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0013,
+        "rms_db": -18.09
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "phase_rand",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__phase_rand.wav",
+      "wer": 0.0,
+      "transcript": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "mos": {
+        "utmos": 1.2422924041748047,
+        "dnsmos.sig": 1.9041606525642545,
+        "dnsmos.bak": 3.816847741560659,
+        "dnsmos.ovrl": 1.8078080311998688,
+        "nisqa.mos": 1.8054461479187012,
+        "nisqa.noi": 3.3824806213378906,
+        "nisqa.dis": 2.7664763927459717,
+        "nisqa.col": 2.6330299377441406,
+        "nisqa.loud": 2.9299092292785645,
+        "stoi": 0.8577987901809094,
+        "estoi": 0.704981087729335
+      },
+      "structural": {
+        "duration_s": 5.417,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0003,
+        "rms_db": -19.19
+      }
+    },
+    {
+      "id": "calib-vcc-m",
+      "split": "calibration",
+      "variant": "dropout",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-m__dropout.wav",
+      "wer": 0.0,
+      "transcript": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "mos": {
+        "utmos": 3.459282159805298,
+        "dnsmos.sig": 3.5177090023624373,
+        "dnsmos.bak": 4.070394636629365,
+        "dnsmos.ovrl": 3.2625672800040277,
+        "nisqa.mos": 3.0811922550201416,
+        "nisqa.noi": 4.189295768737793,
+        "nisqa.dis": 2.1396865844726562,
+        "nisqa.col": 4.417016983032227,
+        "nisqa.loud": 4.469429016113281,
+        "stoi": 0.9739437145348568,
+        "estoi": 0.973338219646183
+      },
+      "structural": {
+        "duration_s": 5.417,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0005,
+        "rms_db": -18.26
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "clean",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__clean.wav",
+      "wer": 0.0,
+      "transcript": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "mos": {
+        "utmos": 4.417577266693115,
+        "dnsmos.sig": 3.5672573105214687,
+        "dnsmos.bak": 4.08638829245042,
+        "dnsmos.ovrl": 3.305023570867781,
+        "nisqa.mos": 4.6801886558532715,
+        "nisqa.noi": 4.582028865814209,
+        "nisqa.dis": 4.708070755004883,
+        "nisqa.col": 4.569186210632324,
+        "nisqa.loud": 4.593936920166016,
+        "stoi": 1.0,
+        "estoi": 0.999999999999999
+      },
+      "structural": {
+        "duration_s": 5.84,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.001,
+        "rms_db": -18.49
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise30",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__noise30.wav",
+      "wer": 0.0,
+      "transcript": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "mos": {
+        "utmos": 3.9760258197784424,
+        "dnsmos.sig": 3.455167894047354,
+        "dnsmos.bak": 3.0843560987986187,
+        "dnsmos.ovrl": 2.7239622046652707,
+        "nisqa.mos": 3.0540480613708496,
+        "nisqa.noi": 1.652843952178955,
+        "nisqa.dis": 4.288741588592529,
+        "nisqa.col": 4.084930419921875,
+        "nisqa.loud": 3.9477756023406982,
+        "stoi": 0.992408040541191,
+        "estoi": 0.9778716930826807
+      },
+      "structural": {
+        "duration_s": 5.84,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -18.47
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise20",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__noise20.wav",
+      "wer": 0.0,
+      "transcript": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "mos": {
+        "utmos": 3.306121349334717,
+        "dnsmos.sig": 3.5935143250610864,
+        "dnsmos.bak": 2.6485862568142924,
+        "dnsmos.ovrl": 2.546396559859875,
+        "nisqa.mos": 1.9997220039367676,
+        "nisqa.noi": 1.3518195152282715,
+        "nisqa.dis": 4.207209587097168,
+        "nisqa.col": 3.8161187171936035,
+        "nisqa.loud": 3.674506664276123,
+        "stoi": 0.9632004857996437,
+        "estoi": 0.8990546691516027
+      },
+      "structural": {
+        "duration_s": 5.84,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -18.59
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "noise10",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__noise10.wav",
+      "wer": 0.0,
+      "transcript": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "mos": {
+        "utmos": 1.3385003805160522,
+        "dnsmos.sig": 3.4266986892713707,
+        "dnsmos.bak": 1.9759442461843113,
+        "dnsmos.ovrl": 2.095359395275793,
+        "nisqa.mos": 1.396182656288147,
+        "nisqa.noi": 1.2901759147644043,
+        "nisqa.dis": 3.3939480781555176,
+        "nisqa.col": 2.5364415645599365,
+        "nisqa.loud": 2.2577786445617676,
+        "stoi": 0.8751090027925608,
+        "estoi": 0.7284355523344618
+      },
+      "structural": {
+        "duration_s": 5.84,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -18.28
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "clip",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__clip.wav",
+      "wer": 0.0,
+      "transcript": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "mos": {
+        "utmos": 3.1618480682373047,
+        "dnsmos.sig": 3.37478857347961,
+        "dnsmos.bak": 3.719586433332897,
+        "dnsmos.ovrl": 2.940823353970864,
+        "nisqa.mos": 2.297241449356079,
+        "nisqa.noi": 3.7387683391571045,
+        "nisqa.dis": 3.859251022338867,
+        "nisqa.col": 3.0604403018951416,
+        "nisqa.loud": 1.85396146774292,
+        "stoi": 0.8852154267942071,
+        "estoi": 0.8513948650068413
+      },
+      "structural": {
+        "duration_s": 5.84,
+        "peak": 1.0,
+        "clip_frac": 0.099258,
+        "zero_run_s": 0.0004,
+        "rms_db": -7.34
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "lowpass4k",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__lowpass4k.wav",
+      "wer": 0.0,
+      "transcript": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "mos": {
+        "utmos": 4.344073295593262,
+        "dnsmos.sig": 3.5926590210805833,
+        "dnsmos.bak": 4.089728554222605,
+        "dnsmos.ovrl": 3.327576569608282,
+        "nisqa.mos": 4.130780220031738,
+        "nisqa.noi": 4.3039937019348145,
+        "nisqa.dis": 4.614858150482178,
+        "nisqa.col": 4.175045967102051,
+        "nisqa.loud": 4.341783046722412,
+        "stoi": 0.9996105227682162,
+        "estoi": 0.9994792169736822
+      },
+      "structural": {
+        "duration_s": 5.84,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.002,
+        "rms_db": -18.52
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "phase_rand",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__phase_rand.wav",
+      "wer": 0.0,
+      "transcript": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "mos": {
+        "utmos": 1.425746202468872,
+        "dnsmos.sig": 2.146190978456343,
+        "dnsmos.bak": 3.1943479223928497,
+        "dnsmos.ovrl": 1.8623078313330204,
+        "nisqa.mos": 2.251744270324707,
+        "nisqa.noi": 2.7188405990600586,
+        "nisqa.dis": 2.1982154846191406,
+        "nisqa.col": 2.5335328578948975,
+        "nisqa.loud": 3.813694477081299,
+        "stoi": 0.8559132269712011,
+        "estoi": 0.803582792131069
+      },
+      "structural": {
+        "duration_s": 5.84,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.007,
+        "rms_db": -19.71
+      }
+    },
+    {
+      "id": "calib-libra-a",
+      "split": "calibration",
+      "variant": "dropout",
+      "text": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "path": "tts/quality/gate/calib/set/calib-libra-a__dropout.wav",
+      "wer": 0.0,
+      "transcript": "The ferry was late, so we drank bad coffee and watched the rain move across the harbor.",
+      "mos": {
+        "utmos": 4.397402763366699,
+        "dnsmos.sig": 3.534725756177154,
+        "dnsmos.bak": 4.07553207315558,
+        "dnsmos.ovrl": 3.2701472574680963,
+        "nisqa.mos": 4.188906192779541,
+        "nisqa.noi": 4.297031402587891,
+        "nisqa.dis": 4.070483207702637,
+        "nisqa.col": 4.438394069671631,
+        "nisqa.loud": 4.548376083374023,
+        "stoi": 0.9886233218271238,
+        "estoi": 0.9854773711632454
+      },
+      "structural": {
+        "duration_s": 5.84,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0008,
+        "rms_db": -18.51
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "clean",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__clean.wav",
+      "wer": 0.0769,
+      "transcript": "The hills ran up clear above the vegetation and spires of naked rock.",
+      "mos": {
+        "utmos": 4.357294082641602,
+        "dnsmos.sig": 3.4357108664747753,
+        "dnsmos.bak": 4.049963889477708,
+        "dnsmos.ovrl": 3.1626700061421222,
+        "nisqa.mos": 5.077351093292236,
+        "nisqa.noi": 4.517829895019531,
+        "nisqa.dis": 4.624805927276611,
+        "nisqa.col": 4.37394905090332,
+        "nisqa.loud": 4.498105049133301,
+        "stoi": 1.0,
+        "estoi": 0.9999999999999988
+      },
+      "structural": {
+        "duration_s": 4.089,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0002,
+        "rms_db": -16.48
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise30",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__noise30.wav",
+      "wer": 0.0769,
+      "transcript": "The hills ran up clear above the vegetation and spires of naked rock.",
+      "mos": {
+        "utmos": 3.7845988273620605,
+        "dnsmos.sig": 3.4246518868619873,
+        "dnsmos.bak": 3.2883252597908523,
+        "dnsmos.ovrl": 2.8214933380751535,
+        "nisqa.mos": 2.3985610008239746,
+        "nisqa.noi": 1.7758851051330566,
+        "nisqa.dis": 4.366398811340332,
+        "nisqa.col": 3.8701257705688477,
+        "nisqa.loud": 3.6500556468963623,
+        "stoi": 0.9982832901098556,
+        "estoi": 0.9920900880956874
+      },
+      "structural": {
+        "duration_s": 4.089,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -16.52
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise20",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__noise20.wav",
+      "wer": 0.1538,
+      "transcript": "The hills ran up clear above the vegetation and spires of naked rocks.",
+      "mos": {
+        "utmos": 3.297137975692749,
+        "dnsmos.sig": 3.528411854810529,
+        "dnsmos.bak": 2.634733066546038,
+        "dnsmos.ovrl": 2.5191284376575913,
+        "nisqa.mos": 1.834198236465454,
+        "nisqa.noi": 1.4886817932128906,
+        "nisqa.dis": 3.9860734939575195,
+        "nisqa.col": 4.015420436859131,
+        "nisqa.loud": 3.0883445739746094,
+        "stoi": 0.9873851897793791,
+        "estoi": 0.9547207462710985
+      },
+      "structural": {
+        "duration_s": 4.089,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -16.56
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "noise10",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__noise10.wav",
+      "wer": 0.2308,
+      "transcript": "The hills ran up clear above the vegetation and fires of naked rocks.",
+      "mos": {
+        "utmos": 1.8207902908325195,
+        "dnsmos.sig": 3.5141700528220414,
+        "dnsmos.bak": 2.17666032785555,
+        "dnsmos.ovrl": 2.226137786637522,
+        "nisqa.mos": 1.3556323051452637,
+        "nisqa.noi": 1.4853538274765015,
+        "nisqa.dis": 3.457782030105591,
+        "nisqa.col": 2.6347506046295166,
+        "nisqa.loud": 2.5372445583343506,
+        "stoi": 0.9335538228093522,
+        "estoi": 0.8147884213370505
+      },
+      "structural": {
+        "duration_s": 4.089,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -16.54
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "clip",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__clip.wav",
+      "wer": 0.0769,
+      "transcript": "The hills ran up clear above the vegetation and spires of naked rock.",
+      "mos": {
+        "utmos": 2.77219295501709,
+        "dnsmos.sig": 3.2789784375337887,
+        "dnsmos.bak": 3.934022708500998,
+        "dnsmos.ovrl": 2.959689882872989,
+        "nisqa.mos": 1.6146515607833862,
+        "nisqa.noi": 3.47344970703125,
+        "nisqa.dis": 3.3156046867370605,
+        "nisqa.col": 1.910887598991394,
+        "nisqa.loud": 1.8327122926712036,
+        "stoi": 0.897241477306756,
+        "estoi": 0.8375024305621777
+      },
+      "structural": {
+        "duration_s": 4.089,
+        "peak": 1.0,
+        "clip_frac": 0.153036,
+        "zero_run_s": 0.0,
+        "rms_db": -5.75
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "lowpass4k",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__lowpass4k.wav",
+      "wer": 0.0769,
+      "transcript": "The hills ran up clear above the vegetation and spires of naked rock.",
+      "mos": {
+        "utmos": 4.262162208557129,
+        "dnsmos.sig": 3.447236748641668,
+        "dnsmos.bak": 4.00096924285143,
+        "dnsmos.ovrl": 3.1552415784693157,
+        "nisqa.mos": 4.399115562438965,
+        "nisqa.noi": 4.395727634429932,
+        "nisqa.dis": 4.3932881355285645,
+        "nisqa.col": 3.716496467590332,
+        "nisqa.loud": 4.10388708114624,
+        "stoi": 0.9995115661329064,
+        "estoi": 0.9991814511195514
+      },
+      "structural": {
+        "duration_s": 4.089,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0003,
+        "rms_db": -16.44
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "phase_rand",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__phase_rand.wav",
+      "wer": 0.0769,
+      "transcript": "The hills ran up clear above the vegetation and spires of naked rock.",
+      "mos": {
+        "utmos": 1.2330306768417358,
+        "dnsmos.sig": 1.6298646472574951,
+        "dnsmos.bak": 3.3517598469068473,
+        "dnsmos.ovrl": 1.483333955579027,
+        "nisqa.mos": 1.7033226490020752,
+        "nisqa.noi": 3.5263800621032715,
+        "nisqa.dis": 2.1195292472839355,
+        "nisqa.col": 2.3801887035369873,
+        "nisqa.loud": 2.9892194271087646,
+        "stoi": 0.8286260603367732,
+        "estoi": 0.6961025499691841
+      },
+      "structural": {
+        "duration_s": 4.089,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0003,
+        "rms_db": -17.28
+      }
+    },
+    {
+      "id": "calib-vcc-f",
+      "split": "validation",
+      "variant": "dropout",
+      "text": "The hills ran up clear above the vegetation in spires of naked rock.",
+      "path": "tts/quality/gate/calib/set/calib-vcc-f__dropout.wav",
+      "wer": 0.0769,
+      "transcript": "The hills ran up clear above the vegetation and spires of naked rock.",
+      "mos": {
+        "utmos": 3.6843459606170654,
+        "dnsmos.sig": 3.3629467069665724,
+        "dnsmos.bak": 4.045759726455097,
+        "dnsmos.ovrl": 3.1048852330709424,
+        "nisqa.mos": 2.810178279876709,
+        "nisqa.noi": 4.264345645904541,
+        "nisqa.dis": 2.106855630874634,
+        "nisqa.col": 4.16208553314209,
+        "nisqa.loud": 4.328132152557373,
+        "stoi": 0.9763859864006849,
+        "estoi": 0.9736299518990454
+      },
+      "structural": {
+        "duration_s": 4.089,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0001,
+        "rms_db": -16.57
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "clean",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__clean.wav",
+      "wer": 0.0,
+      "transcript": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "mos": {
+        "utmos": 4.080171585083008,
+        "dnsmos.sig": 3.419668965580296,
+        "dnsmos.bak": 3.7927667216556555,
+        "dnsmos.ovrl": 3.026964926434051,
+        "nisqa.mos": 4.684859752655029,
+        "nisqa.noi": 4.433895111083984,
+        "nisqa.dis": 4.744843482971191,
+        "nisqa.col": 4.501077175140381,
+        "nisqa.loud": 4.631417751312256,
+        "stoi": 0.9999999999999999,
+        "estoi": 0.9999999999999989
+      },
+      "structural": {
+        "duration_s": 8.72,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0007,
+        "rms_db": -18.28
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise30",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__noise30.wav",
+      "wer": 0.0,
+      "transcript": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "mos": {
+        "utmos": 3.634927749633789,
+        "dnsmos.sig": 3.3585556758087165,
+        "dnsmos.bak": 3.02231155035382,
+        "dnsmos.ovrl": 2.6686898975176447,
+        "nisqa.mos": 3.0793614387512207,
+        "nisqa.noi": 1.6103366613388062,
+        "nisqa.dis": 4.35871696472168,
+        "nisqa.col": 4.062914848327637,
+        "nisqa.loud": 3.8162505626678467,
+        "stoi": 0.9865636968158413,
+        "estoi": 0.9648864166942576
+      },
+      "structural": {
+        "duration_s": 8.72,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0001,
+        "rms_db": -18.27
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise20",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__noise20.wav",
+      "wer": 0.0,
+      "transcript": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "mos": {
+        "utmos": 2.8685994148254395,
+        "dnsmos.sig": 3.3058743044511765,
+        "dnsmos.bak": 2.402815320163999,
+        "dnsmos.ovrl": 2.3376305062969784,
+        "nisqa.mos": 1.760303020477295,
+        "nisqa.noi": 1.3407055139541626,
+        "nisqa.dis": 3.924147129058838,
+        "nisqa.col": 3.6319546699523926,
+        "nisqa.loud": 3.130993127822876,
+        "stoi": 0.9477051397686312,
+        "estoi": 0.8680368889644271
+      },
+      "structural": {
+        "duration_s": 8.72,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0001,
+        "rms_db": -18.32
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "noise10",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__noise10.wav",
+      "wer": 0.0,
+      "transcript": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "mos": {
+        "utmos": 1.2610585689544678,
+        "dnsmos.sig": 3.1706260523035907,
+        "dnsmos.bak": 1.8290767171219973,
+        "dnsmos.ovrl": 1.95972337581324,
+        "nisqa.mos": 1.2600879669189453,
+        "nisqa.noi": 1.3126423358917236,
+        "nisqa.dis": 2.8549134731292725,
+        "nisqa.col": 1.9053350687026978,
+        "nisqa.loud": 2.033967971801758,
+        "stoi": 0.8486515207183113,
+        "estoi": 0.6849117480016945
+      },
+      "structural": {
+        "duration_s": 8.72,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0,
+        "rms_db": -18.5
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "clip",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__clip.wav",
+      "wer": 0.0,
+      "transcript": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "mos": {
+        "utmos": 3.0142581462860107,
+        "dnsmos.sig": 3.150114972791346,
+        "dnsmos.bak": 2.900073983540029,
+        "dnsmos.ovrl": 2.486048142607621,
+        "nisqa.mos": 2.148804187774658,
+        "nisqa.noi": 3.0887551307678223,
+        "nisqa.dis": 3.27099871635437,
+        "nisqa.col": 2.707284927368164,
+        "nisqa.loud": 1.520431637763977,
+        "stoi": 0.8775172804562452,
+        "estoi": 0.8354657369416313
+      },
+      "structural": {
+        "duration_s": 8.72,
+        "peak": 1.0,
+        "clip_frac": 0.085713,
+        "zero_run_s": 0.0005,
+        "rms_db": -8.0
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "lowpass4k",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__lowpass4k.wav",
+      "wer": 0.0,
+      "transcript": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "mos": {
+        "utmos": 4.028326034545898,
+        "dnsmos.sig": 3.4351208499803136,
+        "dnsmos.bak": 3.923094328173058,
+        "dnsmos.ovrl": 3.112413417504613,
+        "nisqa.mos": 4.329270362854004,
+        "nisqa.noi": 4.237195014953613,
+        "nisqa.dis": 4.750546455383301,
+        "nisqa.col": 4.173240661621094,
+        "nisqa.loud": 4.440344333648682,
+        "stoi": 0.9996163506803462,
+        "estoi": 0.9995485484462845
+      },
+      "structural": {
+        "duration_s": 8.72,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.002,
+        "rms_db": -18.32
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "phase_rand",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__phase_rand.wav",
+      "wer": 0.0,
+      "transcript": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "mos": {
+        "utmos": 2.3242316246032715,
+        "dnsmos.sig": 1.948596226905714,
+        "dnsmos.bak": 2.849621298021532,
+        "dnsmos.ovrl": 1.6322705490231124,
+        "nisqa.mos": 1.8554160594940186,
+        "nisqa.noi": 3.3508946895599365,
+        "nisqa.dis": 2.1417720317840576,
+        "nisqa.col": 2.5735678672790527,
+        "nisqa.loud": 3.589545488357544,
+        "stoi": 0.8250924272699806,
+        "estoi": 0.7803452946886539
+      },
+      "structural": {
+        "duration_s": 8.72,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0001,
+        "rms_db": -19.98
+      }
+    },
+    {
+      "id": "calib-libra-b",
+      "split": "validation",
+      "variant": "dropout",
+      "text": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water.",
+      "path": "tts/quality/gate/calib/set/calib-libra-b__dropout.wav",
+      "wer": 0.0435,
+      "transcript": "My neighbor keeps a battered green canoe on the roof of his car, even though he has never once put it in water. You",
+      "mos": {
+        "utmos": 3.930248498916626,
+        "dnsmos.sig": 3.317755213446916,
+        "dnsmos.bak": 3.7731669446426706,
+        "dnsmos.ovrl": 2.941637299340244,
+        "nisqa.mos": 3.621171236038208,
+        "nisqa.noi": 3.991102457046509,
+        "nisqa.dis": 3.1147220134735107,
+        "nisqa.col": 4.328604698181152,
+        "nisqa.loud": 4.514267921447754,
+        "stoi": 0.9739562753978588,
+        "estoi": 0.9800908529215864
+      },
+      "structural": {
+        "duration_s": 8.72,
+        "peak": 0.89,
+        "clip_frac": 0.0,
+        "zero_run_s": 0.0001,
+        "rms_db": -18.34
+      }
+    }
+  ]
+}

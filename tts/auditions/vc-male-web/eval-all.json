@@ -1,0 +1,212 @@
+[
+  {
+    "target": "jett",
+    "wer": 0.0,
+    "target_sim": 0.5998,
+    "source_sim": 0.4816,
+    "praat_sim": 0.4169,
+    "sim_targets": {
+      "ava": 0.1256,
+      "andrew": 0.2447,
+      "sonia": 0.061,
+      "ryan": 0.0622,
+      "thomas": 0.0377,
+      "william": 0.1838
+    },
+    "utmos": 4.12,
+    "nisqa": 4.933,
+    "dnsmos": 3.475,
+    "clone_f0": {
+      "range_st": 10.79,
+      "median_hz": 192.5,
+      "std_hz": 48.8,
+      "p10": 144.4,
+      "p90": 269.4,
+      "voiced_frac": 0.5
+    },
+    "ref_f0": {
+      "range_st": 13.76,
+      "median_hz": 186.5,
+      "std_hz": 60.4,
+      "p10": 133.8,
+      "p90": 296.2,
+      "voiced_frac": 0.65
+    },
+    "duration": 9.276
+  },
+  {
+    "target": "thaddeus",
+    "wer": 0.0,
+    "target_sim": 0.6077,
+    "source_sim": 0.6388,
+    "praat_sim": 0.4662,
+    "sim_targets": {
+      "ava": 0.1686,
+      "andrew": 0.506,
+      "sonia": 0.1158,
+      "ryan": 0.2802,
+      "thomas": 0.1641,
+      "william": 0.341
+    },
+    "utmos": 4.332,
+    "nisqa": 4.855,
+    "dnsmos": 3.506,
+    "clone_f0": {
+      "range_st": 12.05,
+      "median_hz": 109.8,
+      "std_hz": 33.0,
+      "p10": 79.1,
+      "p90": 158.7,
+      "voiced_frac": 0.48
+    },
+    "ref_f0": {
+      "range_st": 13.06,
+      "median_hz": 104.1,
+      "std_hz": 29.1,
+      "p10": 71.5,
+      "p90": 152.1,
+      "voiced_frac": 0.52
+    },
+    "duration": 9.276
+  },
+  {
+    "target": "guy",
+    "wer": 0.0,
+    "target_sim": 0.6255,
+    "source_sim": 0.6844,
+    "praat_sim": 0.411,
+    "sim_targets": {
+      "ava": 0.2042,
+      "andrew": 0.4377,
+      "sonia": 0.05,
+      "ryan": 0.1636,
+      "thomas": 0.1313,
+      "william": 0.2649
+    },
+    "utmos": 4.403,
+    "nisqa": 4.906,
+    "dnsmos": 3.513,
+    "clone_f0": {
+      "range_st": 10.96,
+      "median_hz": 154.3,
+      "std_hz": 41.6,
+      "p10": 114.6,
+      "p90": 215.8,
+      "voiced_frac": 0.5
+    },
+    "ref_f0": {
+      "range_st": 12.15,
+      "median_hz": 157.1,
+      "std_hz": 43.3,
+      "p10": 117.1,
+      "p90": 236.3,
+      "voiced_frac": 0.48
+    },
+    "duration": 9.276
+  },
+  {
+    "target": "phil",
+    "wer": 0.0,
+    "target_sim": 0.524,
+    "source_sim": 0.667,
+    "praat_sim": 0.4731,
+    "sim_targets": {
+      "ava": 0.1235,
+      "andrew": 0.3642,
+      "sonia": 0.0453,
+      "ryan": 0.1272,
+      "thomas": 0.0641,
+      "william": 0.2969
+    },
+    "utmos": 4.371,
+    "nisqa": 4.734,
+    "dnsmos": 3.518,
+    "clone_f0": {
+      "range_st": 13.52,
+      "median_hz": 120.4,
+      "std_hz": 38.7,
+      "p10": 88.3,
+      "p90": 192.7,
+      "voiced_frac": 0.37
+    },
+    "ref_f0": {
+      "range_st": 11.75,
+      "median_hz": 123.5,
+      "std_hz": 33.0,
+      "p10": 82.3,
+      "p90": 162.3,
+      "voiced_frac": 0.45
+    },
+    "duration": 9.276
+  },
+  {
+    "target": "greenman",
+    "wer": 0.0,
+    "target_sim": 0.3497,
+    "source_sim": 0.5758,
+    "praat_sim": 0.3898,
+    "sim_targets": {
+      "ava": 0.1597,
+      "andrew": 0.446,
+      "sonia": 0.061,
+      "ryan": 0.1145,
+      "thomas": 0.0105,
+      "william": 0.1419
+    },
+    "utmos": 4.184,
+    "nisqa": 4.006,
+    "dnsmos": 3.388,
+    "clone_f0": {
+      "range_st": 13.85,
+      "median_hz": 109.5,
+      "std_hz": 38.7,
+      "p10": 82.6,
+      "p90": 183.9,
+      "voiced_frac": 0.42
+    },
+    "ref_f0": {
+      "range_st": 14.91,
+      "median_hz": 106.4,
+      "std_hz": 47.6,
+      "p10": 84.0,
+      "p90": 198.6,
+      "voiced_frac": 0.46
+    },
+    "duration": 9.276
+  },
+  {
+    "target": "neufeld",
+    "wer": 0.0,
+    "target_sim": 0.2274,
+    "source_sim": 0.3423,
+    "praat_sim": 0.2894,
+    "sim_targets": {
+      "ava": 0.1673,
+      "andrew": 0.1202,
+      "sonia": 0.0148,
+      "ryan": 0.1285,
+      "thomas": 0.1321,
+      "william": 0.1865
+    },
+    "utmos": 4.069,
+    "nisqa": 4.868,
+    "dnsmos": 3.475,
+    "clone_f0": {
+      "range_st": 11.09,
+      "median_hz": 180.9,
+      "std_hz": 46.2,
+      "p10": 130.7,
+      "p90": 248.0,
+      "voiced_frac": 0.54
+    },
+    "ref_f0": {
+      "range_st": 13.51,
+      "median_hz": 178.5,
+      "std_hz": 53.6,
+      "p10": 127.0,
+      "p90": 277.0,
+      "voiced_frac": 0.59
+    },
+    "duration": 9.276
+  }
+]

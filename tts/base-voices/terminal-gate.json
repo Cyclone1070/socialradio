@@ -1,0 +1,69 @@
+{
+  "rows": [
+    {
+      "file": "aliya.wav",
+      "duration_s": 9.2,
+      "terminal_burst": null,
+      "end_sample": -3.1e-05,
+      "end_step": 3.1e-05,
+      "pass": true
+    },
+    {
+      "file": "bob.wav",
+      "duration_s": 9.28,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "jon.wav",
+      "duration_s": 8.48,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "maya.wav",
+      "duration_s": 10.64,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "nina.wav",
+      "duration_s": 8.8,
+      "terminal_burst": null,
+      "end_sample": -3.1e-05,
+      "end_step": 3.1e-05,
+      "pass": true
+    },
+    {
+      "file": "omar.wav",
+      "duration_s": 9.44,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "sam.wav",
+      "duration_s": 8.72,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "sofia.wav",
+      "duration_s": 9.6,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    }
+  ],
+  "pass": true
+}

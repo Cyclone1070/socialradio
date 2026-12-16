@@ -1,6 +1,18 @@
 // Public data shapes served to the backend (moved verbatim from the old
 // backend RedditScraperService).
 
+/** Comment orders the backend is allowed to ask Reddit for. */
+export const COMMENT_SORTS = ['top', 'controversial'] as const;
+export type CommentSort = (typeof COMMENT_SORTS)[number];
+export const DEFAULT_COMMENT_SORT: CommentSort = 'top';
+
+export function isCommentSort(value: unknown): value is CommentSort {
+  return (
+    typeof value === 'string' &&
+    (COMMENT_SORTS as readonly string[]).includes(value)
+  );
+}
+
 export interface RedditPostData {
   id: string;
   title: string;

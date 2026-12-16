@@ -1,0 +1,90 @@
+{
+  "method": "Praat to_pitch_ac, 10 ms, 60\u2013350 Hz; range is p10\u2013p90 in semitones",
+  "source_bob": {
+    "median_hz": 109.2,
+    "std_hz": 42.2,
+    "p10_hz": 81.0,
+    "p90_hz": 190.6,
+    "range_st_p10_p90": 14.81,
+    "voiced_fraction": 0.32
+  },
+  "prior_flat": {
+    "roger": {
+      "reference": 9.97,
+      "clone": 9.48
+    },
+    "steffan": {
+      "reference": 5.59,
+      "clone": 6.48
+    },
+    "fenrir": {
+      "reference": 12.09,
+      "clone": 12.09
+    }
+  },
+  "wide_web": {
+    "jett": {
+      "reference": {
+        "range_st": 13.76,
+        "median_hz": 186.5,
+        "std_hz": 60.4,
+        "p10": 133.8,
+        "p90": 296.2,
+        "voiced_frac": 0.65
+      },
+      "clone": {
+        "range_st": 10.79,
+        "median_hz": 192.5,
+        "std_hz": 48.8,
+        "p10": 144.4,
+        "p90": 269.4,
+        "voiced_frac": 0.5
+      },
+      "clone_vs_bob_cosine": 0.4816,
+      "clone_vs_ref_cosine": 0.5998,
+      "clone_vs_praat_cosine": 0.4169
+    },
+    "neufeld": {
+      "reference": {
+        "range_st": 13.51,
+        "median_hz": 178.5,
+        "std_hz": 53.6,
+        "p10": 127.0,
+        "p90": 277.0,
+        "voiced_frac": 0.59
+      },
+      "clone": {
+        "range_st": 11.09,
+        "median_hz": 180.9,
+        "std_hz": 46.2,
+        "p10": 130.7,
+        "p90": 248.0,
+        "voiced_frac": 0.54
+      },
+      "clone_vs_bob_cosine": 0.3423,
+      "clone_vs_ref_cosine": 0.2274,
+      "clone_vs_praat_cosine": 0.2894
+    },
+    "greenman": {
+      "reference": {
+        "range_st": 14.91,
+        "median_hz": 106.4,
+        "std_hz": 47.6,
+        "p10": 84.0,
+        "p90": 198.6,
+        "voiced_frac": 0.46
+      },
+      "clone": {
+        "range_st": 13.85,
+        "median_hz": 109.5,
+        "std_hz": 38.7,
+        "p10": 82.6,
+        "p90": 183.9,
+        "voiced_frac": 0.42
+      },
+      "clone_vs_bob_cosine": 0.5758,
+      "clone_vs_ref_cosine": 0.3497,
+      "clone_vs_praat_cosine": 0.3898
+    }
+  }
+}

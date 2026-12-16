@@ -14,6 +14,7 @@ describe('ContentController', () => {
 
   const mockScraperService = {
     cleanupOldData: jest.fn(),
+    setSubredditCommentSort: jest.fn(),
   };
 
   const mockScrapeQueue = {
@@ -107,8 +108,18 @@ describe('ContentController', () => {
   describe('getSubreddits', () => {
     it('should return list of subreddits with post counts', async () => {
       const subs = [
-        { id: 'sub-1', name: 'news', lastScrapedAt: new Date() },
-        { id: 'sub-2', name: 'pics', lastScrapedAt: null },
+        {
+          id: 'sub-1',
+          name: 'news',
+          lastScrapedAt: new Date(),
+          commentSort: 'top',
+        },
+        {
+          id: 'sub-2',
+          name: 'pics',
+          lastScrapedAt: null,
+          commentSort: 'controversial',
+        },
       ];
       mockSubredditRepo.findAll.mockResolvedValue(subs);
       mockPostRepo.count.mockResolvedValueOnce(10).mockResolvedValueOnce(0);
@@ -128,13 +139,48 @@ describe('ContentController', () => {
         name: 'news',
         lastScrapedAt: subs[0].lastScrapedAt,
         postCount: 10,
+        commentSort: 'top',
       });
       expect(result[1]).toEqual({
         id: 'sub-2',
         name: 'pics',
         lastScrapedAt: null,
         postCount: 0,
+        commentSort: 'controversial',
       });
+    });
+  });
+
+  describe('updateSubreddit', () => {
+    it('updates the comment order and returns the saved source', async () => {
+      const updated = {
+        id: 'sub-1',
+        name: 'askreddit',
+        commentSort: 'controversial',
+      };
+      mockScraperService.setSubredditCommentSort.mockResolvedValue(updated);
+
+      const result = await controller.updateSubreddit('  AskReddit  ', {
+        commentSort: 'controversial',
+      });
+
+      expect(result).toEqual({
+        id: 'sub-1',
+        name: 'askreddit',
+        commentSort: 'controversial',
+      });
+      expect(mockScraperService.setSubredditCommentSort).toHaveBeenCalledWith(
+        'askreddit',
+        'controversial',
+      );
+    });
+
+    it('is a 404 for an unknown source', async () => {
+      mockScraperService.setSubredditCommentSort.mockResolvedValue(null);
+
+      await expect(
+        controller.updateSubreddit('missing', { commentSort: 'top' }),
+      ).rejects.toThrow('subreddit not found');
     });
   });
 });

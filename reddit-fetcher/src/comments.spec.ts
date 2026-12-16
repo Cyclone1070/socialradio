@@ -544,7 +544,7 @@ describe('parseCommentTree golden fixture', () => {
 
     expect(parsed).toHaveLength(total);
     expect(new Set(ids).size).toBe(total);
-    expect(words).toBeGreaterThan(2_500);
+    expect(words).toBeGreaterThan(3_000);
     expect(parsed.every((comment) => comment.body.length > 0)).toBe(true);
   });
 });

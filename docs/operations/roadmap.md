@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 What SocialRadio needs and does not have yet. Last verified against the code:
-**2026-12-09**.
+**2026-12-09**; TTS section updated **2026-12-15**; Reddit scrape guards updated **2026-12-16**.
 
 This is the one place a "not built yet" belongs. Completed implementation logs
 live in [../archive/](../archive/); current architecture is
@@ -83,7 +83,10 @@ player is exercised.
 ### 2.2 Content safety
 
 No NSFW, profanity, or topic filter exists between a scraped thread and a
-synthesized broadcast voice. The scrape guards on comment count and word count.
+synthesized broadcast voice. Scraping stops at a 3,000-word comment target, with a
+comment-count safety ceiling and time budgets. Per-source comment order can be set
+to Top (default) or Controversial; neither order is a quality filter, and
+Controversial surfaces disagreement, including heated comments.
 
 - **Blocks:** running a station whose output you are willing to publish.
 - **Done means:** a decision first — filter at ingest, filter at generation, or
@@ -160,11 +163,14 @@ written down anywhere.
 
 - **Blocks:** commercial use. It is unofficial, carries no licence and no SLA, and
   can change or disappear.
-- **Done means:** a licensed engine or self-hosted model behind the same
+- **Done means:** the locked self-hosted engine behind the same
   `POST /synthesize` contract, with duration measured from the audio.
-- **Current work:** the Late Line GPU experiments (Qwen, Index, Vox) are the
-  candidate path. See [../tts/README.md](../tts/README.md). They are not wired into
-  `voice-service`.
+- **Current work:** pipeline locked to **Libra-TTS + OpenVoice V2**; see
+  [../tts/README.md](../tts/README.md) and [../tts/pipeline.md](../tts/pipeline.md).
+  Hosts are Nina + Sam (call-in talk show) and Bob (news); guests/callers use a
+  derived pool built from the eight Libra base voices
+  ([../tts/cast.md](../tts/cast.md)). Base samples and approved quality gates
+  exist; the derived manifest, batch runner, and `voice-service` wiring are next.
 
 ### 3.2 Reddit access
 
@@ -205,10 +211,11 @@ OpenRouter model (`inclusionai/ling-3.0-flash-sante:free`).
 Put a real listener on a real station: the section 1 items, an edge config from 2.5,
 and a browser or phone pointed at a public channel. That is the only check that
 exercises the product the way a listener does, and it forces the two decisions with
-real lead time — Reddit access (3.2) and a licensed voice (3.1).
+real lead time — Reddit access (3.2) and the locked voice pipeline (3.1).
 
 ## Related
 
-- [../tts/gpu-runbook.md](../tts/gpu-runbook.md) — current GPU decision and costs.
+- [../tts/pipeline.md](../tts/pipeline.md) — locked pipeline, runner, and GPU cost.
+- [../tts/quality-gates.md](../tts/quality-gates.md) — approved TTS gates.
 - [../archive/plan-browserless-scrape-queue-2026-11.md](../archive/plan-browserless-scrape-queue-2026-11.md)
   — completed browserless/durable-queue implementation.

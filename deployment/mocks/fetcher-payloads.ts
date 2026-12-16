@@ -112,13 +112,13 @@ const SENTENCES: readonly string[] = [
 ];
 
 /**
- * A long thread: the app only keeps a post whose comments total 2500 words, so a
+ * A long thread: the app only keeps a post whose comments total 3,000 words, so a
  * short canned thread would look like an unusable post and save nothing.
  * Ids carry the post id because reddit ids are unique site-wide and the app
  * enforces that with a unique constraint.
  */
 export const comments = (postId: string, now: number): RedditCommentData[] =>
-  Array.from({ length: 14 }, (_, index) => ({
+  Array.from({ length: 16 }, (_, index) => ({
     id: `${postId}_c${index + 1}`,
     body: Array.from(
       { length: 8 },
