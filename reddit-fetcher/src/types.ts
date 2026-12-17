@@ -20,7 +20,26 @@ export interface RedditPostData {
   author: string;
   score: number;
   created_utc: number;
+  /** Absolute Reddit thread URL from the rendered permalink. */
+  url?: string | null;
+  /** Rendered post format; `unknown` when the markup does not identify one. */
+  kind?: RedditPostKind;
+  /** Absolute external or Reddit-thread target for link posts. */
+  link_url?: string | null;
+  /** Ordered image/gallery source URLs as rendered on the feed. */
+  image_urls?: string[];
 }
+
+export const REDDIT_POST_KINDS = [
+  'text',
+  'image',
+  'gallery',
+  'link',
+  'reddit_link',
+  'video',
+  'unknown',
+] as const;
+export type RedditPostKind = (typeof REDDIT_POST_KINDS)[number];
 
 export interface RedditCommentData {
   id: string;

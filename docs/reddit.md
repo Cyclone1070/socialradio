@@ -4,7 +4,7 @@ The fetcher is a root-level sidecar. Its detailed, code-adjacent documentation i
 [../reddit-fetcher/README.md](../reddit-fetcher/README.md); this page records the
 contract and the decisions that matter to the app.
 
-Last verified: **2026-12-16**.
+Last verified: **2026-12-17**.
 
 ## Default path: rendered browser DOM
 
@@ -43,6 +43,23 @@ reaches the word target with the comments Reddit ranks as most split; the final
 response is still deduplicated and sorted by score (`finalizeComments` in
 `reddit-fetcher/src/comments.ts`), not by controversy. Implemented in
 `reddit-fetcher/src/comment-collection.ts` and `reddit-fetcher/src/scraper.ts`.
+
+## Post payload
+
+`GET /top-posts/:subreddit` returns each post with the existing `author`,
+`score` and `created_utc` plus material fields read from the rendered feed:
+`url` (absolute post permalink), `kind` (`text`, `image`, `gallery`, `link`,
+`reddit_link`, `video`, `unknown`), `link_url` (external or Reddit-thread target
+for link/reddit-link posts; null otherwise) and `image_urls` (ordered image or
+gallery source URLs, preserving gallery order; empty otherwise). These are
+extracted from the existing DOM without an extra Reddit request or media
+download. Video posts record only the `video` kind; comments keep `author`,
+`score`, `parent_id` and `created_utc`.
+
+The parser always emits these four fields (`parseTopPosts` in
+`reddit-fetcher/src/posts.ts`); they stay optional on `RedditPostData` for older
+payload consumers. The fixture-backed contract tests live in
+`reddit-fetcher/src/posts.spec.ts`.
 
 ## Deleted and removed posts
 

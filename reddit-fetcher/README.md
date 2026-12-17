@@ -33,6 +33,30 @@ optional `REDDIT_EMBED_COMMENTS=true` path does not read post-level removal stat
 itself; its comments are returned only after the rendered thread post gate
 passes.
 
+## Post payload
+
+Each item returned by `GET /top-posts/:subreddit` is a `RedditPostData`
+(`src/types.ts`). In addition to the existing `id`, `title`, `selftext`,
+`author`, `score` and `created_utc`, `parseTopPosts` reads these fields from the
+rendered feed markup (no `.json` request, extra Reddit request or media
+download):
+
+| Field | Shape | Meaning |
+| --- | --- | --- |
+| `url` | `string` or `null` | Absolute Reddit thread URL resolved from `shreddit-post[permalink]` (or `data-permalink`/a Reddit post link anchor); `null` if the markup has none |
+| `kind` | `RedditPostKind` | One of `text`, `image`, `gallery`, `link`, `reddit_link`, `video` or `unknown` from `shreddit-post[post-type]` and the DOM; `reddit_link` covers crossposts and link posts whose target is a Reddit thread; unsupported declared types (for example `poll`) are `unknown` |
+| `link_url` | `string` or `null` | Absolute target from `content-href` (or the outbound-link anchor) for `link` and `reddit_link`; `null` otherwise, including image/gallery media URLs, non-http(s) values and video posts |
+| `image_urls` | `string[]` | Ordered source image URLs for `image` (one) and `gallery` (one per page, preserving gallery page order by `page-N` slot); `[]` otherwise |
+
+The `url`, `kind`, `link_url` and `image_urls` fields are optional on
+`RedditPostData` so existing payload consumers and mocks keep compiling, but the
+parser always emits all four. `image_urls` chooses the original `i.redd.it` URL
+when it is present, otherwise the largest `srcset`/`src` source, and ignores
+header/community icons and avatars. Video posts record only the `video` kind and
+carry no media or link URLs; video-only posts are skipped downstream. Comments
+keep their existing `author`, `score`, `parent_id` and `created_utc` fields with
+no URL or media fields.
+
 ## Environment
 
 | Variable | Purpose |
@@ -67,7 +91,8 @@ npm run gate     # prettier + eslint + tsc + jest
 | `src/post-gate.ts` | Pure deleted/removed post predicate shared by feed and thread gate |
 | `src/continuation-budget.ts` | Pure time-budget planning for continuation pages |
 | `src/timeout.ts` | `withTimeout` helper |
-| `src/types.ts` | Public post/comment shapes and comment-order constants |
+| `src/types.ts` | Public post/comment shapes (including post material fields), post-kind list and comment-order constants |
+| `src/fixtures/post-feed.fixtures.ts` | Rendered-feed fixtures for text, image, gallery, link, Reddit-link, video and unknown posts |
 
 Tests are colocated (`*.spec.ts`); the repository's architecture spec enforces the
 one-spec-per-implementation naming.
