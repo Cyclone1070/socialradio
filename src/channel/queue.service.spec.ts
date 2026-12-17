@@ -64,6 +64,8 @@ describe('QueueService', () => {
     getSubredditsByIds: jest.fn(),
     getSubredditByName: jest.fn(),
     scrapeSubreddit: jest.fn(),
+    listSources: jest.fn(),
+    validateSources: jest.fn(),
   };
 
   const mockScriptContract = {
@@ -1346,6 +1348,8 @@ function build(options: {
     scrapeSubreddit: jest.fn().mockResolvedValue(undefined),
     getPostData: jest.fn(),
     getSubredditByName: jest.fn(),
+    listSources: jest.fn(),
+    validateSources: jest.fn(),
   };
 
   const script = {

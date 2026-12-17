@@ -1,19 +1,27 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityRepository } from '@mikro-orm/postgresql';
 import { Subreddit } from './entities/subreddit.entity';
 import { Post } from './entities/post.entity';
 import { Comment } from './entities/comment.entity';
+import { RssFeed } from './entities/rss-feed.entity';
 import {
   SubredditSchema,
   PostSchema,
   CommentSchema,
+  RssFeedSchema,
 } from '../infrastructure/database/schemas/content.schema';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
 import { ContentContract } from './content.contract';
 import { PostData, CommentData } from './types/post.types';
 import { SubredditData } from './types/subreddit.types';
+import {
+  ContentSlotKind,
+  ContentSource,
+  SourceRef,
+  expectedSourceKindForSlotKind,
+} from './types/source.types';
 
 @Injectable()
 export class ContentService implements ContentContract {
@@ -24,6 +32,8 @@ export class ContentService implements ContentContract {
     private readonly postRepo: EntityRepository<Post>,
     @InjectRepository(CommentSchema)
     private readonly commentRepo: EntityRepository<Comment>,
+    @InjectRepository(RssFeedSchema)
+    private readonly rssFeedRepo: EntityRepository<RssFeed>,
     private readonly scraperService: ScraperService,
     private readonly scrapeQueue: ScrapeQueueService,
   ) {}
@@ -99,5 +109,74 @@ export class ContentService implements ContentContract {
     // subreddit id immediately, and a duplicate enqueue is deduped anyway.
     await this.scraperService.ensureSubreddit(subredditName);
     await this.scrapeQueue.enqueue(subredditName);
+  }
+
+  async listSources(): Promise<ContentSource[]> {
+    const [subreddits, feeds] = await Promise.all([
+      this.subredditRepo.findAll(),
+      this.rssFeedRepo.findAll(),
+    ]);
+    const redditSources: ContentSource[] = subreddits.map((source) => ({
+      kind: 'reddit',
+      id: source.id,
+      name: source.name,
+      url: `https://www.reddit.com/r/${source.name}`,
+      lastCollectedAt: source.lastScrapedAt,
+      cooldownUntil: source.scrapeCooldownUntil,
+      claimStartedAt: source.scrapeStartedAt,
+      createdAt: source.createdAt,
+    }));
+    const rssSources: ContentSource[] = feeds.map((source) => ({
+      kind: 'rss',
+      id: source.id,
+      name: source.name,
+      url: source.url,
+      lastCollectedAt: source.lastFetchedAt,
+      cooldownUntil: source.fetchCooldownUntil,
+      claimStartedAt: source.fetchStartedAt,
+      createdAt: source.createdAt,
+    }));
+    return [...redditSources, ...rssSources].sort((left, right) => {
+      if (left.kind !== right.kind) return left.kind.localeCompare(right.kind);
+      return left.name.localeCompare(right.name);
+    });
+  }
+
+  async validateSources(
+    kind: ContentSlotKind,
+    refs: SourceRef[],
+  ): Promise<void> {
+    const expected = expectedSourceKindForSlotKind(kind);
+    for (const ref of refs) {
+      if (ref.kind !== expected) {
+        throw new BadRequestException(
+          `A ${kind} slot requires ${expected} sources`,
+        );
+      }
+      if (!ref.id || !ref.id.trim()) {
+        throw new BadRequestException('Source reference requires an id');
+      }
+    }
+    if (refs.length === 0) return;
+
+    const ids = [...new Set(refs.map((ref) => ref.id))];
+    const existingIds =
+      expected === 'reddit'
+        ? new Set(
+            (await this.subredditRepo.find({ id: { $in: ids } })).map(
+              (source) => source.id,
+            ),
+          )
+        : new Set(
+            (await this.rssFeedRepo.find({ id: { $in: ids } })).map(
+              (source) => source.id,
+            ),
+          );
+    const missing = ids.filter((id) => !existingIds.has(id));
+    if (missing.length > 0) {
+      throw new BadRequestException(
+        `Unknown ${expected} source ids: ${missing.join(', ')}`,
+      );
+    }
   }
 }

@@ -1,15 +1,18 @@
+import { BadRequestException } from '@nestjs/common';
 import { EntityRepository } from '@mikro-orm/postgresql';
 import { ContentService } from './content.service';
 import { Subreddit } from './entities/subreddit.entity';
 import { Post } from './entities/post.entity';
 import { Comment } from './entities/comment.entity';
+import { RssFeed } from './entities/rss-feed.entity';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
 
 describe('ContentService', () => {
-  const subredditRepo = {} as EntityRepository<Subreddit>;
+  const subredditRepo = { findAll: jest.fn(), find: jest.fn() };
   const postRepo = {} as EntityRepository<Post>;
   const commentRepo = {} as EntityRepository<Comment>;
+  const rssFeedRepo = { findAll: jest.fn(), find: jest.fn() };
   const scraper = { ensureSubreddit: jest.fn() };
   const queue = { enqueue: jest.fn() };
   let service: ContentService;
@@ -19,9 +22,10 @@ describe('ContentService', () => {
     scraper.ensureSubreddit.mockResolvedValue(undefined);
     queue.enqueue.mockResolvedValue({ id: 'job-1' });
     service = new ContentService(
-      subredditRepo,
+      subredditRepo as unknown as EntityRepository<Subreddit>,
       postRepo,
       commentRepo,
+      rssFeedRepo as unknown as EntityRepository<RssFeed>,
       scraper as unknown as ScraperService,
       queue as unknown as ScrapeQueueService,
     );
@@ -44,5 +48,105 @@ describe('ContentService', () => {
       'db down',
     );
     expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  describe('listSources', () => {
+    it('lists Reddit communities and RSS feeds with their collection state', async () => {
+      const createdAt = new Date('2026-12-01T00:00:00.000Z');
+      const sub = new Subreddit('AskReddit', 'sub-1', createdAt);
+      sub.lastScrapedAt = new Date('2026-12-15T10:00:00.000Z');
+      sub.scrapeStartedAt = new Date('2026-12-15T11:00:00.000Z');
+      sub.scrapeCooldownUntil = new Date('2026-12-15T12:00:00.000Z');
+      const feed = new RssFeed(
+        'Example News',
+        'https://example.com/feed.xml',
+        'feed-1',
+        createdAt,
+      );
+      feed.lastFetchedAt = new Date('2026-12-16T10:00:00.000Z');
+      feed.fetchStartedAt = new Date('2026-12-16T11:00:00.000Z');
+      feed.fetchCooldownUntil = new Date('2026-12-16T12:00:00.000Z');
+      subredditRepo.findAll.mockResolvedValue([sub]);
+      rssFeedRepo.findAll.mockResolvedValue([feed]);
+
+      await expect(service.listSources()).resolves.toEqual([
+        {
+          kind: 'reddit',
+          id: 'sub-1',
+          name: 'askreddit',
+          url: 'https://www.reddit.com/r/askreddit',
+          lastCollectedAt: new Date('2026-12-15T10:00:00.000Z'),
+          cooldownUntil: new Date('2026-12-15T12:00:00.000Z'),
+          claimStartedAt: new Date('2026-12-15T11:00:00.000Z'),
+          createdAt,
+        },
+        {
+          kind: 'rss',
+          id: 'feed-1',
+          name: 'Example News',
+          url: 'https://example.com/feed.xml',
+          lastCollectedAt: new Date('2026-12-16T10:00:00.000Z'),
+          cooldownUntil: new Date('2026-12-16T12:00:00.000Z'),
+          claimStartedAt: new Date('2026-12-16T11:00:00.000Z'),
+          createdAt,
+        },
+      ]);
+    });
+  });
+
+  describe('validateSources', () => {
+    it('accepts an existing Reddit source for a call-in slot', async () => {
+      subredditRepo.find.mockResolvedValue([{ id: 'sub-1' }]);
+
+      await expect(
+        service.validateSources('call_in', [{ kind: 'reddit', id: 'sub-1' }]),
+      ).resolves.toBeUndefined();
+
+      expect(subredditRepo.find).toHaveBeenCalledWith({
+        id: { $in: ['sub-1'] },
+      });
+      expect(rssFeedRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('accepts existing RSS feeds for a news roundup slot', async () => {
+      rssFeedRepo.find.mockResolvedValue([{ id: 'feed-1' }, { id: 'feed-2' }]);
+
+      await expect(
+        service.validateSources('news_roundup', [
+          { kind: 'rss', id: 'feed-1' },
+          { kind: 'rss', id: 'feed-2' },
+        ]),
+      ).resolves.toBeUndefined();
+
+      expect(rssFeedRepo.find).toHaveBeenCalledWith({
+        id: { $in: ['feed-1', 'feed-2'] },
+      });
+      expect(subredditRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('rejects a source kind that does not fit the slot kind', async () => {
+      await expect(
+        service.validateSources('news_roundup', [
+          { kind: 'reddit', id: 'sub-1' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.validateSources('call_in', [{ kind: 'rss', id: 'feed-1' }]),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(subredditRepo.find).not.toHaveBeenCalled();
+      expect(rssFeedRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('rejects references to sources that do not exist', async () => {
+      subredditRepo.find.mockResolvedValue([{ id: 'sub-1' }]);
+
+      await expect(
+        service.validateSources('call_in', [
+          { kind: 'reddit', id: 'sub-1' },
+          { kind: 'reddit', id: 'sub-missing' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 });

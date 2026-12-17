@@ -22,6 +22,14 @@ import {
 import { JwtAuthGuard, RolesGuard, Roles } from '../infrastructure/auth';
 import { ScrapeSubredditDto } from './dto/scrape-subreddit.dto';
 import { UpdateSubredditDto } from './dto/update-subreddit.dto';
+import { CreateRssFeedDto } from './dto/create-rss-feed.dto';
+import { UpdateRssFeedDto } from './dto/update-rss-feed.dto';
+import {
+  RssFeedResponseDto,
+  toRssFeedResponse,
+} from './dto/rss-feed-response.dto';
+import { RssFeedService } from './rss-feed.service';
+import { ContentContract } from './content.contract';
 import type { CommentSort } from './types/subreddit.types';
 
 @Controller('admin/feeds')
@@ -35,6 +43,8 @@ export class ContentController {
     private readonly subredditRepo: EntityRepository<Subreddit>,
     @InjectRepository(PostSchema)
     private readonly postRepo: EntityRepository<PostEntity>,
+    private readonly rssFeedService: RssFeedService,
+    private readonly contentContract: ContentContract,
   ) {}
 
   @Post('scrape')
@@ -104,5 +114,32 @@ export class ContentController {
       name: updated.name,
       commentSort: updated.commentSort,
     };
+  }
+
+  @Get('sources')
+  async getSources() {
+    return this.contentContract.listSources();
+  }
+
+  @Post('rss')
+  async createRssFeed(
+    @Body() dto: CreateRssFeedDto,
+  ): Promise<RssFeedResponseDto> {
+    const feed = await this.rssFeedService.create(dto);
+    return toRssFeedResponse(feed);
+  }
+
+  @Patch('rss/:id')
+  async updateRssFeed(
+    @Param('id') id: string,
+    @Body() dto: UpdateRssFeedDto,
+  ): Promise<RssFeedResponseDto> {
+    const feed = await this.rssFeedService.update(id, dto);
+    return toRssFeedResponse(feed);
+  }
+
+  @Delete('rss/:id')
+  async deleteRssFeed(@Param('id') id: string): Promise<void> {
+    await this.rssFeedService.remove(id);
   }
 }

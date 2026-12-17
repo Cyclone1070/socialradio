@@ -1,5 +1,10 @@
 import { PostData, CommentData } from './types/post.types';
 import { SubredditData } from './types/subreddit.types';
+import {
+  ContentSlotKind,
+  ContentSource,
+  SourceRef,
+} from './types/source.types';
 
 /**
  * What content offers the rest of the app: read stored posts, comments and
@@ -16,4 +21,9 @@ export abstract class ContentContract {
   abstract getSubredditsByIds(ids: string[]): Promise<SubredditData[]>;
   abstract getSubredditByName(name: string): Promise<SubredditData | null>;
   abstract scrapeSubreddit(subredditName: string): Promise<void>;
+  abstract listSources(): Promise<ContentSource[]>;
+  abstract validateSources(
+    kind: ContentSlotKind,
+    refs: SourceRef[],
+  ): Promise<void>;
 }

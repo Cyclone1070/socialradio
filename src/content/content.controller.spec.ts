@@ -8,6 +8,9 @@ import {
   PostSchema,
 } from '../infrastructure/database/schemas/content.schema';
 import { JwtAuthGuard, RolesGuard } from '../infrastructure/auth';
+import { RssFeedService } from './rss-feed.service';
+import { RssFeed } from './entities/rss-feed.entity';
+import { ContentContract } from './content.contract';
 
 describe('ContentController', () => {
   let controller: ContentController;
@@ -30,6 +33,16 @@ describe('ContentController', () => {
     count: jest.fn(),
   };
 
+  const mockRssFeedService = {
+    create: jest.fn(),
+    update: jest.fn(),
+    remove: jest.fn(),
+  };
+
+  const mockContentContract = {
+    listSources: jest.fn(),
+  };
+
   beforeEach(async () => {
     const mockGuard = {
       canActivate: jest.fn(() => true),
@@ -45,6 +58,8 @@ describe('ContentController', () => {
           useValue: mockSubredditRepo,
         },
         { provide: getRepositoryToken(PostSchema), useValue: mockPostRepo },
+        { provide: RssFeedService, useValue: mockRssFeedService },
+        { provide: ContentContract, useValue: mockContentContract },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -181,6 +196,102 @@ describe('ContentController', () => {
       await expect(
         controller.updateSubreddit('missing', { commentSort: 'top' }),
       ).rejects.toThrow('subreddit not found');
+    });
+  });
+
+  describe('getSources', () => {
+    it('returns the unified source list from the content contract', async () => {
+      const sources = [
+        {
+          kind: 'reddit' as const,
+          id: 'sub-1',
+          name: 'askreddit',
+          url: 'https://www.reddit.com/r/askreddit',
+        },
+        {
+          kind: 'rss' as const,
+          id: 'feed-1',
+          name: 'Example News',
+          url: 'https://example.com/feed.xml',
+        },
+      ];
+      mockContentContract.listSources.mockResolvedValue(sources);
+
+      await expect(controller.getSources()).resolves.toEqual(sources);
+    });
+  });
+
+  describe('createRssFeed', () => {
+    it('creates a feed and returns its response fields', async () => {
+      const createdAt = new Date('2026-12-01T00:00:00.000Z');
+      const feed = new RssFeed(
+        'Example News',
+        'https://example.com/feed.xml',
+        'feed-1',
+        createdAt,
+      );
+      feed.lastFetchedAt = new Date('2026-12-16T10:00:00.000Z');
+      feed.fetchStartedAt = new Date('2026-12-16T11:00:00.000Z');
+      feed.fetchCooldownUntil = new Date('2026-12-16T12:00:00.000Z');
+      mockRssFeedService.create.mockResolvedValue(feed);
+
+      const result = await controller.createRssFeed({
+        name: 'Example News',
+        url: 'https://example.com/feed.xml',
+      });
+
+      expect(mockRssFeedService.create).toHaveBeenCalledWith({
+        name: 'Example News',
+        url: 'https://example.com/feed.xml',
+      });
+      expect(result).toEqual({
+        id: 'feed-1',
+        name: 'Example News',
+        url: 'https://example.com/feed.xml',
+        lastFetchedAt: new Date('2026-12-16T10:00:00.000Z'),
+        fetchStartedAt: new Date('2026-12-16T11:00:00.000Z'),
+        fetchCooldownUntil: new Date('2026-12-16T12:00:00.000Z'),
+        createdAt,
+      });
+    });
+  });
+
+  describe('updateRssFeed', () => {
+    it('updates a feed and returns its response fields', async () => {
+      const createdAt = new Date('2026-12-01T00:00:00.000Z');
+      const feed = new RssFeed(
+        'Renamed',
+        'https://example.com/new.xml',
+        'feed-1',
+        createdAt,
+      );
+      mockRssFeedService.update.mockResolvedValue(feed);
+
+      const result = await controller.updateRssFeed('feed-1', {
+        name: 'Renamed',
+      });
+
+      expect(mockRssFeedService.update).toHaveBeenCalledWith('feed-1', {
+        name: 'Renamed',
+      });
+      expect(result).toEqual({
+        id: 'feed-1',
+        name: 'Renamed',
+        url: 'https://example.com/new.xml',
+        lastFetchedAt: null,
+        fetchStartedAt: null,
+        fetchCooldownUntil: null,
+        createdAt,
+      });
+    });
+  });
+
+  describe('deleteRssFeed', () => {
+    it('deletes the feed through the service', async () => {
+      mockRssFeedService.remove.mockResolvedValue(undefined);
+
+      await expect(controller.deleteRssFeed('feed-1')).resolves.toBeUndefined();
+      expect(mockRssFeedService.remove).toHaveBeenCalledWith('feed-1');
     });
   });
 });

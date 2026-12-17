@@ -11,3 +11,13 @@ export function isUniqueViolation(err: unknown): boolean {
     err.code === '23505'
   );
 }
+
+/** The source is still referenced by a child row, so the delete must not happen. */
+export function isForeignKeyViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    err.code === '23503'
+  );
+}
