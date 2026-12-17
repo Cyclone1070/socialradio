@@ -1,8 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { generateText, Output, streamText, LanguageModel } from 'ai';
+import {
+  generateText,
+  NoObjectGeneratedError,
+  Output,
+  streamText,
+  LanguageModel,
+} from 'ai';
 import { createDeepSeek } from '@ai-sdk/deepseek';
 import type { ZodType } from 'zod';
+
+export class StructuredGenerationError extends Error {
+  constructor(
+    message: string,
+    readonly rejectedText: string | undefined,
+    cause?: unknown,
+  ) {
+    super(message, { cause });
+    this.name = 'StructuredGenerationError';
+  }
+}
 
 @Injectable()
 export class LlmService {
@@ -39,19 +56,26 @@ export class LlmService {
     userPrompt: string,
     schema: ZodType<T>,
   ): Promise<T> {
-    const result = await generateText({
-      model: this.getLanguageModel(),
-      system: systemPrompt,
-      prompt: userPrompt,
-      output: Output.object({ schema }),
-      timeout: {
-        firstChunkMs: 30000,
-        chunkMs: 15000,
-        totalMs: 300000,
-      },
-    });
+    try {
+      const result = await generateText({
+        model: this.getLanguageModel(),
+        system: systemPrompt,
+        prompt: userPrompt,
+        output: Output.object({ schema }),
+        timeout: {
+          firstChunkMs: 30000,
+          chunkMs: 15000,
+          totalMs: 300000,
+        },
+      });
 
-    return result.output;
+      return result.output;
+    } catch (error) {
+      if (NoObjectGeneratedError.isInstance(error)) {
+        throw new StructuredGenerationError(error.message, error.text, error);
+      }
+      throw error;
+    }
   }
 
   async generateText(

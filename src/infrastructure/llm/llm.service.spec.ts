@@ -4,13 +4,17 @@ import { LlmService } from './llm.service';
 import * as aiModule from 'ai';
 import { z } from 'zod';
 
-jest.mock('ai', () => ({
-  streamText: jest.fn(),
-  generateText: jest.fn(),
-  Output: {
-    object: jest.fn(({ schema }: { schema: unknown }) => ({ schema })),
-  },
-}));
+jest.mock('ai', () => {
+  const actualAi = jest.requireActual<typeof import('ai')>('ai');
+  return {
+    streamText: jest.fn(),
+    generateText: jest.fn(),
+    Output: {
+      object: jest.fn(({ schema }: { schema: unknown }) => ({ schema })),
+    },
+    NoObjectGeneratedError: actualAi.NoObjectGeneratedError,
+  };
+});
 
 jest.mock('@ai-sdk/deepseek', () => ({
   createDeepSeek: jest.fn(() => jest.fn(() => ({}))),
@@ -103,6 +107,25 @@ describe('LlmService', () => {
     await expect(
       service.generateStructured('sys', 'user', z.object({ ok: z.boolean() })),
     ).rejects.toThrow('No object generated');
+  });
+
+  it('reports a rejected structured response with its text and reason', async () => {
+    const rejection = new aiModule.NoObjectGeneratedError({
+      message: 'Response did not match the schema',
+      text: '{"score":"bad"}',
+      response: {} as never,
+      usage: {} as never,
+      finishReason: 'stop',
+    });
+    mockGenerateText.mockRejectedValue(rejection);
+
+    await expect(
+      service.generateStructured('sys', 'user', z.object({ ok: z.boolean() })),
+    ).rejects.toMatchObject({
+      name: 'StructuredGenerationError',
+      message: 'Response did not match the schema',
+      rejectedText: '{"score":"bad"}',
+    });
   });
 
   it('should throw error if LLM API key is not configured', async () => {
