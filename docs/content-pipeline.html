@@ -199,7 +199,7 @@ h1 em{font-style:italic;color:var(--accent)}
       <span class="chip"><span class="dot" style="--c:#b6bdc4"></span>Automatic</span>
       <span class="chip"><span class="dot" style="--c:#58d6b0"></span>Ready stories</span>
       <span class="chip"><span class="dot" style="--c:#ff8f87"></span>Set aside</span>
-      <span class="note">Two orange boxes: the Jev gate and the writer–reviewer loop. Grouping uses exact/duplicate matching and image checks, with no embedding model, judge model or human review in v1.</span>
+      <span class="note">Two orange boxes: the quality-gate decision model and the writer–reviewer loop. Grouping uses exact/duplicate matching and image checks, with no embedding model, judge model or human review in v1.</span>
     </div>
   </header>
   <main>
@@ -261,7 +261,7 @@ h1 em{font-style:italic;color:var(--accent)}
             <article class="node node--ai" data-step="gate" style="grid-column:1;grid-row:5">
               <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-gate">
                 <span class="node-copy">
-                  <span class="node-kicker">AI step · Jev decision, once per story</span>
+                  <span class="node-kicker">AI step · decision model, once per story</span>
                   <span class="node-title">Judge each ready story</span>
                   <span class="node-sub">Is it good enough for this slot? One typed answer, saved.</span>
                 </span>
@@ -478,12 +478,12 @@ h1 em{font-style:italic;color:var(--accent)}
   <p class="leaves"><strong>What it hands on:</strong> one story per group, with its full posts or articles, comments, link snapshots and media references, ready for the quality check.</p>
 </template>
 <template id="detail-gate">
-  <p class="detail-kicker kicker--ai">AI step · Jev decision, once per story version</p>
+  <p class="detail-kicker kicker--ai">AI step · decision model, once per story version</p>
   <h2>Judge each ready story</h2>
-  <p class="detail-lede">When a story has enough material to stand on its own, the Jev decision model judges it once for the current material version: is this good enough for the kind of slot it belongs to? The typed answer is saved, so filling a slot never calls AI to re-judge it.</p>
+  <p class="detail-lede">When a story has enough material to stand on its own, the configured decision model judges it once for the current material version: is this good enough for the kind of slot it belongs to? The typed answer is saved, so filling a slot never calls AI to re-judge it.</p>
   <h3>How it works</h3>
   <ul class="how-list">
-    <li>Quick, deterministic checks come first: a usable link, fresh enough, substantial enough and the right item kinds. Only stories that pass reach Jev.</li>
+    <li>Quick, deterministic checks come first: a usable link, fresh enough, substantial enough and the right item kinds. Only stories that pass reach the decision model.</li>
     <li>The gate receives the full stored post or article text, every collected comment and stored images where its model accepts image input — never an excerpt, a top-comments subset or an AI-written digest. It returns a typed verdict, score, reason codes with a short reason and, for news, reporter suitability under the kind’s rubric.</li>
     <li>One answer is stored per material version. A story that grows is judged again only when it changes meaningfully or its answer is missing. A failed story is set aside with its reason; a provider or format outage backs off and retries without guessing.</li>
   </ul>

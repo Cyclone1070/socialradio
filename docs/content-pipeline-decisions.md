@@ -63,7 +63,7 @@ This page is the source of truth for what was decided. The build plan carries sc
 ## Quality gate and lifecycle
 
 - The quality gate runs once per material version at the end of a pass; initial pass score is 60, with deterministic prechecks first and provider/format errors leaving the story open with backoff.
-- The gate is a typed decision call on **Jev**, through its own decisions adapter, not a generic prose LLM call. It returns verdict, score, reason code(s) plus a short reason, and reporter suitability.
+- The gate is a typed decision call through a provider-agnostic backend decision adapter, not a generic prose LLM call or a vendor-specific client. It returns verdict, score, reason code(s) plus a short reason, and reporter suitability. Provider and model selection is configuration: Jev is one possible provider, not a required dependency, and switching to a cheaper decision model must not change the prompt contract, schemas, stored fields or story logic.
 - The gate receives full stored text plus all collected comments; it also receives stored images when the selected gate model supports image input. Gate results and prompt/schema versions are stored per material version.
 - Gate failure parks the story as `gate_failed`; precheck failure parks it as `precheck_failed`; stale stories park as `stale`.
 - After two script rejections across picks, a story parks as `writer_rejected` (no re-gating). A script rejection is a writer-loop failure, not a provider outage.
@@ -73,14 +73,14 @@ This page is the source of truth for what was decided. The build plan carries sc
 
 ## LLM and agent architecture
 
-- All model calls sit behind backend adapters: Jev for typed quality-gate decisions and Pi agents for writing/review. Grouping makes no model calls in v1; it is deterministic hashing/locality matching plus local OCR/feature extraction, with no LLM, embeddings, reranker or decision model.
+- All model calls sit behind backend adapters: a provider-agnostic typed decision adapter for the quality gate and Pi agents for writing/review. Grouping makes no model calls in v1; it is deterministic hashing/locality matching plus local OCR/feature extraction, with no LLM, embeddings, reranker or decision model.
 - Pi writer and reviewer use `@earendil-works/pi-agent-core` + `@earendil-works/pi-ai` embedded in the backend — not the Pi CLI/coding harness. They have no tools, filesystem, shell, web, or database access; sessions are in-memory; the database and code own durable state.
 - Writer gets only the slot brief (kind, length, focus, cast rules, reporter allowed), the picked stories' complete material, continuity directive, and the optional reporter flag/story. Call-in keeps outline → dialogue; news is one pass.
 - Reviewer is a separate Pi agent with its own prompt and ideally a different model. It sees the slot brief, the same full story material, the full script, and its own prior reviews — not the writer's hidden reasoning/outline or gate scores. It returns a structured verdict, score, and severity-tagged issues.
 - The reviewer loop is code-owned: writer → hard validator → reviewer → rewrite while blocking issues remain. Stop when the reviewer is satisfied and validation passes, when progress stalls (same blocking issues/no score improvement), or when a locked limit is hit. Keep the best hard-valid draft for audit; finishing without a satisfied review is a script rejection, and limit exhaustion is logged as a failure.
 - Locked reviewer-loop limits per slot script attempt (writer + reviewer, excluding TTS): max 3 reviewer verdicts (initial review plus up to two rewrites), 250,000 total input+output tokens counted from provider usage (fallback `ceil(chars / 4)`), and 10 minutes wall-clock. Hard-validation repair calls (up to two attempts) count against both limits. A stopped loop logs its specific failure (`review_rounds_exhausted`, `budget_exhausted` or stalled progress) and returns a script rejection.
 - No agent controls scheduling, picking, retries, holds, or state transitions. Prompts and schemas are versioned and outputs parsed/validated in code.
-- Image input support for the Jev gate and the chosen Pi writer/reviewer models must be confirmed at implementation; stored images and OCR text are available.
+- Image input support for the selected gate decision model and the chosen Pi writer/reviewer models must be confirmed at implementation; stored images and OCR text are available.
 
 ## Explicitly not in v1
 
@@ -96,7 +96,7 @@ V1 grouping is deliberately deterministic and makes no semantic embedding or LLM
 
 - **Reworded same-story posts.** Near-duplicate shingles need shared wording. Same-author updates and different-author posts about the same event with different wording stay separate. This is the accepted limitation, not a tuning bug.
 - **Borderline pairs.** Pairs with shared topic or entities but a different event, or the same event with low wording overlap, get no second-stage adjudication. Lowering thresholds produces false joins; raising them misses reworded matches. V1 leaves the uncertain tail separate.
-- Matching is the only place these options would sit. They do not affect the Jev quality gate or the Pi writers and reviewers.
+- Matching is the only place these options would sit. They do not affect the quality gate or the Pi writers and reviewers.
 
 ### Semantic embeddings (deferred)
 
@@ -135,5 +135,5 @@ V1 grouping is deliberately deterministic and makes no semantic embedding or LLM
 - Shingle sizes and MinHash/SimHash parameters; image hash/feature/OCR settings.
 - Similarity thresholds per material kind, derived from labeled fixtures/observation.
 - Quality-gate precheck/minimum-material constants, freshness windows, and grouping/cooldown lookbacks except the locked 72h cooldown.
-- Image support details for the selected Jev and Pi models.
+- Image support details for the selected gate decision model and Pi models.
 - Revisit triggers and target-domain labeled fixtures for the deferred embedding/reranker options — only if live-channel misses justify reopening grouping.
