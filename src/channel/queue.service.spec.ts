@@ -65,6 +65,7 @@ describe('QueueService', () => {
     getSubredditByName: jest.fn(),
     scrapeSubreddit: jest.fn(),
     listSources: jest.fn(),
+    listItemsForSources: jest.fn(),
     validateSources: jest.fn(),
   };
 
@@ -1350,6 +1351,7 @@ function build(options: {
     getSubredditByName: jest.fn(),
     ensureCollected: jest.fn(),
     listSources: jest.fn(),
+    listItemsForSources: jest.fn(),
     validateSources: jest.fn(),
   };
 

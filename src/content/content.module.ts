@@ -7,6 +7,8 @@ import {
   PostSchema,
   CommentSchema,
   RssFeedSchema,
+  ArticleSourceSchema,
+  ArticleSchema,
 } from '../infrastructure/database/schemas/content.schema';
 import { RedditScraperService } from './reddit-scraper.service';
 import { ScraperService } from './scraper.service';
@@ -30,6 +32,8 @@ import { RedditMaterialService } from './reddit-material.service';
       PostSchema,
       CommentSchema,
       RssFeedSchema,
+      ArticleSourceSchema,
+      ArticleSchema,
     ]),
     ConfigModule,
     UserModule,

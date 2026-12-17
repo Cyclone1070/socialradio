@@ -6,6 +6,8 @@ import { Post } from './entities/post.entity';
 import { Comment } from './entities/comment.entity';
 import { PostMedia } from './entities/post-media.entity';
 import { RssFeed } from './entities/rss-feed.entity';
+import { Article } from './entities/article.entity';
+import { ArticleSource } from './entities/article-source.entity';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
 import { RssCollectorService } from './rss-collector.service';
@@ -19,6 +21,8 @@ describe('ContentService', () => {
   const postRepo = { findOne: jest.fn(), find: jest.fn() };
   const commentRepo = { find: jest.fn() };
   const rssFeedRepo = { findAll: jest.fn(), find: jest.fn() };
+  const articleRepo = { find: jest.fn() };
+  const articleSourceRepo = { find: jest.fn() };
   const scraper = { ensureSubreddit: jest.fn() };
   const queue = { enqueue: jest.fn() };
   const rssCollector = { collectFeed: jest.fn() };
@@ -40,6 +44,8 @@ describe('ContentService', () => {
       scraper as unknown as ScraperService,
       queue as unknown as ScrapeQueueService,
       rssCollector as unknown as RssCollectorService,
+      articleRepo as unknown as EntityRepository<Article>,
+      articleSourceRepo as unknown as EntityRepository<ArticleSource>,
     );
   });
 
@@ -345,6 +351,302 @@ describe('ContentService', () => {
           publishedAt: new Date('2026-12-10T01:00:00.000Z'),
         },
       ]);
+    });
+  });
+
+  describe('listItemsForSources', () => {
+    const since = new Date('2026-12-15T00:00:00.000Z');
+    const snapshot = {
+      status: 'failed' as const,
+      canonicalUrl: null,
+      finalUrl: null,
+      title: null,
+      siteName: null,
+      author: null,
+      publishedAt: null,
+      text: null,
+      truncated: false,
+      images: [],
+      failureCode: 'missing_url' as const,
+      contentHash: null,
+    };
+
+    it('returns Reddit posts with authors, comments, media and a fault-tolerant URL', async () => {
+      const post1 = new Post(
+        'sub-1',
+        'reddit-p1',
+        'First post',
+        'First body',
+        12,
+        new Date('2026-12-16T10:00:00.000Z'),
+        new Date('2026-12-16T10:30:00.000Z'),
+        'post-1',
+      );
+      post1.author = 'alice';
+      post1.url = 'https://www.reddit.com/r/AskReddit/comments/reddit-p1/custom/';
+      post1.kind = 'image';
+      post1.linkSnapshot = snapshot;
+      Object.defineProperty(post1, 'media', {
+        value: {
+          getItems: () => [
+            new PostMedia(
+              'post-1',
+              0,
+              'image',
+              'https://i.redd.it/a.png',
+              'reddit/images/hash.png',
+              'abc',
+              100,
+              200,
+              'stored',
+              'media-1',
+            ),
+          ],
+        },
+      });
+      const post2 = new Post(
+        'sub-1',
+        'reddit-p2',
+        'Second post',
+        'Second body',
+        3,
+        new Date('2026-12-16T11:00:00.000Z'),
+        new Date('2026-12-16T11:30:00.000Z'),
+        'post-2',
+      );
+      post2.author = '[deleted]';
+      post2.kind = 'text';
+      const comment1 = new Comment(
+        'post-1',
+        'reddit-c1',
+        'First comment',
+        4,
+        null,
+        false,
+        new Date('2026-12-16T10:05:00.000Z'),
+        'comment-1',
+      );
+      comment1.author = 'carol';
+      const comment2 = new Comment(
+        'post-2',
+        'reddit-c2',
+        'Second comment',
+        1,
+        null,
+        false,
+        new Date('2026-12-16T11:05:00.000Z'),
+        'comment-2',
+      );
+      comment2.author = 'bob';
+      postRepo.find.mockResolvedValue([post2, post1]);
+      commentRepo.find.mockResolvedValue([comment2, comment1]);
+      subredditRepo.find.mockResolvedValue([
+        new Subreddit('AskReddit', 'sub-1'),
+      ]);
+
+      const items = await service.listItemsForSources(
+        [
+          { kind: 'reddit', id: 'sub-1' },
+          { kind: 'reddit', id: 'sub-1' },
+        ],
+        since,
+      );
+
+      expect(postRepo.find).toHaveBeenCalledWith(
+        {
+          subredditId: { $in: ['sub-1'] },
+          redditCreatedAt: { $gte: since },
+        },
+        { populate: ['media'] },
+      );
+      expect(commentRepo.find).toHaveBeenCalledWith({
+        postId: { $in: ['post-1', 'post-2'] },
+      });
+      expect(subredditRepo.find).toHaveBeenCalledWith({
+        id: { $in: ['sub-1'] },
+      });
+      expect(articleSourceRepo.find).not.toHaveBeenCalled();
+      expect(articleRepo.find).not.toHaveBeenCalled();
+      expect(items).toEqual([
+        {
+          kind: 'reddit_post',
+          itemId: 'post-1',
+          source: { kind: 'reddit', id: 'sub-1' },
+          title: 'First post',
+          url: 'https://www.reddit.com/r/AskReddit/comments/reddit-p1/custom/',
+          author: 'alice',
+          publishedAt: new Date('2026-12-16T10:00:00.000Z'),
+          material: {
+            postKind: 'image',
+            body: 'First body',
+            comments: [
+              {
+                id: 'comment-1',
+                redditId: 'reddit-c1',
+                author: 'carol',
+                body: 'First comment',
+                score: 4,
+                publishedAt: new Date('2026-12-16T10:05:00.000Z'),
+                parentRedditId: null,
+                isOp: false,
+              },
+            ],
+            linkSnapshot: snapshot,
+            media: [
+              {
+                id: 'media-1',
+                position: 0,
+                mediaKind: 'image',
+                sourceUrl: 'https://i.redd.it/a.png',
+                storedPath: 'reddit/images/hash.png',
+                sha256: 'abc',
+                width: 100,
+                height: 200,
+                fetchStatus: 'stored',
+              },
+            ],
+          },
+        },
+        {
+          kind: 'reddit_post',
+          itemId: 'post-2',
+          source: { kind: 'reddit', id: 'sub-1' },
+          title: 'Second post',
+          url: 'https://www.reddit.com/r/askreddit/comments/reddit-p2',
+          author: '[deleted]',
+          publishedAt: new Date('2026-12-16T11:00:00.000Z'),
+          material: {
+            postKind: 'text',
+            body: 'Second body',
+            comments: [
+              {
+                id: 'comment-2',
+                redditId: 'reddit-c2',
+                author: 'bob',
+                body: 'Second comment',
+                score: 1,
+                publishedAt: new Date('2026-12-16T11:05:00.000Z'),
+                parentRedditId: null,
+                isOp: false,
+              },
+            ],
+            linkSnapshot: null,
+            media: [],
+          },
+        },
+      ]);
+    });
+
+    it('returns each RSS article once through its article-source join', async () => {
+      const article1 = new Article(
+        'https://example.com/a1',
+        'RSS one',
+        'Summary one',
+        'Content one',
+        'Example News',
+        'Ada',
+        new Date('2026-12-16T08:00:00.000Z'),
+        new Date('2026-12-16T09:00:00.000Z'),
+        'article-1',
+      );
+      const article2 = new Article(
+        'https://example.com/a2',
+        'RSS two',
+        'Summary two',
+        null,
+        'Other Paper',
+        null,
+        new Date('2026-12-16T10:00:00.000Z'),
+        new Date('2026-12-16T10:30:00.000Z'),
+        'article-2',
+      );
+      articleSourceRepo.find.mockResolvedValue([
+        new ArticleSource(
+          'article-1',
+          'feed-2',
+          'guid-2',
+          'https://example.com/a1?feed=2',
+          new Date('2026-12-16T09:00:00.000Z'),
+          'source-1',
+        ),
+        new ArticleSource(
+          'article-1',
+          'feed-1',
+          'guid-1',
+          'https://example.com/a1',
+          new Date('2026-12-16T09:01:00.000Z'),
+          'source-2',
+        ),
+        new ArticleSource(
+          'article-2',
+          'feed-2',
+          'guid-3',
+          'https://example.com/a2',
+          new Date('2026-12-16T10:00:00.000Z'),
+          'source-3',
+        ),
+      ]);
+      articleRepo.find.mockResolvedValue([article2, article1]);
+
+      const items = await service.listItemsForSources(
+        [
+          { kind: 'rss', id: 'feed-2' },
+          { kind: 'rss', id: 'feed-1' },
+          { kind: 'rss', id: 'feed-2' },
+        ],
+        since,
+      );
+
+      expect(articleSourceRepo.find).toHaveBeenCalledWith({
+        rssFeedId: { $in: ['feed-1', 'feed-2'] },
+      });
+      expect(articleRepo.find).toHaveBeenCalledWith({
+        id: { $in: ['article-1', 'article-2'] },
+        publishedAt: { $gte: since },
+      });
+      expect(postRepo.find).not.toHaveBeenCalled();
+      expect(commentRepo.find).not.toHaveBeenCalled();
+      expect(subredditRepo.find).not.toHaveBeenCalled();
+      expect(items).toEqual([
+        {
+          kind: 'rss_article',
+          itemId: 'article-1',
+          source: { kind: 'rss', id: 'feed-1' },
+          title: 'RSS one',
+          url: 'https://example.com/a1',
+          author: 'Ada',
+          publishedAt: new Date('2026-12-16T08:00:00.000Z'),
+          material: {
+            summary: 'Summary one',
+            content: 'Content one',
+            publication: 'Example News',
+          },
+        },
+        {
+          kind: 'rss_article',
+          itemId: 'article-2',
+          source: { kind: 'rss', id: 'feed-2' },
+          title: 'RSS two',
+          url: 'https://example.com/a2',
+          author: null,
+          publishedAt: new Date('2026-12-16T10:00:00.000Z'),
+          material: {
+            summary: 'Summary two',
+            content: null,
+            publication: 'Other Paper',
+          },
+        },
+      ]);
+    });
+
+    it('does nothing for an empty source list', async () => {
+      await expect(service.listItemsForSources([], since)).resolves.toEqual([]);
+
+      expect(postRepo.find).not.toHaveBeenCalled();
+      expect(commentRepo.find).not.toHaveBeenCalled();
+      expect(subredditRepo.find).not.toHaveBeenCalled();
+      expect(articleSourceRepo.find).not.toHaveBeenCalled();
+      expect(articleRepo.find).not.toHaveBeenCalled();
     });
   });
 });

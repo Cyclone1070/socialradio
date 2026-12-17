@@ -1,4 +1,5 @@
 import { PostData, CommentData } from './types/post.types';
+import { ContentItem } from './types/content-item.types';
 import { SubredditData } from './types/subreddit.types';
 import {
   ContentSlotKind,
@@ -23,6 +24,10 @@ export abstract class ContentContract {
   abstract scrapeSubreddit(subredditName: string): Promise<void>;
   abstract ensureCollected(ref: SourceRef): Promise<void>;
   abstract listSources(): Promise<ContentSource[]>;
+  abstract listItemsForSources(
+    refs: SourceRef[],
+    since: Date,
+  ): Promise<ContentItem[]>;
   abstract validateSources(
     kind: ContentSlotKind,
     refs: SourceRef[],

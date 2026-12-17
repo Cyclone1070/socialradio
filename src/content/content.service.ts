@@ -5,11 +5,15 @@ import { Subreddit } from './entities/subreddit.entity';
 import { Post } from './entities/post.entity';
 import { Comment } from './entities/comment.entity';
 import { RssFeed } from './entities/rss-feed.entity';
+import { Article } from './entities/article.entity';
+import { ArticleSource } from './entities/article-source.entity';
 import {
   SubredditSchema,
   PostSchema,
   CommentSchema,
   RssFeedSchema,
+  ArticleSchema,
+  ArticleSourceSchema,
 } from '../infrastructure/database/schemas/content.schema';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
@@ -18,6 +22,12 @@ import { ContentContract } from './content.contract';
 import { PostData, CommentData } from './types/post.types';
 import { PostMedia } from './entities/post-media.entity';
 import { PostMediaData } from './types/post-media.types';
+import {
+  ContentItem,
+  RedditCommentItem,
+  RedditContentItem,
+  RssContentItem,
+} from './types/content-item.types';
 import { SubredditData } from './types/subreddit.types';
 import {
   ContentSlotKind,
@@ -40,6 +50,10 @@ export class ContentService implements ContentContract {
     private readonly scraperService: ScraperService,
     private readonly scrapeQueue: ScrapeQueueService,
     private readonly rssCollector: RssCollectorService,
+    @InjectRepository(ArticleSchema)
+    private readonly articleRepo: EntityRepository<Article>,
+    @InjectRepository(ArticleSourceSchema)
+    private readonly articleSourceRepo: EntityRepository<ArticleSource>,
   ) {}
 
   async getPostData(postId: string): Promise<PostData | null> {
@@ -179,6 +193,160 @@ export class ContentService implements ContentContract {
     return [...redditSources, ...rssSources].sort((left, right) => {
       if (left.kind !== right.kind) return left.kind.localeCompare(right.kind);
       return left.name.localeCompare(right.name);
+    });
+  }
+
+  async listItemsForSources(
+    refs: SourceRef[],
+    since: Date,
+  ): Promise<ContentItem[]> {
+    const redditIds = this.sourceIds(refs, 'reddit');
+    const rssIds = this.sourceIds(refs, 'rss');
+    const [redditItems, rssItems] = await Promise.all([
+      this.listRedditItems(redditIds, since),
+      this.listRssItems(rssIds, since),
+    ]);
+    return [...redditItems, ...rssItems].sort((left, right) => {
+      const byDate =
+        left.publishedAt.getTime() - right.publishedAt.getTime();
+      if (byDate !== 0) return byDate;
+      if (left.kind !== right.kind) return left.kind.localeCompare(right.kind);
+      return left.itemId.localeCompare(right.itemId);
+    });
+  }
+
+  private sourceIds(refs: SourceRef[], kind: SourceRef['kind']): string[] {
+    return [
+      ...new Set(
+        refs
+          .filter((ref) => ref.kind === kind)
+          .map((ref) => ref.id.trim())
+          .filter((id) => id.length > 0),
+      ),
+    ].sort();
+  }
+
+  private async listRedditItems(
+    subredditIds: string[],
+    since: Date,
+  ): Promise<RedditContentItem[]> {
+    if (subredditIds.length === 0) return [];
+    const [posts, subreddits] = await Promise.all([
+      this.postRepo.find(
+        {
+          subredditId: { $in: subredditIds },
+          redditCreatedAt: { $gte: since },
+        },
+        { populate: ['media'] },
+      ),
+      this.subredditRepo.find({ id: { $in: subredditIds } }),
+    ]);
+    if (posts.length === 0) return [];
+
+    const postIds = [...new Set(posts.map((post) => post.id))].sort();
+    const comments = await this.commentRepo.find({
+      postId: { $in: postIds },
+    });
+    const commentsByPost = new Map<string, RedditCommentItem[]>();
+    for (const comment of comments) {
+      const item: RedditCommentItem = {
+        id: comment.id,
+        redditId: comment.redditId,
+        author: comment.author,
+        body: comment.body,
+        score: comment.score,
+        publishedAt: comment.redditCreatedAt,
+        parentRedditId: comment.parentRedditId,
+        isOp: comment.isOp,
+      };
+      const list = commentsByPost.get(comment.postId) ?? [];
+      list.push(item);
+      commentsByPost.set(comment.postId, list);
+    }
+    for (const list of commentsByPost.values()) {
+      list.sort((left, right) => {
+        const byDate =
+          left.publishedAt.getTime() - right.publishedAt.getTime();
+        return byDate !== 0 ? byDate : left.id.localeCompare(right.id);
+      });
+    }
+
+    const subredditNames = new Map(
+      subreddits.map((subreddit) => [subreddit.id, subreddit.name]),
+    );
+    return posts.map((post) => ({
+      kind: 'reddit_post',
+      itemId: post.id,
+      source: { kind: 'reddit', id: post.subredditId },
+      title: post.title,
+      url:
+        post.url ??
+        this.redditPermalink(post, subredditNames.get(post.subredditId)),
+      author: post.author,
+      publishedAt: post.redditCreatedAt,
+      material: {
+        postKind: post.kind,
+        body: post.body,
+        comments: commentsByPost.get(post.id) ?? [],
+        linkSnapshot: post.linkSnapshot,
+        media: (post.media?.getItems() ?? [])
+          .map((media) => this.toPostMediaData(media))
+          .sort((left, right) => left.position - right.position),
+      },
+    }));
+  }
+
+  private redditPermalink(post: Post, subredditName?: string): string {
+    const community = subredditName?.trim();
+    return community
+      ? `https://www.reddit.com/r/${community}/comments/${post.redditId}`
+      : `https://www.reddit.com/comments/${post.redditId}`;
+  }
+
+  private async listRssItems(
+    rssFeedIds: string[],
+    since: Date,
+  ): Promise<RssContentItem[]> {
+    if (rssFeedIds.length === 0) return [];
+    const articleSources = await this.articleSourceRepo.find({
+      rssFeedId: { $in: rssFeedIds },
+    });
+    const sourceByArticle = new Map<string, ArticleSource>();
+    for (const articleSource of articleSources) {
+      const current = sourceByArticle.get(articleSource.articleId);
+      if (
+        !current ||
+        articleSource.rssFeedId.localeCompare(current.rssFeedId) < 0
+      ) {
+        sourceByArticle.set(articleSource.articleId, articleSource);
+      }
+    }
+    const articleIds = [...sourceByArticle.keys()].sort();
+    if (articleIds.length === 0) return [];
+
+    const articles = await this.articleRepo.find({
+      id: { $in: articleIds },
+      publishedAt: { $gte: since },
+    });
+    return articles.flatMap((article): RssContentItem[] => {
+      const source = sourceByArticle.get(article.id);
+      if (!source) return [];
+      return [
+        {
+          kind: 'rss_article',
+          itemId: article.id,
+          source: { kind: 'rss', id: source.rssFeedId },
+          title: article.title,
+          url: article.canonicalUrl,
+          author: article.author,
+          publishedAt: article.publishedAt,
+          material: {
+            summary: article.summary,
+            content: article.content,
+            publication: article.publicationName,
+          },
+        },
+      ];
     });
   }
 
