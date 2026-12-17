@@ -112,9 +112,9 @@ h1 em{font-style:italic;color:var(--accent)}
   <main>
     <a class="feature" href="content-pipeline.html">
       <span class="feature-copy">
-        <span class="feature-kicker">Interactive guide · locked design</span>
+        <span class="feature-kicker">Interactive guide · implemented</span>
         <h2>Content pipeline</h2>
-        <p>Slots are generated on demand: the next slot on the line-up is filled only when the show needs more content. Every slot follows the same path: gather raw material, group exact repeats and near-copies into stories without an embedding stage or LLM judge, check each story once, choose what fits, then write, review and voice it. Click any step to read the full explanation in place.</p>
+        <p>Slots are generated on demand: the next slot on the line-up is filled only when the show needs more content. Every slot follows the same path: gather raw material, group exact repeats and near-copies into stories without an embedding stage or LLM judge, check each story once, choose what fits, then write, review and voice it. The code implements slices 0–3; the low-level design records what is still validation work. Click any step to read the full explanation in place.</p>
         <span class="tag-row">
           <span class="tag">Call-in</span>
           <span class="tag">News roundup</span>
@@ -140,7 +140,7 @@ h1 em{font-style:italic;color:var(--accent)}
       <div class="shelf-head">
         <span class="section-label">Reference shelf</span>
         <h2 id="shelf-title">The working docs.</h2>
-        <p>The markdown docs go deeper into what was decided and how things are built: the pipeline decisions, the build plan, the app’s layout, the script rules and how the voice system is run.</p>
+        <p>The markdown docs go deeper into what was decided, what is implemented and what is unfinished: the pipeline decisions, the low-level design and validation gaps, the app’s layout, the script rules and how the voice system is run.</p>
       </div>
       <div class="ref-grid">
         <a class="ref-card" href="content-pipeline-decisions.md">
@@ -150,33 +150,33 @@ h1 em{font-style:italic;color:var(--accent)}
           <span class="ref-arrow">Open content-pipeline-decisions.md →</span>
         </a>
         <a class="ref-card" href="content-pipeline-low-level-design.md">
-          <span class="ref-kicker">Build plan</span>
+          <span class="ref-kicker">Low-level design</span>
           <h3>Pipeline low-level design</h3>
-          <p>The slices, schema, adapters, APIs and tests for when implementation starts.</p>
+          <p>The slices, schema, adapters, APIs, tests, and current implementation and validation status.</p>
           <span class="ref-arrow">Open content-pipeline-low-level-design.md →</span>
         </a>
         <a class="ref-card" href="README.md">
           <span class="ref-kicker">Map</span>
           <h3>Docs map</h3>
-          <p>What lives where, the current decisions, and which page to read for a given task.</p>
+          <p>What lives where, the current decisions, verification status, known gaps, and which page to read for a given task.</p>
           <span class="ref-arrow">Open docs/README.md →</span>
         </a>
         <a class="ref-card" href="architecture.md">
           <span class="ref-kicker">Build</span>
           <h3>How the app is built</h3>
-          <p>The main service, the data collector and the speech service, and how they fit together.</p>
+          <p>The main service, sidecars, scrape and pipeline workers, and how they fit together.</p>
           <span class="ref-arrow">Open architecture.md →</span>
         </a>
         <a class="ref-card" href="script-format.md">
           <span class="ref-kicker">Script</span>
           <h3>Script rules</h3>
-          <p>The current call-in script rulebook: three voices, a four-stage outline and a minimum length.</p>
+          <p>The Pi writer/reviewer loop: cast by slot kind, full picked-story material, validation, word budget and reviewer limits.</p>
           <span class="ref-arrow">Open script-format.md →</span>
         </a>
         <a class="ref-card" href="reddit.md">
           <span class="ref-kicker">Collection</span>
           <h3>Collecting from Reddit</h3>
-          <p>How posts and comments are gathered from Reddit today.</p>
+          <p>How posts, comments, media and link snapshots are gathered from Reddit today.</p>
           <span class="ref-arrow">Open reddit.md →</span>
         </a>
         <a class="ref-card" href="tts/README.md">
@@ -197,7 +197,7 @@ h1 em{font-style:italic;color:var(--accent)}
   </main>
   <footer class="footer">
     <span>SocialRadio Docs</span>
-    <span><a href="README.md">Markdown reference map</a> · 17 Dec 2026</span>
+    <span><a href="README.md">Markdown reference map</a> · 18 Dec 2026</span>
   </footer>
 </div>
 </body>

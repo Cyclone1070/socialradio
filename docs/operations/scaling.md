@@ -1,81 +1,123 @@
 # Running more than one app instance
 
-Last verified: **2026-12-17** (first audited 2026-10-01). Verdict: several instances
-can run without corrupting anything; the two places that did the same paid work
-twice are fixed. The only remaining deployment rule is the one-fetcher rule below.
+Last verified: **2026-12-18** (first audited 2026-10-01). Verdict: several app,
+scrape-worker and pipeline-worker processes can run against the same database
+without corrupting channel, queue, source or story state. Paid work is serialized
+per channel (buffer fill, story preparation) and per RSS feed by database claims.
+The deployment rule that remains is one fetcher per egress IP. A few behaviours are
+process-local and are spelled out below.
 
 ## Shared state that stays correct
 
 - **Playhead.** `channel.playhead_started_at`, `current_segment_id`,
   `current_play_order`, and `last_active_at` live on the channel row, so every
   instance computes from the same clock and the idle freeze is derived from stored
-  timestamps.
-- **Per-post consumption.** `channel_post_progress` records what a channel has
-  already aired. It is written after the work; the buffer claim closes the race.
-- **Scrape concurrency.** The claim on `subreddit` is atomic in Postgres, renewed by
-  a heartbeat, expires after a staleness window, and a run that loses it stops.
+  timestamps. The playhead advance runs under `LockMode.PESSIMISTIC_WRITE`
+  (`PlaybackService.getLiveManifest`).
+- **Story state and one-air.** `story` and `story_item` live in Postgres with the
+  per-channel used/aired record. `StoryPickerService.pickForSlot` locks the
+  channel row first, verifies that the caller still owns its buffer claim, then
+  locks candidate stories and marks the picks `held` under that claim id
+  (`held_by_claim_id`). `QueueService.appendBlock` re-validates the slot, loop
+  cursor and held-story state under the channel lock and calls
+  `StoryContract.commitAired` in the same transaction. The story-state check plus
+  conditional writes is the one-air guard; the old cluster dedupe and
+  `channel_post_progress` are gone.
+- **Story holds.** A hold is scoped to the buffer claim that picked it
+  (`held_by_claim_id` = the channel buffer claim token); there is no hold timer.
+  The next `pickForSlot` releases holds from older claim tokens in that channel,
+  `releaseHolds` updates only rows still held by the caller's token, and
+  `commitAired` accepts only the active token. A missed or failed append releases
+  its holds. `StoryCleanupService.sweep` repairs a held story whose slot was
+  deleted (releasing it to `approved`, or parking it `stale` if its use-by has
+  passed).
+- **Story preparation claim.** `PipelineWorkerService` takes a per-channel
+  conditional claim on `channel.story_claim_id`/`story_claimed_at` before
+  preparing that channel (`acquireStoryClaim`). The claim is stale after
+  `STORY_PREP_CLAIM_STALE_MS` (**5 minutes**) and is renewed every
+  `STORY_PREP_CLAIM_RENEW_MS` (**60 seconds**). Preparation is only due when
+  `story_retry_at` is null or past. A channel's trigger also requires a non-empty
+  `loop_order`. The successful release clears the claim and the retry mark;
+  failure releases the claim and sets the retry mark.
+  **Known edge:** if this worker loses the claim (for example it was paused past
+  the stale cutoff), the renewal timer just stops; the in-flight preparation is
+  not aborted. Another worker can then take over and prep concurrently. Story
+  writes are transactional and gate writes conditional, but duplicate model calls
+  are possible in that case.
+- **Scrape concurrency.** The claim on `subreddit` is atomic in Postgres, renewed
+  by a heartbeat, expires after a staleness window, and a run that loses it stops.
+  Reddit collection still goes through the durable `scrape_job` queue.
 - **Content pipeline collection.** `subreddit` and `rss_feed` carry their own
-  claim, heartbeat and cooldown columns. The poll-only pipeline worker
-  (`src/channel/pipeline-worker.service.ts`) decides which attached sources are
-  due; `RssCollectorService` takes a per-feed claim before fetching, so a second
-  worker stands aside rather than duplicating the fetch. Reddit goes through the
-  existing durable `scrape_job` queue.
+  claim/heartbeat/cooldown columns. The poll-only pipeline worker
+  (`src/channel/pipeline-worker.service.ts`) selects attached sources that are
+  due; `RssCollectorService.collectFeed` takes a per-feed `ClaimLease` (tick
+  `RSS_CLAIM_TICK_MS` = 30s, default lease = three ticks = 90s, run cap
+  `RSS_FETCH_RUN_CAP_MS` = 2 minutes) before fetching, so a second worker stands
+  aside. Reddit goes through `ContentContract.ensureCollected` and the durable
+  scrape queue.
 - **Line-up writes.** `LineupService.replaceLineup` locks the channel row
   (`LockMode.PESSIMISTIC_WRITE`), validates every source, and rewrites slots and
   their source links in one transaction. `channel.loop_order` records the
-  shuffled positions used by every instance.
+  shuffled positions used by every instance; `next_slot_position` is the cursor.
+  Deleting a source attached to a slot returns 409 instead of detaching it.
 - **Queue order.** `segment` is unique on `(channel_id, play_order)`; concurrent
-  inserts retry by re-reading the latest order.
+  appends serialize on the channel row lock and assign play orders from the tail
+  read under that lock. `QueueService.ensureFiller` appends its watchdog block in
+  one transaction (`appendBlockIn`) under the same lock.
 - **No sticky sessions.** Auth is a stateless JWT; audio is plain HTTP from object
   storage; there is no SSE or WebSocket.
 - **Sidecars.** The app reaches speech and storage by URL. The fetcher is the
   exception: its pacer is per process, so there is one fetcher per egress IP.
-- **Migrations.** A separate compose service runs them, never the app on boot.
+- **Migrations.** A separate compose service runs the single generated baseline,
+  never the app on boot.
 
 ## In-memory state that affects behaviour
 
-There is no per-process buffer map in the current code. `bufferAhead` takes a
-`ClaimLease` on the channel row before it reads the runway, and every paid step
-checks that lease. The database claim is the only coordination point.
+- **RSS failure streaks.** `RssCollectorService.failureStreaks` is a per-process
+  `Map`: how many consecutive failures a feed has seen drives the exponential
+  backoff (five minutes doubling to a six-hour cap). The resulting cooldown is
+  persisted in `rss_feed.fetch_cooldown_until` and gates every attempt, so a
+  restart or another worker can shorten the next backoff but cannot bypass an
+  active cooldown. Run a single pipeline worker if you want one monotonic streak
+  per feed; more workers remain safe for data correctness.
+- **Link snapshot cache.** `LinkSnapshotService` keeps successful snapshots in
+  two bounded LRU maps (`LINK_SNAPSHOT_CACHE_LIMIT` = 100 entries each), keyed by
+  canonical URL and content hash. Failure snapshots are not cached. Every worker
+  can rebuild a snapshot from the same safe fetch; no correctness or delivery
+  decision depends on the cache being shared.
+- **Pipeline sweep overlap.** The worker's `sweeping` flag prevents overlapping
+  sweeps within one process only. Across processes, source claims and the
+  per-channel story claim serialize the paid parts.
+- **Pi sessions.** The Pi writer and reviewer sessions are in-memory per slot
+  attempt; they hold no durable state and are created fresh after a process or
+  attempt failure. The database story state remains the source of truth.
 
-RSS retry streaks are the one per-process exception:
-`RssCollectorService.failureStreaks` remembers how many consecutive failures a
-feed has seen so the next cooldown doubles. The cooldown itself is persisted in
-`rss_feed.fetch_cooldown_until` and gates every attempt, so a restart can shorten
-the next backoff but cannot bypass an active cooldown. Failure streaks are best
-run with one pipeline-worker process, matching the one-fetcher rule below; more
-workers are safe for data correctness but may retry a feed sooner after a
-restart.
-
-Link snapshot reuse is also process-local (`LinkSnapshotService`, bounded LRU
-keyed by canonical URL and content hash). It saves repeat extraction, but every
-worker can rebuild a snapshot from the same safe fetch; no correctness or
-delivery decision depends on the cache being shared.
-
-## Fixed findings
+## Coordination guards
 
 1. **Buffer batches are deduped per station, not per process.** The channel row
-   carries `buffer_claim_id` and `buffer_claimed_at`; a batch takes the claim with
-   one conditional write, stands aside if another instance holds it, renews every
-   30 seconds, and stops before the next paid step if the claim moves on. A claim
-   untouched for three beats is up for grabs. The shared lease lives in
-   `src/infrastructure/lease/claim-lease.ts`.
-2. **Duplicate conversations are rejected at append time.** Topic selection is a
-   read; the station claim is what stops two instances buffering the same station.
-   When a block is appended, the station row is locked and the segment table is
-   checked for an existing `TalkSegment` with the same `clusterId`; a duplicate is
-   dropped rather than aired twice. There is no separate `claimNextTopicCluster`
-   method in the current code.
-3. **The playhead is not a read-modify-write race.** It is read inside
+   carries `buffer_claim_id` and `buffer_claimed_at`; `QueueService.bufferAhead`
+   takes the claim through `ClaimLease` (`src/infrastructure/lease/claim-lease.ts`)
+   with a 30-second tick, a 90-second lease (three ticks) and a 10-minute run cap
+   (`BUFFER_CLAIM_TICK_MS`, `BUFFER_CLAIM_LEASE_MS`, `BUFFER_CAP_MS`). It renews
+   while running, stops before the next paid step if the claim moves on, and the
+   append rejects a block whose token no longer matches.
+2. **A story is aired once, at append.** `SlotFillerService` holds picked stories
+   under the buffer claim token. `QueueService.validateTalkBlock` and
+   `StoryContract.commitAired` reject a story that is not `held` for the
+   expected slot, channel and claim token. The old cluster-id dedupe in
+   `appendBlockIn` was removed; there is no `claimNextTopicCluster` method.
+3. **The playhead is not a read-modify-write race.** It is read and mutated inside
    `em.transactional` with `LockMode.PESSIMISTIC_WRITE`
-   (`playback.service.ts`). The original audit read the mutation without the
-   transaction wrapper; withdrawn.
+   (`playback.service.ts`).
 4. **The admin seed race is handled.** A unique violation means another instance
    seeded; any other error still fails loudly.
-5. **Filler top-up is appended under the station lock.** The watchdog decides on
-   a runway and writes the rows in one transaction (`appendBlockIn`), so a second
+5. **Filler top-up is appended under the station lock.** The watchdog decides on a
+   runway and writes the rows in one transaction (`appendBlockIn`), so a second
    instance taking the lock afterwards finds no hole left to fill. There is no
-   separate `ensureInstantFiller` method in the current code.
+   separate `ensureInstantFiller` method.
+6. **Story preparation is claimed per channel.** The per-channel claim described
+   above prevents two workers preparing/gating the same channel at once in normal
+   operation; the known lost-claim edge is noted under "Shared state".
 
 ## The one-fetcher rule
 
@@ -90,44 +132,79 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- Unit tests own the buffer claim, append-time conversation dedupe, seed race, and
-  watchdog top-up.
-- The Docker suite drives the pipeline end to end (playback and talk generation).
-- The two-instance checks are a committed harness: the test stack runs two app
-  containers on one database, addressed by name. Suites 01, 05, 07, and 08 exercise
-  health, playback, claims, and broadcast across the pair.
+- `npm run gate` is green (2026-12-18): 114 suites / 1,107 tests plus CLI 7 suites
+  / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
+  story preparation claims, story picker holds, RSS fetch claims, watchdog filler,
+  pipeline sweeps and the seed race.
+- **Tier 1 Docker is still legacy.** The Docker suites under
+  `deployment/tests/suites` and the mocks are not migrated to the line-up, story,
+  Pi or RSS contracts; suites 01, 05, 07 and 08 still exercise the old topology.
+  Do not cite them as acceptance for the new pipeline's multi-instance safety.
+  The two-instance harness exists in the test compose file (two app containers on
+  one database) but must be updated together with the suites.
 
-## Deadlines
+## Deadlines and configuration
 
 - **Fetcher call:** `REDDIT_FETCHER_TIMEOUT_MS` defaults to **180000 ms (3 min)**.
   Measured real calls were 4.4–9.4 s, median ~6.5 s, including the pacer delay.
   A 60 s ceiling used to abort successful comment collections, so do not lower it
   without re-measuring. The walk keeps its own 30-minute cap.
 - **RSS fetch:** `RSS_FETCH_TIMEOUT_MS` defaults to **15000 ms** and
-  `RSS_MAX_BYTES` to **2,000,000** decompressed bytes. A feed's retry cooldown
-  starts at five minutes and doubles to a six-hour cap. `RSS_REFRESH_MINUTES`
-  (default **15**) is how long a successful fetch keeps the feed out of the due
-  list. Reddit sources are kept for up to the 7-day raw window before a
-  successful scrape is due again.
+  `RSS_MAX_BYTES` to **2,000,000** decompressed bytes. `RSS_REFRESH_MINUTES`
+  (default **15**) is how long a successfully fetched feed stays out of the due
+  list. A feed stores at most `RSS_ITEMS_PER_FETCH` = **50** new articles per
+  fetch, ignores articles older than the **7-day** raw window, stores summary/
+  content up to 20,000 characters, and records failure cooldown starting at five
+  minutes and doubling to a six-hour cap (`RSS_FAILURE_COOLDOWN_BASE_MS`,
+  `RSS_FAILURE_COOLDOWN_MAX_MS`). It honours `ETag`/`If-Modified-Since`. The
+  per-feed claim has a 30-second tick, a 90-second default lease and a 2-minute
+  run cap.
+- **Story lifecycle:** constants live in `src/story/story.constants.ts`:
+  `STORY_USE_BY_HOURS` (news 48h, call-in 168h), `STORY_COOLDOWN_HOURS` (72h),
+  `STORY_LOOKBACK_HOURS` (72h), `STORY_RETENTION_DAYS` (14 days after airing)
+  and `STORY_RAW_WINDOW_DAYS` (7). `StoryCleanupService.sweep` parks stale
+  open/approved stories, repairs held stories whose slot was deleted, purges aired
+  stories past retention with their item snapshots, and deletes RSS articles older
+  than the 7-day raw window. Reddit raw posts are purged by
+  `ScraperService.cleanupOldData` (7-day `SCRAPE_WINDOW_MS`) on scrape and via
+  `DELETE /admin/feeds/cache`.
+- **Pipeline sweep:** `PIPELINE_SWEEP_MS` defaults to **15000 ms**. The worker is
+  poll-only (no `LISTEN` connection); each sweep collects due attached sources,
+  runs `StoryContract.sweep`, then prepares due line-up channels under the story
+  claim. Story retry backoff after a gate outage is
+  `storyGateRetryDelaySeconds(attempts)` (60s doubling to a 15-minute cap); other
+  preparation failures set a 60s retry (`STORY_PREP_RETRY_BASE_SECONDS`). A
+  successful preparation clears the mark.
+- **Gate and Pi configuration:** the gate decision adapter reads
+  `GATE_LLM_API_KEY`, `GATE_LLM_BASE_URL` and `GATE_LLM_MODEL`, falling back per
+  setting to `LLM_*`; missing values fail the call, not a silent default. The
+  model call timeout is 30s to first chunk, 15s between chunks and 5 minutes total
+  (`LlmService.generateStructured`). A gate format failure retries once with the
+  rejected answer; a provider/format outage increments `gate_attempts`, leaves
+  the story open and sets the channel retry mark. The Pi writer/reviewer require
+  `PI_WRITER_PROVIDER`, `PI_WRITER_MODEL`, `PI_REVIEWER_PROVIDER` and
+  `PI_REVIEWER_MODEL` with **no silent default** (`resolvePiModelConfig`);
+  missing settings throw a configuration error. Each slot script attempt is capped
+  at 3 reviewer verdicts, 250,000 tokens and 10 minutes, with 2 hard-validation
+  attempts (see [docs/script-format.md](../script-format.md)).
 - **Media and link fetch:** image downloads and link snapshots use the same
-  safe-fetch envelope. Defaults are **15000 ms**, **2,000,000** decompressed
-  bytes and **3** manual redirects, settable through `MEDIA_FETCH_TIMEOUT_MS`,
+  safe-fetch envelope. Defaults are **15000 ms**, **2,000,000** decompressed bytes
+  and **3** manual redirects, settable through `MEDIA_FETCH_TIMEOUT_MS`,
   `MEDIA_MAX_BYTES`, `MEDIA_REDIRECT_LIMIT`, `LINK_FETCH_TIMEOUT_MS`,
   `LINK_MAX_BYTES` and `LINK_MAX_REDIRECTS`. Image bytes are stored once per
-  SHA-256 under `reddit/images/`; video-kind posts store metadata only.
-- **Pipeline sweep:** `PIPELINE_SWEEP_MS` defaults to **15000 ms**. The worker
-  is poll-only (no `LISTEN` connection); an empty or slow sweep does not overlap
-  itself within one process.
-- **Model call:** 30 s to first chunk, 15 s between chunks, 5 minutes total.
-- **Speech client:** still has **no explicit timeout**. `voice-service` now returns
-  real Edge TTS audio, but `src/voice/audio.service.ts` does not set a deadline on
-  its fetch. This is a known gap; add one when the engine is replaced with a slower
-  GPU service.
-- **Not done:** cancelling an in-flight call the moment the claim is lost. The cap
-  stops renewals and the next checkpoint stops the next paid step; one call can
-  still finish.
-- **Known edge:** `exists()` swallows any fetch failure as "no". The shape predates
-  the deadline, but the caller can act on a false answer.
+  SHA-256 under `reddit/images/`; video-kind posts store metadata only. The link
+  snapshot cache is in-process and bounded (above).
+- **Speech client:** still has **no explicit timeout** in
+  `src/voice/audio.service.ts`; `voice-service` is still the `msedge-tts`
+  placeholder, not the locked engine. Add a deadline when the engine is replaced
+  with a slower GPU service.
+- **Not done:** cancelling an in-flight model call the moment a claim is lost. For
+  the buffer lease the cap stops renewals and the next checkpoint stops the next
+  paid step, but one call can still finish. The story-preparation claim has the
+  lost-claim edge described above.
+- **Known edge:** `RedditScraperService.exists()` still returns `false` when the
+  fetcher call fails (malformed payloads throw), so a transient outage can read
+  as "source not found" during source validation.
 
 ## Related
 

@@ -1,6 +1,6 @@
 # TTS quality gates
 
-Last verified: **2026-12-15**. Status: **approved; current**.
+Last verified: **2026-12-18**. Status: **approved; current**.
 
 Gates are pre-screens. **Listening is the final gate.** All gate code, calibration data, and evidence live under `tts/quality/`; install dependencies from `tts/quality/requirements.txt` in a disposable environment outside the repo. Keep gates frozen; do not tune thresholds on clips you are judging.
 

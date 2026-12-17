@@ -3,7 +3,7 @@
 This is the placement and runtime contract for SocialRadio. It is a summary of
 the rules enforced by `src/architecture.spec.ts`; if they disagree, the spec wins.
 
-Last verified: **2026-12-16**.
+Last verified: **2026-12-18**.
 
 ## Runtime shape
 
@@ -11,15 +11,18 @@ Last verified: **2026-12-16**.
 HTTP client
    │
    ▼
-Nest app (src/) ──────────────► Postgres
-   │                              │
-   ├── reddit-fetcher (HTTP) ─────┘
-   │      └── browserless
-   ├── voice-service (HTTP)
-   └── S3-compatible object storage
+Nest app (src/) ──────────────► Postgres / S3-compatible storage
+   │
+   ├── reddit-fetcher (HTTP) ─────► browserless
+   └── voice-service (HTTP)
 
 scrape-worker (same app image, no HTTP port)
    └── claims scrape_job rows and drives the fetcher
+
+pipeline-worker (same app image, no HTTP port, poll-only)
+   ├── collects due Reddit/RSS sources attached to line-ups
+   ├── sweeps story state (stale, held repair, retention, RSS raw purge)
+   └── prepares and gates stories per channel under a story claim
 ```
 
 - The app is one Nest package under `src/`, split into feature slices.
@@ -27,6 +30,11 @@ scrape-worker (same app image, no HTTP port)
   them by URL only.
 - `scrape-worker` is a separate process built from the same app image. It owns
   durable scrape jobs, not HTTP traffic.
+- `pipeline-worker` is a separate poll-only process built from the same app image
+  (`src/pipeline-worker.ts`, `src/channel/pipeline-worker.module.ts`). Every
+  `PIPELINE_SWEEP_MS` it collects due sources, calls `StoryContract.sweep`, then
+  takes a per-channel claim to prepare/gate stories for channels with a line-up.
+  It is not an HTTP service and does not use a database `LISTEN` connection.
 - The runtime compose file is
   [`deployment/docker/docker-compose.yml`](../deployment/docker/docker-compose.yml);
   the test stack has its own
@@ -35,18 +43,27 @@ scrape-worker (same app image, no HTTP port)
 ## Slice rules
 
 1. **Organise by domain, not by technical layer.**
-   `src/channel/` owns playback and queueing; `src/content/` owns Reddit
-   acquisition and post persistence; `src/script/` owns prompt construction and
-   validation; `src/voice/` owns the speech-service client.
+   `src/channel/` owns channels, line-up, playback, slot filling and the
+   pipeline-worker runner; `src/content/` owns Reddit/RSS acquisition, sources,
+   post/article persistence, media capture and link snapshots; `src/story/`
+   owns grouping, the quality gate, story state and picking; `src/script/` owns
+   the Pi writer/reviewer prompts and validation; `src/voice/` owns the
+   speech-service client.
 2. **Cross-slice imports must be on the allowlist.**
-   Every edge is declared in `SLICE_EDGES` in `src/architecture.spec.ts`.
+   Every edge is declared in `SLICE_EDGES` in `src/architecture.spec.ts`
+   (currently `channel -> content, story, script, voice, media, user`;
+   `story -> content`; `script -> story`; `voice -> script`; `content -> user`).
    Adding an edge is a deliberate one-line change; the graph must stay acyclic.
 3. **A contract lives with its implementer.**
    For example, `content/content.contract.ts` is implemented by `content` and
-   imported by a caller. There is no shared `src/domain/` package.
+   imported by a caller; `story/story.contract.ts` and
+   `script/script.contract.ts` follow the same rule. There is no shared
+   `src/domain/` package.
 4. **A payload type lives with its producer.**
-   `content/types/post.types.ts` is the post/comment shape; consumers import it
-   along an allowed edge.
+   `content/types/content-item.types.ts` and `content/types/source.types.ts` are
+   the content shapes; `story/types/story.types.ts` carries `StoryMaterial`
+   and `SlotPick`; `script/types/script.types.ts` carries `ScriptRequest`,
+   `ScriptData` and `ScriptRejection`. Consumers import them along an allowed edge.
 5. **Entities use scalar IDs across slices.**
    An entity never imports a peer slice's entity. Cross-slice references are
    `<name>Id: string`.
@@ -54,6 +71,20 @@ scrape-worker (same app image, no HTTP port)
    `src/infrastructure/` may be imported by slices and imports no slice. The one
    exception is `infrastructure/database/schemas/`, which may import entity files
    because it maps them.
+
+### Ownership
+
+| Slice | Owns | Does not own |
+|---|---|---|
+| `content` | Reddit communities, RSS feeds, posts, comments, articles, sources, collection, media capture and link snapshots; exposes `ContentContract` | stories, slots, scripts, model providers |
+| `story` | grouping and match evidence, typed quality gate, story status/pool/held/aired state, picker, cleanup; exposes `StoryContract` | line-up, segments, playback, provider clients |
+| `channel` | channels, line-up and slots, segment queue, fill orchestration, playback/HLS, story preparation claims in the pipeline worker; exposes channel routes | story rules, writer prompts |
+| `script` | Pi writer/reviewer loop, slot-kind prompts, script parsing and validation; exposes `ScriptContract` | story storage, picking |
+| `voice` | speech-service boundary and audio storage; exposes `VoiceContract` | scene direction, cast policy |
+| `media` | music, break liner and jingle pools for playback filler | line-up slots |
+
+The pipeline-worker process lives in `src/channel/` and orchestrates across the
+slice contracts; it does not own collection, grouping or gating logic.
 
 ## Enforced guardrails
 
@@ -74,15 +105,43 @@ scrape-worker (same app image, no HTTP port)
 | 10 | No `as unknown as` in production code |
 
 Every spec file is named after the implementation file it tests. A suite may not
-outlive its subject. Four declared area specs are the exception: this file, the ORM
-entity mapping, the schema snapshot, and the schema-directory suite. The spec file
-is the authority, not this table.
+outlive its subject. Four declared area specs are the exception: this file's spec
+(`src/architecture.spec.ts`), the ORM entity mapping, the schema snapshot, and the
+schema-directory suite. The spec file is the authority, not this table.
 
 Every table—including tables queried through the scrape queue's rare handwritten
 SQL—must be mapped by an `EntitySchema` so migration generation and the schema
 snapshot see it. The scrape queue is the only production file allowed to call
 `em.execute`; new raw-SQL persistence needs a deliberate allowlist change here and
 a matching schema mapping.
+
+## Line-up and fill flow
+
+- A line-up is the ordered set of slots for a channel (`LineupService`,
+  `src/channel/lineup.service.ts`). Slot kinds are `call_in` (Reddit sources only)
+  and `news_roundup` (RSS feeds only).
+- The starting loop is four 15-minute talk slots (three call-in, one news
+  roundup). `channel.loop_order` holds the shuffled play order used across the
+  whole loop; it is regenerated when a line-up is saved and when a loop ends,
+  never mid-loop. A fill block is at most two talk slots
+  (`SlotFillerService.fillBlock`) and never crosses a loop boundary.
+- `PlaybackService` notices low runway and calls `QueueService.bufferAhead`.
+  A channel-row claim lease serializes fills. `SlotFillerService` picks stories
+  through `StoryContract.pickForSlot` (holding them under the buffer claim token),
+  calls `ScriptContract.writeScript`, synthesizes through
+  `VoiceContract.synthesizeScript`, and appends the produced segments in one
+  transaction (`QueueService.appendBlock`).
+- Append re-validates the slots, loop order and held story state, inserts talk
+  segments with their `slotId`/`slotKind`, calls `StoryContract.commitAired` on
+  the same transaction, then advances `channel.next_slot_position` (and rotates
+  `loop_order` when the block ends the loop). Break/music/jingle segments do not
+  move the line-up cursor. A rejected script releases or parks its stories; two
+  script rejections park a story as `writer_rejected`.
+- The story slice owns grouping, gating and story state
+  (`StoryService`, `StoryPrepService`, `StoryGateService`,
+  `StoryPickerService`, `StoryCleanupService`). `pipeline-worker` drives
+  collection, cleanup and preparation; quality gating runs after grouping for each
+  affected channel. Holds are claim-scoped, with no separate hold timer.
 
 ## HLS and the lazy playhead
 
@@ -93,8 +152,9 @@ a matching schema mapping.
 - A channel with no manifest request for the idle timeout (default 600 seconds,
   `IDLE_TIMEOUT_SECONDS`) freezes; the next request resumes from the stored state.
 - When runway falls below `RUNWAY_LOW_WATER_SECONDS` (900 seconds, 15 minutes),
-  `bufferAhead` is triggered asynchronously. It is not a "fewer than four
-  segments" rule.
+  `bufferAhead` is triggered asynchronously; `ensureFiller` runs the watchdog at
+  `FILLER_RUNWAY_SECONDS` (60 seconds) before the manifest is served. Neither is
+  a "fewer than four segments" rule.
 - Audio chunks are static objects in S3-compatible storage and are uploaded with
   `Cache-Control: public, max-age=31536000`.
 
@@ -109,6 +169,7 @@ not a code guarantee. The repository contains no CDN configuration.
 | Request/response DTO | `src/<slice>/dto/` | `<name>.dto.ts` |
 | Entity class | `src/<slice>/entities/` | `<name>.entity.ts` |
 | Service | `src/<slice>/` | `<name>.service.ts` |
+| Worker process | `src/<slice>/` plus a root entry | `<name>-worker.service.ts`/`<name>-worker.module.ts`; entry `src/<name>-worker.ts` |
 | Cross-slice contract | the implementing slice | `<name>.contract.ts` |
 | Payload type | the producing slice's `types/` | `<concept>.types.ts` |
 | Shared technical infrastructure | `src/infrastructure/<area>/` | `<name>.service.ts` |

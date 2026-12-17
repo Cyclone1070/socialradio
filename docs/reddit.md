@@ -4,7 +4,7 @@ The fetcher is a root-level sidecar. Its detailed, code-adjacent documentation i
 [../reddit-fetcher/README.md](../reddit-fetcher/README.md); this page records the
 contract and the decisions that matter to the app.
 
-Last verified: **2026-12-17**.
+Last verified: **2026-12-18**.
 
 ## Default path: rendered browser DOM
 
@@ -105,11 +105,11 @@ Deleted authors are allowed; only the post content is gated:
 
 - `parseTopPosts` drops a post with a removal title (for example
   `[deleted by user]`), a removal-notice selftext, or the rendered
-  `[slot="post-removed-banner"]` element (`src/posts.ts`, `src/post-gate.ts`).
+  `[slot="post-removed-banner"]` element (`reddit-fetcher/src/posts.ts`, `reddit-fetcher/src/post-gate.ts`).
   Real Reddit posts removed by filters keep their original title and author and
   carry that slot with `Sorry, this post was removed by Reddit’s filters.` An
   author of `[deleted]` / `is-author-deleted` is not a removal signal.
-- Before comment collection, `readPostAvailability` (`src/dom.ts`) returns the
+- Before comment collection, `readPostAvailability` (`reddit-fetcher/src/dom.ts`) returns the
   thread’s title, selftext, author, and removal-banner text. A missing post
   element, removal title/selftext, or non-empty `post-removed-banner` returns no
   comments; the app’s 3,000-word guard then refuses to store it.

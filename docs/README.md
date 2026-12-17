@@ -1,23 +1,23 @@
 # SocialRadio docs
 
-**Main docs:** open [index.html](index.html) for the docs home. The locked content-pipeline decisions are in [content-pipeline-decisions.md](content-pipeline-decisions.md), the explainer in [content-pipeline.html](content-pipeline.html), and the build plan in [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
+**Main docs:** open [index.html](index.html) for the docs home. The locked content-pipeline decisions are in [content-pipeline-decisions.md](content-pipeline-decisions.md), the explainer in [content-pipeline.html](content-pipeline.html), and the low-level design plus implementation status in [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
 
-Last verified against the repository: **2026-12-15**; Reddit docs re-checked **2026-12-16**; the content-pipeline decisions, design and build plan re-checked **2026-12-17**.
+Last verified against the repository: **2026-12-18**.
 
 ## Current decisions
 
 | Topic | Decision | Canonical doc |
 |---|---|---|
-| Runtime architecture | Nest app, fetcher and voice sidecars, durable scrape worker | [architecture.md](architecture.md) |
-| Script format | Three voices: Dave, Sarah, Caller; four-stage outline; 5-turn minimum | [script-format.md](script-format.md) |
+| Runtime architecture | Nest app, fetcher and voice sidecars, durable scrape worker, poll-only pipeline worker | [architecture.md](architecture.md) |
+| Script format | Pi writer/reviewer loop; call-in cast Nina/Sam/Caller, news cast Bob/Reporter when a reporter story is allowed; 5-turn minimum and duration word budget | [script-format.md](script-format.md) |
 | Reddit ingestion | Rendered browser DOM by default; per-source Top/Controversial comment order; experimental embed behind a flag | [reddit.md](reddit.md) |
 | Content pipeline decisions | Locked: exact identity → MinHash/LSH + SimHash → image matching; no embeddings, rerankers or LLM close-call judge in v1 (deferred research recorded); Pi writer/reviewer; media and video policy | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
-| Content pipeline design | One shared grouping pipeline for all items (same-kind comparison only); call-in sources are Reddit only, news sources are RSS feeds only; news needs no stockpile | [content-pipeline.html](content-pipeline.html) |
-| Production TTS | `voice-service` still runs `msedge-tts`; this is a placeholder, not the locked engine | [tts/README.md](tts/README.md) |
+| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate and Pi writer/reviewer loop implemented (slices 0–3); Tier 1 Docker acceptance and several mocks remain unmigrated | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
+| Production TTS | `voice-service` uses an `msedge-tts` placeholder mapping for Nina/Sam/Bob/Caller/Reporter/Station; the locked Libra/OpenVoice engine is not integrated | [tts/README.md](tts/README.md) |
 | TTS pipeline | **Locked:** Libra-TTS base voices + OpenVoice V2 derived voices | [tts/pipeline.md](tts/pipeline.md) |
 | TTS cast | Hosts **Nina + Sam** (talk show), **Bob** (news); derived guest/caller pool from the 8 Libra base voices | [tts/cast.md](tts/cast.md) |
 | TTS quality gates | Approved structural-v1 gate, Libra terminal-frame gate, echo/comb gate, listening | [tts/quality-gates.md](tts/quality-gates.md) |
-| Multi-instance | App instances are safe; one fetcher per egress IP | [operations/scaling.md](operations/scaling.md) |
+| Multi-instance | App and pipeline workers are safe; one fetcher per egress IP; holds are scoped to the buffer claim | [operations/scaling.md](operations/scaling.md) |
 
 ## Read by task
 
@@ -26,7 +26,7 @@ Last verified against the repository: **2026-12-15**; Reddit docs re-checked **2
 | New to the repo | [../README.md](../README.md), then [architecture.md](architecture.md) |
 | Reviewing what was decided for the content pipeline | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
 | Understanding the content flow and slot kinds | [content-pipeline.html](content-pipeline.html) (interactive) |
-| Planning or building the content pipeline | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
+| Checking what the content pipeline built or what remains | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
 | Changing a feature slice or adding a file | [architecture.md](architecture.md) |
 | Touching the script prompts or validation | [script-format.md](script-format.md) |
 | Changing Reddit scraping | [reddit.md](reddit.md) and [../reddit-fetcher/README.md](../reddit-fetcher/README.md) |
@@ -41,7 +41,7 @@ Last verified against the repository: **2026-12-15**; Reddit docs re-checked **2
 
 1. **One current doc per topic.** Superseded material goes to `docs/archive/`, not into a second current file.
 2. **Code wins.** If a doc and the code disagree, the code is right; fix the doc and update the verified date.
-3. **Cite the authority.** Use a path and symbol, not a paraphrase: `src/script/script.service.ts` (`ALLOWED_SPEAKERS`), `src/channel/queue.service.ts` (`RUNWAY_LOW_WATER_SECONDS`).
+3. **Cite the authority.** Use a path and symbol, not a paraphrase: `src/story/story-picker.service.ts` (`pickForSlot`), `src/channel/queue.service.ts` (`RUNWAY_LOW_WATER_SECONDS`).
 4. **Do not duplicate the code.** Describe invariants and decisions; leave exact lists to the source.
 5. **Mark estimates.** Measured numbers and inferred numbers must be distinguishable.
 6. **Archive is not current.** Files under `docs/archive/` explain history; they do not describe today's behaviour.
@@ -50,23 +50,45 @@ Last verified against the repository: **2026-12-15**; Reddit docs re-checked **2
 
 | Doc | Verified against |
 |---|---|
-| [architecture.md](architecture.md) | `src/architecture.spec.ts`, `src/channel/*`, `deployment/docker/docker-compose.yml` |
-| [script-format.md](script-format.md) | `src/script/script.service.ts`, `src/script/opening.ts`, `src/script/*.spec.ts` |
+| [architecture.md](architecture.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/story/*`, `src/script/*`, `deployment/docker/docker-compose.yml` |
+| [script-format.md](script-format.md) | `src/script/script-validator.ts`, `src/script/script-writing.orchestrator.ts`, `src/script/writers/writer-prompts.ts`, `src/script/reviewer/*`, `src/script/script-parser.ts`, `src/script/pi-model-config.ts`, `src/story/types/story.types.ts` |
 | [reddit.md](reddit.md) | `reddit-fetcher/src/*`, `reddit-fetcher/README.md`, `src/content/content.controller.ts`, compose env |
-| [content-pipeline-decisions.md](content-pipeline-decisions.md) | Locked design record; implementation mapping lives in the build plan |
-| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/script/*`, `src/infrastructure/database/*`; locked design, build plan not implemented |
-| [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md) | `tts/base-voices/manifest.json`; `voice-service/src/voices.ts` (still msedge) |
+| [content-pipeline-decisions.md](content-pipeline-decisions.md) | Locked design record, with implementation status and gaps noted against `src/story/*`, `src/script/*`, `src/channel/*` |
+| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`; implemented in code with Docker acceptance still outstanding |
+| [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md) | `tts/base-voices/manifest.json`; `voice-service/src/voices.ts` (placeholder msedge role mapping); app-side reporter continuity in `src/channel/slot-filler.service.ts` and `src/voice/audio.service.ts` |
 | [tts/pipeline.md](tts/pipeline.md) | `tts/pipeline/libra_base_voices.py`, `tts/pipeline/openvoice_runner.py`; measured run 2026-12-15 |
 | [tts/quality-gates.md](tts/quality-gates.md) | `tts/quality/check_clip.py`, `tts/quality/gate/config.json`, `tts/quality/gate/validation.json`, `tts/quality/libra_terminal_gate.py`, `tts/base-voices/terminal-gate.json` |
-| [operations/scaling.md](operations/scaling.md) | Queue/lease code; Docker suites 01, 05, 07, and 08 under `deployment/tests/suites/` |
-| [operations/roadmap.md](operations/roadmap.md) | Controllers, `src/main.ts`, `voice-service`, `.env.example`, CI |
+| [operations/scaling.md](operations/scaling.md) | `src/infrastructure/lease/claim-lease.ts`, `src/channel/pipeline-worker.service.ts`, `src/channel/queue.service.ts`, `src/channel/slot-filler.service.ts`, `src/story/story-cleanup.service.ts`, `src/story/story.constants.ts`, `src/content/rss-collector.service.ts`, `src/content/link-snapshot.service.ts` |
+| [operations/roadmap.md](operations/roadmap.md) | Controllers, `src/main.ts`, `voice-service`, `.env.example`, `deployment/`, CI |
+
+**Known validation gaps (2026-12-18):**
+
+- `npm run gate` is green (114 suites / 1,107 tests + CLI 7 suites / 43 tests). The Tier 1 Docker
+  suites and mocks under `deployment/tests/suites`, `deployment/mocks/llm-server.mts` and the test
+  compose files have **not** been migrated to the line-up/story/Pi/RSS contracts, and CI still
+  points the stack at the old `LLM_*` mock. The new pipeline has unit coverage but no Tier 1 e2e
+  acceptance yet; mocks for Pi, RSS, the gate and media/link fetch remain to be built.
+- The Tier 2 script-generation probes were removed with their APIs:
+  `deployment/tests/contracts/llm-contract.ts` and
+  `deployment/tests/tools/record-llm-fixtures.ts` no longer exist. `run-contract-tests.sh` runs
+  only `reddit-contract.ts` and `voice-contract.ts`.
+- The locked Libra-TTS + OpenVoice V2 engine is still not integrated into `voice-service`; its
+  `msedge-tts` role mapping (Nina/Sam/Bob/Caller/Reporter/Station) is a placeholder.
+- Grouping code currently implements exact identity, MinHash/SimHash near-duplicate text and exact
+  stored image/gallery overlap. The locked perceptual-hash, OCR and local-feature image stages are
+  not implemented yet.
+- `story_match` currently records only winning comparison evidence; it is not read as a cache and
+  negative comparisons are not retained, so grouping recomputes pairs each pass.
 
 ## Verification commands
 
 ```sh
 npm run gate                                  # format + lint + tsc + unit tests
-sh deployment/tests/run-docker-test.sh all    # full stack against mocks
-sh deployment/tests/run-contract-tests.sh     # real-boundary probes
+sh deployment/tests/run-docker-test.sh all    # Tier 1 (legacy suites; not migrated)
+sh deployment/tests/run-contract-tests.sh     # Tier 2: reddit and voice probes only
 ```
 
-For docs-only changes, at minimum verify every referenced path still exists and every code symbol still exists. TTS gates are separate from `npm run gate`; see [tts/quality-gates.md](tts/quality-gates.md). The current docs were checked against the code on 2026-12-15; Reddit ingestion was re-checked on 2026-12-16; the content-pipeline decisions, design and low-level build plan were re-checked on 2026-12-17.
+For docs-only changes, at minimum verify every referenced path still exists and every code symbol
+still exists. TTS gates are separate from `npm run gate`; see
+[tts/quality-gates.md](tts/quality-gates.md). The current docs were checked against the code on
+2026-12-18.

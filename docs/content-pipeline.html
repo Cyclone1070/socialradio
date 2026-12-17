@@ -182,10 +182,10 @@ h1 em{font-style:italic;color:var(--accent)}
   <header class="hero">
     <div class="topline">
       <span class="eyebrow">Docs · Content pipeline</span>
-      <span class="status">Locked design · not built yet</span>
+      <span class="status">Implemented · slices 0–3 · Docker acceptance pending</span>
     </div>
     <h1>How a story gets to <em>air.</em></h1>
-    <p class="lede">Content is generated on demand, not pre-built around the clock or tied to a timetable. When the show needs more, it fills the next slot on the line-up: gather posts, comments, images, links and articles, group exact repeats and near-copies into stories by one shared pipeline, check each ready story once, choose what fits, then write, review and voice it. Grouping uses exact identity, near-duplicate fingerprints and image matching; there is no embedding stage or LLM judge in v1, and uncertain pairs stay separate. Version 1 has two kinds of slot: a call-in (Reddit only) and a news roundup (RSS feeds only). Click any box to read the fuller explanation in place.</p>
+    <p class="lede">Content is generated on demand, not pre-built around the clock or tied to a timetable. When the show needs more, it fills the next slot on the line-up: gather posts, comments, images, links and articles, group exact repeats and near-copies into stories by one shared pipeline, check each ready story once, choose what fits, then write, review and voice it. Grouping uses exact identity, near-duplicate fingerprints and image matching; there is no embedding stage or LLM judge in v1, and uncertain pairs stay separate. Version 1 has two kinds of slot: a call-in (Reddit only) and a news roundup (RSS feeds only). The pipeline is implemented in code (slices 0–3); the low-level design records the remaining validation gaps. Click any box to read the fuller explanation in place.</p>
     <dl class="terms" aria-label="Key terms">
       <div><dt>Slot</dt><dd>One entry on the line-up: a piece of content to generate when the show needs it — e.g., a call-in.</dd></div>
       <div><dt>Kind</dt><dd>Call-in or news roundup — the two kinds of slot in version 1.</dd></div>
@@ -339,7 +339,7 @@ h1 em{font-style:italic;color:var(--accent)}
       </div>
       <div class="graph-foot">
         <span><strong>Generative AI appears only at the gate and in the script/review loop.</strong> Collecting, grouping, choosing and making audio follow code-owned rules and pinned similarity features. Filling a slot never re-judges a story, and a story goes out only once — even when slots share a source.</span>
-        <span>Click a box again to close it. A few things aren’t drawn: what happens if a script or audio fails, the waiting period before a topic can be reused, and keeping the record of what has already gone out up to date.</span>
+        <span>Click a box again to close it. A few things aren’t drawn: what happens if a script or audio fails, the 72-hour cooldown before a story’s material can form a new story, and keeping the record of what has already gone out up to date.</span>
       </div>
     </section>
     <section class="slots" id="slots" aria-labelledby="slots-title">
@@ -401,7 +401,7 @@ h1 em{font-style:italic;color:var(--accent)}
   </main>
   <footer class="footer">
     <span>SocialRadio Docs · Content pipeline</span>
-<span><a href="index.html">← All docs</a> · <a href="content-pipeline-decisions.md">Locked decisions</a> · <a href="content-pipeline-low-level-design.md">Build plan</a> · Locked design · 17 Dec 2026 · not built into the app yet</span>
+<span><a href="index.html">← All docs</a> · <a href="content-pipeline-decisions.md">Locked decisions</a> · <a href="content-pipeline-low-level-design.md">Low-level design</a> · Implemented in code (slices 0–3) · 18 Dec 2026 · Docker Tier 1 acceptance still legacy</span>
   </footer>
 </div>
 <template id="detail-lineup">
@@ -592,12 +592,12 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>How it works</h3>
   <ul class="how-list">
     <li>The audio, script and a note of where the material came from are passed to the station’s playback queue. It plays the segment in its turn and keeps the existing breaks, music and announcements around it.</li>
-    <li>Once it has gone out, the stories inside it are marked as used for the whole show and their topics are paused for a while. That record is how later posts about the same story are recognised and held back.</li>
+    <li>Once it has gone out, the stories inside it are marked as used for the whole show and their material is held back for a 72-hour cooldown. That record is how later posts about the same story are recognised and held back.</li>
     <li>The reason it was chosen stays with it — which stories, which slot it filled, what score — so a bad segment can be traced later without asking AI again.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
-    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One story is used up, and its topic is paused for a while. A new angle on the same situation needs fresh material and must pass the quality check on its own.</p></div>
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One story is used up, and its material is held back for a 72-hour cooldown. A new angle on the same situation needs fresh material and must pass the quality check on its own.</p></div>
     <div class="slot-note"><span class="slot-pill news">News roundup</span><p>The selected stories are used up and each is marked as used. A reporter piece stays attached to the story it covered.</p></div>
   </div>
   <p class="leaves"><strong>What it hands on:</strong> a finished segment and an up-to-date record of what has been used — the part this one-way diagram doesn’t show.</p>

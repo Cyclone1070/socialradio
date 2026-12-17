@@ -1,12 +1,19 @@
 # SocialRadio
 
-An AI radio backend. It scrapes Reddit conversations, clusters them into topics, writes a call-in
-talk-radio script, synthesizes it with a speech service, and streams each station as a live HLS
-playlist — conversations interleaved with music it owns and pre-recorded "we'll be right back"
-announcements. There are no adverts: the advert type, its table and its picker were removed.
+An AI radio backend. It collects Reddit posts and RSS articles, groups them into stories with a
+deterministic matching pipeline, gates each story with a typed decision model, and has a Pi
+writer/reviewer loop turn the picked stories into a call-in or news-roundup script. The script is
+voiced and streamed as a live HLS playlist, with conversations interleaved with music and
+pre-recorded "we'll be right back" announcements. There are no adverts: the advert type, its
+table and its picker were removed.
+
+A channel's line-up drives generation. It holds `call_in` slots (Reddit sources only) and
+`news_roundup` slots (RSS feeds only) in a loop that is shuffled once per loop. Stories move
+through `open` → `approved` → `held` → `aired` (or `parked`), are gated once per material
+version and are aired once; a story-airing cooldown and a story pool are per channel.
 
 ```
-Reddit → scrape → cluster → script → speech → queue → live HLS
+Reddit + RSS → collect → group into stories → gate → pick for slot → write/review → voice → queue → live HLS
 ```
 
 A station with no listeners costs nothing: the playhead is a lazy virtual clock advanced by manifest
@@ -16,23 +23,27 @@ requests, and the audio is static files served from object storage.
 
 | Path | What it is |
 |---|---|
-| `src/content` | Reddit acquisition: scrape jobs, the fetcher client, dedup, the word-count guard, the scrape lease |
-| `src/channel` | Stations, the queue, the playhead, the HLS manifest, topic clustering |
-| `src/script` | Two-stage call-in script generation (LLM) |
+| `src/content` | Reddit and RSS acquisition: scrape jobs, the fetcher client, RSS collection, sources, media capture and link snapshots |
+| `src/story` | Grouping and match evidence, the typed quality gate, story lifecycle/pool, picker and cleanup |
+| `src/channel` | Stations, line-up and loop order, slot filling, the queue, the playhead, the HLS manifest, the pipeline worker |
+| `src/script` | Pi writer/reviewer loop, prompts, parsing and script validation |
 | `src/voice` | HTTP client for the speech service |
 | `src/media` | Music, break liner and jingle pools the queue draws filler from |
 | `src/user` | Login, identity, roles, the boot-time admin seed |
-| `src/infrastructure` | Database, storage, logging, auth guards, healthcheck, the shared claim lease |
+| `src/infrastructure` | Database, storage, logging, auth guards, healthcheck, claim leases, and the LLM, gate-decision and Pi adapters |
 | `reddit-fetcher/` | Sidecar: browserless, reddit browsing, the pacing queue |
 | `voice-service/` | Sidecar: TTS engine, voice casting, concatenation, measured duration |
 | `tts/` | Locked TTS assets: base voices, runners, quality gates, approved audition |
 | `deployment/` | Docker compose, the Tier 1 mocks, the test suites |
-| `docs/` | Main docs at `docs/index.html`; `docs/README.md` is the reference map: architecture, script format, Reddit, TTS, operations |
+| `docs/` | Main docs at `docs/index.html`; `docs/README.md` is the reference map: architecture, content pipeline, script format, Reddit, TTS, operations |
 
 ## Running it
 
 ```sh
-cp .env.example .env      # fill in LLM_API_KEY; the rest works as-is against local docker
+cp .env.example .env
+# Fill in LLM_API_KEY (or GATE_LLM_API_KEY/BASE_URL/MODEL) for the quality gate.
+# Set PI_WRITER_PROVIDER/MODEL and PI_REVIEWER_PROVIDER/MODEL, plus the Pi
+# provider's own key (for example OPENROUTER_API_KEY). Pi has no silent default.
 docker compose -f deployment/docker/docker-compose.yml up --build
 ```
 
@@ -41,11 +52,17 @@ Every service then runs inside the podman machine, so the topology matches deplo
 the app reaches the fetcher by service name, and the fetcher reaches browserless over the
 compose network rather than a host-to-VM forward.
 
-Migrations run as their own compose service, never on app boot. Ports: app `:3000`, SeaweedFS `:9000`
-(console `:9001`), browserless `:4000`, speech service `:3002`; the fetcher is reachable only inside the
-compose network. A station needs rows in the music, break liner and jingle tables before it sounds like anything
+Migrations run as their own compose service, never on app boot. The schema is rebuilt from the
+single generated baseline migration. Ports: app `:3000`, SeaweedFS `:9000` (console `:9001`),
+browserless `:4000`, speech service `:3002`; the fetcher, scrape worker and pipeline worker are
+reachable only inside the compose network. The app has no browser UI: line-ups, sources and
+stories are managed through the HTTP API below.
+
+A station needs rows in the music, break liner and jingle tables before it sounds like anything
 — with an empty library the queue still fills, but every filler points at the placeholder key
-`jingles/station-id.mp3`, which nothing uploads.
+`jingles/station-id.mp3`, which nothing uploads. `voice-service` still speaks with an
+`msedge-tts` placeholder mapping for the Nina/Sam/Bob/Caller/Reporter/Station roles; it is not
+wired to the locked Libra-TTS + OpenVoice V2 engine yet.
 
 ## HTTP surface
 
@@ -57,16 +74,33 @@ compose network. A station needs rows in the music, break liner and jingle table
 | `GET` | `/channels` | JWT |
 | `POST` | `/channels` | JWT |
 | `GET` | `/channels/active` | `X-Internal-Token` |
-| `POST` | `/channels/:id/subreddits` | JWT |
-| `GET` | `/channels/:id/subreddits` | JWT |
-| `DELETE` | `/channels/:id/subreddits/:subName` | JWT |
+| `GET` | `/channels/:id/lineup` | JWT + channel owner/admin |
+| `PUT` | `/channels/:id/lineup` | JWT + channel owner/admin |
 | `GET` | `/channels/:id/live.m3u8` | none for public stations, JWT for private |
-| `GET` | `/admin/channels/:id/topics` | admin |
+| `GET` | `/admin/channels/:id/stories?status=&kind=` | admin |
+| `POST` | `/admin/channels/:id/stories/prepare` | admin (202) |
+| `GET` | `/admin/feeds/sources` | admin |
+| `POST` | `/admin/feeds/rss` | admin |
+| `PATCH` | `/admin/feeds/rss/:id` | admin |
+| `DELETE` | `/admin/feeds/rss/:id` | admin |
+| `POST` | `/admin/feeds/rss/:id/fetch` | admin |
 | `POST` | `/admin/feeds/scrape` | admin |
 | `GET` | `/admin/feeds/scrape/:jobId` | admin |
 | `GET` | `/admin/feeds/subreddits` | admin |
+| `POST` | `/admin/feeds/subreddits` | admin |
 | `PATCH` | `/admin/feeds/subreddits/:subredditName` | admin |
+| `DELETE` | `/admin/feeds/subreddits/:subredditName` | admin |
 | `DELETE` | `/admin/feeds/cache` | admin |
+
+The old subscription routes (`/channels/:id/subreddits`) and admin topic route
+(`/admin/channels/:id/topics`) are gone. A channel's sources now live in its line-up slots;
+`call_in` slots accept Reddit sources only and `news_roundup` slots accept RSS feeds only.
+`PUT /channels/:id/lineup` replaces the whole ordered line-up atomically, generates a fresh
+shuffled loop order and starts collecting newly attached sources. Deleting a source that is still
+attached to a slot returns 409; remove it from the line-up first. The stories route filters by
+`status` and `kind`; `POST .../stories/prepare` sets the channel's retry mark and returns 202
+without waiting for the pipeline worker. `GET /admin/feeds/sources` lists both source kinds;
+RSS feed URLs are validated for public HTTP(S) safety before saving.
 
 Reddit sources default to Reddit's Top comment order. `PATCH /admin/feeds/subreddits/:subredditName`
 accepts `{ "commentSort": "controversial" }` (or `"top"`) to set the order used for future scrapes;
@@ -83,25 +117,40 @@ Two tiers, and they never run together.
 ```sh
 npm run gate                                 # format + lint + tsc + unit tests
 sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mocks
-sh deployment/tests/run-contract-tests.sh    # Tier 2: one toy probe per real boundary
+sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-Tier 1 is black-box: the real app, database and storage, with the LLM, reddit and speech boundaries
-served by the mocks in `deployment/mocks/`. Tier 2 fires a handful of small probes at the real
-providers and skips loudly for whatever it cannot reach — a 429 or an unreachable reddit is
-availability, not a broken contract.
+`npm run gate` is green today: **114 suites / 1,107 tests** plus **CLI 7 suites / 43 tests**.
+It covers the content pipeline, story lifecycle, grouping, typed gate, Pi writer/reviewer loop,
+line-up and slot filling, script validation, voice casting contract and architecture guardrails.
+
+**Tier 1 is not migrated yet.** The Docker suites and their mocks still target the old
+subscription/script-generation contracts (the test compose file still starts
+`deployment/mocks/llm-server.mts` and configures only the legacy `LLM_*` model path), not the line-up/story/Pi/RSS
+contracts. There are no mocks yet for Pi writer/reviewer, the typed gate, RSS feeds, or media/link
+fetches, and the suites do not exercise the new pipeline end to end. Do not treat Tier 1 as green
+or as acceptance for the content pipeline. Tier 1 is black-box: the real app, database and storage
+are exercised against mock sidecars and provider servers when the suite is migrated.
+
+**Tier 2 runs only the reddit and voice probes.** The legacy script-generation probes
+(`deployment/tests/contracts/llm-contract.ts` and
+`deployment/tests/tools/record-llm-fixtures.ts`) were removed with their APIs. Tier 2 probes
+skip loudly for whatever they cannot reach.
 
 ## Docs
 
-Start at [docs/README.md](docs/README.md). It has the current decisions and a task → doc map.
+Start at [docs/README.md](docs/README.md). It has the current decisions, verification status and
+known gaps, and a task → doc map.
 
-- [docs/architecture.md](docs/architecture.md) — placement rules and the guardrails `src/architecture.spec.ts` enforces
-- [docs/script-format.md](docs/script-format.md) — the three-voice, four-stage call-in segment
+- [docs/architecture.md](docs/architecture.md) — placement rules, runtime shape and the guardrails `src/architecture.spec.ts` enforces
+- [docs/content-pipeline-decisions.md](docs/content-pipeline-decisions.md) — the locked content-pipeline decisions
+- [docs/content-pipeline-low-level-design.md](docs/content-pipeline-low-level-design.md) — the low-level design and current implementation status
+- [docs/script-format.md](docs/script-format.md) — cast, Pi writer/reviewer loop and validation
 - [docs/reddit.md](docs/reddit.md) — the fetcher contract, per-source comment order, embed flag, and one-fetcher rule
 - [docs/tts/README.md](docs/tts/README.md) — locked Libra-TTS + OpenVoice V2 pipeline; current state
-- [docs/tts/cast.md](docs/tts/cast.md) — Nina + Sam (talk show), Bob (news), and the derived guest pool
+- [docs/tts/cast.md](docs/tts/cast.md) — Nina + Sam (talk show), Bob (news), field reporter and the derived caller pool
 - [docs/tts/pipeline.md](docs/tts/pipeline.md) — render, conversion, costs, and gaps
 - [docs/tts/quality-gates.md](docs/tts/quality-gates.md) — approved gates and how to run them
-- [docs/operations/scaling.md](docs/operations/scaling.md) — multi-instance safety and deadlines
+- [docs/operations/scaling.md](docs/operations/scaling.md) — multi-instance safety, claims and deadlines
 - [docs/operations/roadmap.md](docs/operations/roadmap.md) — what is still missing and what each gap blocks
 - [docs/archive/](docs/archive/README.md) — completed plans and superseded research

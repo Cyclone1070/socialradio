@@ -1,9 +1,11 @@
 # Content pipeline: locked decisions
 
-Status: **locked design, not implemented** (decision record updated **2026-12-17**).
+Status: **locked design; implemented in code (slices 0–3), with validation gaps** (decision record updated **2026-12-17**; implementation check **2026-12-18**).
 
-Companion pages: [interactive high-level design](content-pipeline.html) · [low-level build plan](content-pipeline-low-level-design.md) · [docs map](README.md).
-This page is the source of truth for what was decided. The build plan carries schemas, files, and verification detail; code is the authority once built.
+Companion pages: [interactive high-level design](content-pipeline.html) · [low-level design and implementation status](content-pipeline-low-level-design.md) · [docs map](README.md).
+This page is the source of truth for what was decided. The low-level design carries schemas, files, status and verification detail; code is the authority.
+
+**Implementation status (2026-12-18).** Sources, line-up, RSS collection, post media/link capture, grouping, the typed gate, story lifecycle, the Pi writer/reviewer loop and the channel cutover are in the codebase (slices 0–3; see the low-level design). `npm run gate` is green (114 suites / 1,107 tests + CLI 7 suites / 43 tests). The locked decisions below have not changed; in particular there is still no embeddings, reranker, extra match-decision model or LLM close-call stage and no human match review. Remaining gaps: only exact stored image/gallery hashes are implemented in grouping (the perceptual-hash, OCR and local-feature stages are not built), image bytes are not yet passed to gate/writer models, `story_match` is not yet used as a reusable evidence cache and negative comparisons are not stored, the Tier 1 Docker suites/mocks are still on the old contracts, and the locked TTS engine is not wired into `voice-service`.
 
 ## Product shape
 
@@ -34,7 +36,7 @@ This page is the source of truth for what was decided. The build plan carries sc
 - Per-source comment order is `top` (default) or `controversial`; the order belongs to the source and applies to future scrapes.
 - Full stored post/article text and all collected comments are given to the quality gate, writers, reviewer, and grouping models. No excerpts, top-comment subsets, or AI-written digests are substituted.
 - Scraper must reject removed/deleted post content; deleted authors remain allowed.
-- Scraper gap to close before shipping: the current fetcher stores no post format, media/gallery URLs or link target. In the latest 790-post live sample, 12 gate-valid posts had empty selftext and were invisible to grouping without those fields. Capture them at the source; this is not implemented today.
+- Scraper gap (closed in the implementation): the fetcher now captures post format, media/gallery URLs and the link target, and the backend stores media and link snapshots. In the 790-post live sample that motivated this, 12 gate-valid posts had empty selftext and were invisible to grouping without those fields. See [reddit.md](reddit.md), `reddit-fetcher/src/posts.ts` (`parseTopPosts`) and `src/content/reddit-material.service.ts` (`RedditMaterialService.prepareForPost`).
 - Collection and prep dedupe the same Reddit post ID, the same canonical article across feeds, and exact item/link identities before story grouping.
 
 ## Media, links, and content types

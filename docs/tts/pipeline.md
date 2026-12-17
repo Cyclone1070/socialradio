@@ -1,6 +1,6 @@
 # TTS pipeline
 
-Last verified: **2026-12-15**. Status: **locked**.
+Last verified: **2026-12-18**. Status: **locked**.
 
 ```text
 script line + role/style
@@ -55,7 +55,7 @@ Run `tts/quality/check_clip.py` on the source/target pair: default `same-voice` 
 
 ### 6. Wire to voice-service
 
-Not built. `voice-service` still runs `msedge-tts`, and `src/voice` still points at it. Resolve the 24 kHz (Libra) → 22.05 kHz (OpenVoice) format handoff and add the pipeline call when wiring.
+Not built. `voice-service` still runs `msedge-tts`, and `src/voice` still points at it. Its placeholder role map in `voice-service/src/voices.ts` covers Nina/Sam/Bob/Caller/Reporter/Station and returns reporter/caller identities so the app's reporter continuity works, but it is not the locked engine. Resolve the 24 kHz (Libra) → 22.05 kHz (OpenVoice) format handoff and add the pipeline call when wiring.
 
 ## Cost
 

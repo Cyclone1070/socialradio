@@ -1,11 +1,13 @@
 # Roadmap and known gaps
 
 What SocialRadio needs and does not have yet. Last verified against the code:
-**2026-12-09**; TTS section updated **2026-12-15**; Reddit scrape guards updated **2026-12-16**.
+**2026-12-18**.
 
 This is the one place a "not built yet" belongs. Completed implementation logs
 live in [../archive/](../archive/); current architecture is
-[../architecture.md](../architecture.md); scaling is [scaling.md](scaling.md).
+[../architecture.md](../architecture.md); scaling is [scaling.md](scaling.md);
+the content pipeline's built scope and validation gaps are in
+[../content-pipeline-low-level-design.md](../content-pipeline-low-level-design.md).
 
 Every entry says what it blocks, because that decides the order.
 
@@ -30,7 +32,8 @@ promote, seed, and remove; the missing piece is real content and an operator
 workflow, not the machinery.
 
 - **Blocks:** a station that sounds like a station. With an empty library the queue
-  still fills, but breaks and filler come out shorter than intended.
+  still fills, but every filler points at the placeholder key
+  `jingles/station-id.mp3`, which nothing uploads.
 - **Done means:** break-liner pool spoken against a real engine, songs and jingles
   chosen and recorded, and reconcile-plus-prune run once against a real library
   with a deletion. Uploading arbitrary user audio is a separate security decision.
@@ -44,19 +47,7 @@ workflow, not the machinery.
 - **Done means:** an origin allowlist from configuration, not `*`. Audio URLs are
   public; the API is not.
 
-### 1.4 The conversation hands off to something it cannot know
-
-The dialogue prompt asks for a quick final reaction/joke before a natural
-transition. What follows is a break liner and a song chosen after the conversation
-is written, and the next conversation is a different thread. The model invents a
-hand-off, then the station announces the break again.
-
-- **Blocks:** a clean seam. Every break announces itself twice, and the first one is
-  a guess.
-- **Done means:** the conversation ends on its own story; the prompt says so; the
-  station owns the break.
-
-### 1.5 The break liner has no music under it
+### 1.4 The break liner has no music under it
 
 Segments are separate files in the manifest; nothing mixes, fades, or crossfades.
 The liner starts on the last syllable of the goodbye, in a new voice, with no sting.
@@ -72,8 +63,8 @@ The liner starts on the last syllable of the goodbye, in a new voice, with no st
 ### 2.1 A listener client
 
 Nothing in this repository plays the stream. The in-repo consumers of
-`GET /channels/:id/live.m3u8` are curl assertions in the Docker suites; no real
-player is exercised.
+`GET /channels/:id/live.m3u8` are curl assertions in the legacy Docker suites; no
+real player is exercised.
 
 - **Blocks:** knowing a real player accepts the manifest headers, chunk URLs, and
   storage public URL. They have only been checked by a test client.
@@ -144,9 +135,9 @@ for the app without a concrete provisioning need.
 
 ### 2.7 No deploy pipeline and no rollback
 
-`ci.yml` runs the gate and the Docker suites. Nothing promotes a build: no migrate,
-manifest promote, seed, or boot. The environment variables those steps need are not
-written down anywhere.
+`ci.yml` runs the gate and the Docker suites (the suites are still legacy; see
+2.8). Nothing promotes a build: no migrate, manifest promote, seed, or boot. The
+environment variables those steps need are not written down anywhere.
 
 - **Blocks:** shipping. The media path has only run inside the test stack, where the
   compose file supplies every value.
@@ -155,20 +146,60 @@ written down anywhere.
   once. The station is append-only, so pointing at an older manifest and re-running
   is the whole rollback.
 
+### 2.8 Tier 1 Docker suites and mocks are still on the old contracts
+
+`npm run gate` is green (114 suites / 1,107 tests plus CLI 7 suites / 43 tests) and
+covers the new pipeline. Tier 1 does not: `deployment/tests/suites/`,
+`deployment/mocks/llm-server.mts`, `deployment/tests/docker-compose.test.yml` and
+`.github/workflows/ci.yml` still target subscription/script-generation routes and
+configure only the legacy `LLM_*` model path. There are no Tier 1 mocks for the Pi writer/reviewer, the typed
+gate, RSS feeds, or media/link fetches, and the suites do not exercise line-up
+fill, story pick/hold/air or the news path end to end. The test stack also still
+starts the old LLM mock.
+
+The legacy Tier 2 script-generation probes
+(`deployment/tests/contracts/llm-contract.ts` and
+`deployment/tests/tools/record-llm-fixtures.ts`) were removed with their APIs;
+`run-contract-tests.sh` now runs only the reddit and voice probes.
+
+- **Blocks:** claiming the content pipeline is accepted end to end, and CI
+  confidence in the new contracts.
+- **Done means:** migrate the suites and compose env to line-up/story/Pi/RSS
+  contracts, add Pi/gate/RSS/media mocks, remove the old `LLM_*`-only CI wiring,
+  and get Tier 1 green against the real app and storage.
+
+### 2.9 Image matching beyond exact hashes (and model image input)
+
+The locked grouping design has perceptual-hash, OCR and local-feature image
+matching, and sends stored images to models that accept image input. Current code
+implements exact image/gallery hash matching only; the perceptual, OCR and
+local-feature stages are not written, and gate/writer/reviewer prompts carry
+stored image metadata/references but not image bytes.
+
+- **Blocks:** joining recompressed/resized or cropped copies of the same image, and
+  letting the gate or writer see image content.
+- **Done means:** the remaining locked matching stages with calibrated fixtures,
+  plus the chosen gate/Pi provider's image-input path, and updated tests.
+
 ## 3. External dependencies with lead time
 
 ### 3.1 The speech engine
 
 `voice-service` synthesizes with `msedge-tts` — Microsoft's consumer Edge endpoint.
+Its current placeholder role map in `voice-service/src/voices.ts` covers
+Nina/Sam/Bob/Caller/Reporter/Station with derived caller/reporter placeholder
+pools; the app persists the channel's reporter voice and receives the rotating
+caller voice ids from the response.
 
-- **Blocks:** commercial use. It is unofficial, carries no licence and no SLA, and
-  can change or disappear.
+- **Blocks:** commercial use. The msedge mapping is unofficial, carries no licence
+  and no SLA, and can change or disappear.
 - **Done means:** the locked self-hosted engine behind the same
-  `POST /synthesize` contract, with duration measured from the audio.
+  `POST /synthesize` contract, with duration measured from the audio and the
+  role/continuity behaviour preserved.
 - **Current work:** pipeline locked to **Libra-TTS + OpenVoice V2**; see
   [../tts/README.md](../tts/README.md) and [../tts/pipeline.md](../tts/pipeline.md).
-  Hosts are Nina + Sam (call-in talk show) and Bob (news); guests/callers use a
-  derived pool built from the eight Libra base voices
+  Hosts are Nina + Sam (call-in talk show) and Bob (news); the field reporter and
+  callers use a derived pool built from the eight Libra base voices
   ([../tts/cast.md](../tts/cast.md)). Base samples and approved quality gates
   exist; the derived manifest, batch runner, and `voice-service` wiring are next.
 
@@ -184,37 +215,49 @@ no Reddit credentials anywhere.
 
 ### 3.3 The language model
 
-Script generation is configured by `LLM_MODEL`; `.env.example` sets a free
-OpenRouter model (`inclusionai/ling-3.0-flash-sante:free`).
+Model calls are split by role. The quality gate uses the typed decision adapter with
+`GATE_LLM_API_KEY`, `GATE_LLM_BASE_URL` and `GATE_LLM_MODEL`, each falling back
+to the matching `LLM_*` setting; `.env.example` sets a free OpenRouter model
+(`inclusionai/ling-3.0-flash-sante:free`) for that fallback. The Pi writer and
+reviewer are configured separately by `PI_WRITER_PROVIDER`/`PI_WRITER_MODEL` and
+`PI_REVIEWER_PROVIDER`/`PI_REVIEWER_MODEL`, with no silent default and no
+`LLM_MODEL`-only path. A Pi provider key comes from that provider's environment
+(for example `OPENROUTER_API_KEY`).
 
-- **Blocks:** predictable cost and availability. The shared free pool returns 429s,
-  which the contract probe classifies as provider-unavailable rather than a broken
-  contract.
-- **Done means:** a paid first-party provider, which is also when the deferred
-  second-provider fallback becomes worth building.
+- **Blocks:** predictable cost and availability. The shared free pool returns 429s;
+  a gate outage leaves the story open and retries later, and a Pi provider outage
+  stops the slot fill and releases its holds.
+- **Done means:** a paid first-party provider (or per-role providers) with a
+  contract test, which is also when the deferred second-provider fallback becomes
+  worth building.
 
 ## Deliberately not on this list
 
-- **The black-box Docker suites stay black box**; they are not ported to in-process
-  spec style.
+- **The black-box Docker suites stay black box**; when migrated they are not ported
+  to in-process spec style.
 - **The paid tier runs on pull requests only** — no nightly, no pre-release schedule.
 - **One fetcher container**, because it is the pacing point. Scaling means another
   pair with its own egress IP.
-- **No `LLM_MODEL` startup check.** It detects at deploy time and does nothing about
-  a model retired while the app runs.
+- **No startup check for model configuration.** Missing gate keys or Pi
+  provider/model settings fail at the first call that needs them, and a model
+  retired while the app runs fails then too.
 - **No invented fallback script** when generation fails: the queue plays filler.
 - **Per-slice READMEs stay deleted.** Behaviour duplicated in prose drifts; code and
   `docs/` are where it belongs.
 
 ## Next step
 
-Put a real listener on a real station: the section 1 items, an edge config from 2.5,
-and a browser or phone pointed at a public channel. That is the only check that
+Migrate Tier 1 to the new contracts (2.8) and build the missing mocks, so the
+content pipeline has end-to-end acceptance beyond the unit gate. In parallel, put a
+real listener on a real station: the section 1 items, an edge config from 2.5, and
+a browser or phone pointed at a public channel. That is the only check that
 exercises the product the way a listener does, and it forces the two decisions with
 real lead time — Reddit access (3.2) and the locked voice pipeline (3.1).
 
 ## Related
 
+- [../content-pipeline-low-level-design.md](../content-pipeline-low-level-design.md)
+  — slice status and remaining validation gaps.
 - [../tts/pipeline.md](../tts/pipeline.md) — locked pipeline, runner, and GPU cost.
 - [../tts/quality-gates.md](../tts/quality-gates.md) — approved TTS gates.
 - [../archive/plan-browserless-scrape-queue-2026-11.md](../archive/plan-browserless-scrape-queue-2026-11.md)
