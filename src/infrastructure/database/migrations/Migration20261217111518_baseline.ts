@@ -1,6 +1,6 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261217102542_baseline extends Migration {
+export class Migration20261217111518_baseline extends Migration {
   override async up(): Promise<void> {
     this.addSql(
       `create table "article" ("id" uuid not null default gen_random_uuid(), "canonical_url" text not null, "title" text not null, "summary" text not null, "content" text null, "publication_name" varchar(255) not null, "author" varchar(255) null, "published_at" timestamptz not null, "first_seen_at" timestamptz not null default now(), constraint "article_pkey" primary key ("id"));`,
@@ -107,13 +107,33 @@ export class Migration20261217102542_baseline extends Migration {
     );
 
     this.addSql(
-      `create table "channel" ("id" uuid not null default gen_random_uuid(), "name" varchar(255) not null, "visibility" varchar(255) not null default 'public', "owner_id" uuid null, "current_segment_id" uuid null, "current_play_order" int null, "playhead_started_at" timestamptz null, "last_active_at" timestamptz null, "buffer_claim_id" varchar(255) null, "buffer_claimed_at" timestamptz null, "created_at" timestamptz not null default now(), constraint "channel_pkey" primary key ("id"), constraint channel_name_not_empty check (length(trim(name)) > 0), constraint channel_visibility_check check (visibility in ('public', 'private')), constraint channel_play_order_positive check (current_play_order is null or current_play_order >= 1));`,
+      `create table "channel" ("id" uuid not null default gen_random_uuid(), "name" varchar(255) not null, "visibility" varchar(255) not null default 'public', "owner_id" uuid null, "current_segment_id" uuid null, "current_play_order" int null, "playhead_started_at" timestamptz null, "last_active_at" timestamptz null, "buffer_claim_id" varchar(255) null, "buffer_claimed_at" timestamptz null, "next_slot_position" int not null default 1, "loop_order" jsonb null, "story_claim_id" varchar(255) null, "story_claimed_at" timestamptz null, "story_retry_at" timestamptz null, "reporter_voice_id" varchar(255) null, "created_at" timestamptz not null default now(), constraint "channel_pkey" primary key ("id"), constraint channel_name_not_empty check (length(trim(name)) > 0), constraint channel_visibility_check check (visibility in ('public', 'private')), constraint channel_play_order_positive check (current_play_order is null or current_play_order >= 1), constraint channel_next_slot_position_positive check (next_slot_position >= 1), constraint channel_loop_order_check check (loop_order is null or (jsonb_typeof(loop_order) = 'array' and jsonb_array_length(loop_order) > 0 and loop_order::text ~ '^\\[[1-9][0-9]*(, [1-9][0-9]*)*\\]\$')));`,
     );
     this.addSql(
       `create index "channel_current_segment_id_index" on "channel" ("current_segment_id");`,
     );
     this.addSql(
       `create index "channel_owner_id_index" on "channel" ("owner_id");`,
+    );
+
+    this.addSql(
+      `create table "slot" ("id" uuid not null default gen_random_uuid(), "channel_id" uuid not null, "kind" varchar(255) not null, "position" int not null, "duration_seconds" int not null, "story_count" int not null default 1, "focus" text null, "allow_field_reporter" boolean not null default false, "max_items_per_source" int null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), constraint "slot_pkey" primary key ("id"), constraint slot_kind_check check (kind in ('call_in', 'news_roundup')), constraint slot_position_positive check (position >= 1), constraint slot_duration_bounds check (duration_seconds > 0 and duration_seconds <= 7200), constraint slot_story_count_bounds check (story_count >= 1 and story_count <= 5), constraint slot_call_in_settings_check check (kind != 'call_in' or (story_count = 1 and allow_field_reporter = false)), constraint slot_max_items_per_source_check check (max_items_per_source is null or max_items_per_source >= 1));`,
+    );
+    this.addSql(
+      `create index "slot_channel_id_index" on "slot" ("channel_id");`,
+    );
+    this.addSql(
+      `alter table "slot" add constraint "slot_channel_id_position_unique" unique ("channel_id", "position");`,
+    );
+
+    this.addSql(
+      `create table "slot_source" ("id" uuid not null default gen_random_uuid(), "slot_id" uuid not null, "source_kind" varchar(255) not null, "reddit_source_id" uuid null, "rss_feed_id" uuid null, constraint "slot_source_pkey" primary key ("id"), constraint slot_source_kind_check check (source_kind in ('reddit', 'rss')), constraint slot_source_exactly_one_source_check check ((reddit_source_id is null) <> (rss_feed_id is null)), constraint slot_source_kind_match_check check ((source_kind = 'reddit' and reddit_source_id is not null) or (source_kind = 'rss' and rss_feed_id is not null)));`,
+    );
+    this.addSql(
+      `alter table "slot_source" add constraint "slot_source_slot_id_reddit_source_id_unique" unique ("slot_id", "reddit_source_id");`,
+    );
+    this.addSql(
+      `alter table "slot_source" add constraint "slot_source_slot_id_rss_feed_id_unique" unique ("slot_id", "rss_feed_id");`,
     );
 
     this.addSql(
@@ -155,6 +175,20 @@ export class Migration20261217102542_baseline extends Migration {
     );
     this.addSql(
       `alter table "channel" add constraint "channel_current_segment_id_foreign" foreign key ("current_segment_id") references "segment" ("id") on update cascade on delete set null deferrable initially deferred;`,
+    );
+
+    this.addSql(
+      `alter table "slot" add constraint "slot_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
+    );
+
+    this.addSql(
+      `alter table "slot_source" add constraint "slot_source_slot_id_foreign" foreign key ("slot_id") references "slot" ("id") on update cascade on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "slot_source" add constraint "slot_source_reddit_source_id_foreign" foreign key ("reddit_source_id") references "subreddit" ("id") on update cascade on delete restrict;`,
+    );
+    this.addSql(
+      `alter table "slot_source" add constraint "slot_source_rss_feed_id_foreign" foreign key ("rss_feed_id") references "rss_feed" ("id") on update cascade on delete restrict;`,
     );
 
     this.addSql(

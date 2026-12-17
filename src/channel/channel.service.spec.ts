@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@mikro-orm/nestjs';
 import { EntityManager } from '@mikro-orm/postgresql';
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ChannelService } from './channel.service';
 import { Channel, SubredditRef } from './entities/channel.entity';
 import { ChannelSchema } from '../infrastructure/database/schemas/channel.schema';
@@ -9,6 +9,8 @@ import { ContentContract } from '../content/content.contract';
 
 describe('ChannelService', () => {
   let service: ChannelService;
+  const owner = { id: 'owner-1', role: 'user' };
+  const admin = { id: 'admin-1', role: 'admin' };
 
   const mockChannelRepo = {
     find: jest.fn(),
@@ -77,7 +79,7 @@ describe('ChannelService', () => {
       mockChannelRepo.findOne.mockResolvedValue(null);
 
       await expect(
-        service.subscribeToSubreddit('nonexistent-chan', 'pics'),
+        service.subscribeToSubreddit('nonexistent-chan', 'pics', owner),
       ).rejects.toThrow(NotFoundException);
 
       expect(mockChannelRepo.findOne).toHaveBeenCalledWith(
@@ -94,6 +96,7 @@ describe('ChannelService', () => {
 
       const channel = Object.assign(new Channel(), {
         id: channelId,
+        ownerId: 'owner-1',
         subreddits: {
           getItems: jest.fn().mockReturnValue([] as SubredditRef[]),
           add: jest.fn(),
@@ -103,7 +106,7 @@ describe('ChannelService', () => {
       mockChannelRepo.findOne.mockResolvedValue(channel);
       mockContentContract.getSubredditByName.mockResolvedValue(subreddit);
 
-      await service.subscribeToSubreddit(channelId, subInputName);
+      await service.subscribeToSubreddit(channelId, subInputName, owner);
 
       expect(mockContentContract.getSubredditByName).toHaveBeenCalledWith(
         normalizedName,
@@ -118,6 +121,7 @@ describe('ChannelService', () => {
       const subreddit = { id: 'sub-1', name: normalizedName };
       const channel = Object.assign(new Channel(), {
         id: channelId,
+        ownerId: 'owner-1',
         subreddits: {
           getItems: jest.fn().mockReturnValue([] as SubredditRef[]),
           add: jest.fn(),
@@ -129,7 +133,7 @@ describe('ChannelService', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(subreddit);
 
-      await service.subscribeToSubreddit(channelId, 'AskReddit');
+      await service.subscribeToSubreddit(channelId, 'AskReddit', owner);
 
       expect(mockContentContract.scrapeSubreddit).toHaveBeenCalledWith(
         normalizedName,
@@ -145,6 +149,7 @@ describe('ChannelService', () => {
 
       const channel = Object.assign(new Channel(), {
         id: channelId,
+        ownerId: 'owner-1',
         subreddits: {
           getItems: jest
             .fn()
@@ -158,9 +163,48 @@ describe('ChannelService', () => {
       mockChannelRepo.findOne.mockResolvedValue(channel);
       mockContentContract.getSubredditByName.mockResolvedValue(subreddit);
 
-      await service.subscribeToSubreddit(channelId, subName);
+      await service.subscribeToSubreddit(channelId, subName, owner);
 
       expect(channel.subreddits.add).not.toHaveBeenCalled();
+    });
+
+    it('should reject a subscription write by a non-owner', async () => {
+      const channel = Object.assign(new Channel(), {
+        id: 'chan-1',
+        ownerId: 'owner-1',
+        subreddits: {
+          getItems: jest.fn().mockReturnValue([] as SubredditRef[]),
+          add: jest.fn(),
+        },
+      });
+      mockChannelRepo.findOne.mockResolvedValue(channel);
+
+      await expect(
+        service.subscribeToSubreddit('chan-1', 'AskReddit', {
+          id: 'intruder',
+          role: 'user',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockContentContract.getSubredditByName).not.toHaveBeenCalled();
+      expect(channel.subreddits.add).not.toHaveBeenCalled();
+    });
+
+    it('should allow an admin subscription write', async () => {
+      const subreddit = { id: 'sub-1', name: 'askreddit' };
+      const channel = Object.assign(new Channel(), {
+        id: 'chan-1',
+        ownerId: 'owner-1',
+        subreddits: {
+          getItems: jest.fn().mockReturnValue([] as SubredditRef[]),
+          add: jest.fn(),
+        },
+      });
+      mockChannelRepo.findOne.mockResolvedValue(channel);
+      mockContentContract.getSubredditByName.mockResolvedValue(subreddit);
+
+      await service.subscribeToSubreddit('chan-1', 'AskReddit', admin);
+
+      expect(channel.subreddits.add).toHaveBeenCalled();
     });
   });
 
@@ -169,6 +213,7 @@ describe('ChannelService', () => {
       const channelId = 'chan-1';
       const channel = Object.assign(new Channel(), {
         id: channelId,
+        ownerId: 'owner-1',
         subreddits: {
           getItems: jest
             .fn()
@@ -195,6 +240,7 @@ describe('ChannelService', () => {
       const subItem: SubredditRef = { id: 'sub-1', name: normalizedName };
       const channel = Object.assign(new Channel(), {
         id: channelId,
+        ownerId: 'owner-1',
         subreddits: {
           getItems: jest.fn().mockReturnValue([subItem]),
           remove: jest.fn(),
@@ -204,7 +250,7 @@ describe('ChannelService', () => {
       mockContentContract.getSubredditByName.mockResolvedValue(subreddit);
       mockChannelRepo.findOne.mockResolvedValue(channel);
 
-      await service.unsubscribeFromSubreddit(channelId, subNameInput);
+      await service.unsubscribeFromSubreddit(channelId, subNameInput, owner);
 
       expect(mockContentContract.getSubredditByName).toHaveBeenCalledWith(
         normalizedName,
@@ -217,7 +263,70 @@ describe('ChannelService', () => {
       mockContentContract.getSubredditByName.mockResolvedValue(null);
 
       await expect(
-        service.unsubscribeFromSubreddit('chan-1', 'unknown'),
+        service.unsubscribeFromSubreddit('chan-1', 'unknown', owner),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should reject an unsubscribe write by a non-owner', async () => {
+      const subreddit = { id: 'sub-1', name: 'askreddit' };
+      const channel = Object.assign(new Channel(), {
+        id: 'chan-1',
+        ownerId: 'owner-1',
+        subreddits: {
+          getItems: jest
+            .fn()
+            .mockReturnValue([
+              { id: 'sub-1', name: 'askreddit' },
+            ] as SubredditRef[]),
+          remove: jest.fn(),
+        },
+      });
+      mockContentContract.getSubredditByName.mockResolvedValue(subreddit);
+      mockChannelRepo.findOne.mockResolvedValue(channel);
+
+      await expect(
+        service.unsubscribeFromSubreddit('chan-1', 'askreddit', {
+          id: 'intruder',
+          role: 'user',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(channel.subreddits.remove).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('assertChannelAccess', () => {
+    it('allows the channel owner and returns the channel', async () => {
+      const channel = Object.assign(new Channel(), {
+        id: 'chan-1',
+        ownerId: 'owner-1',
+      });
+      mockChannelRepo.findOne.mockResolvedValue(channel);
+
+      await expect(service.assertChannelAccess('chan-1', owner)).resolves.toBe(
+        channel,
+      );
+      expect(mockChannelRepo.findOne).toHaveBeenCalledWith({ id: 'chan-1' });
+    });
+
+    it('allows an admin and rejects another user with 403', async () => {
+      const channel = Object.assign(new Channel(), {
+        id: 'chan-1',
+        ownerId: 'owner-1',
+      });
+      mockChannelRepo.findOne.mockResolvedValue(channel);
+
+      await expect(service.assertChannelAccess('chan-1', admin)).resolves.toBe(
+        channel,
+      );
+      await expect(
+        service.assertChannelAccess('chan-1', { id: 'intruder' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws NotFound when the channel does not exist', async () => {
+      mockChannelRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.assertChannelAccess('missing', owner),
       ).rejects.toThrow(NotFoundException);
     });
   });

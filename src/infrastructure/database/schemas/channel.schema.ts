@@ -7,8 +7,11 @@ import {
   JingleSegment,
   BreakLinerSegment,
 } from '../../../channel/entities/segment.entity';
+import { Slot } from '../../../channel/entities/slot.entity';
+import { SlotSource } from '../../../channel/entities/slot-source.entity';
 import { Subreddit } from '../../../content/entities/subreddit.entity';
 import { Post } from '../../../content/entities/post.entity';
+import { RssFeed } from '../../../content/entities/rss-feed.entity';
 import { User } from '../../../user/entities/user.entity';
 
 export const ChannelSchema = new EntitySchema<Channel>({
@@ -45,6 +48,12 @@ export const ChannelSchema = new EntitySchema<Channel>({
     lastActiveAt: { type: 'Date', nullable: true, accessor: true },
     bufferClaimId: { type: 'string', nullable: true, accessor: true },
     bufferClaimedAt: { type: 'Date', nullable: true, accessor: true },
+    nextSlotPosition: { type: 'integer', default: 1, accessor: true },
+    loopOrder: { type: 'json', nullable: true, accessor: true },
+    storyClaimId: { type: 'string', nullable: true, accessor: true },
+    storyClaimedAt: { type: 'Date', nullable: true, accessor: true },
+    storyRetryAt: { type: 'Date', nullable: true, accessor: true },
+    reporterVoiceId: { type: 'string', nullable: true, accessor: true },
     createdAt: {
       type: 'Date',
       defaultRaw: 'now()',
@@ -75,6 +84,143 @@ export const ChannelSchema = new EntitySchema<Channel>({
     {
       name: 'channel_play_order_positive',
       expression: 'current_play_order is null or current_play_order >= 1',
+    },
+    {
+      name: 'channel_next_slot_position_positive',
+      expression: 'next_slot_position >= 1',
+    },
+    {
+      name: 'channel_loop_order_check',
+      expression:
+        "loop_order is null or (jsonb_typeof(loop_order) = 'array' and jsonb_array_length(loop_order) > 0 and loop_order::text ~ '^\\[[1-9][0-9]*(, [1-9][0-9]*)*\\]$')",
+    },
+  ],
+});
+
+export const SlotSchema = new EntitySchema<Slot>({
+  class: Slot,
+  tableName: 'slot',
+  properties: {
+    id: {
+      type: 'uuid',
+      primary: true,
+      defaultRaw: 'gen_random_uuid()',
+      accessor: true,
+    },
+    channelId: {
+      kind: 'm:1',
+      entity: () => Channel,
+      joinColumn: 'channel_id',
+      mapToPk: true,
+      deleteRule: 'cascade',
+    },
+    kind: { type: 'string', accessor: true },
+    position: { type: 'integer', accessor: true },
+    durationSeconds: { type: 'integer', accessor: true },
+    storyCount: { type: 'integer', default: 1, accessor: true },
+    focus: { type: 'text', nullable: true, accessor: true },
+    allowFieldReporter: {
+      type: 'boolean',
+      default: false,
+      accessor: true,
+    },
+    maxItemsPerSource: { type: 'integer', nullable: true, accessor: true },
+    createdAt: {
+      type: 'Date',
+      defaultRaw: 'now()',
+      accessor: true,
+    },
+    updatedAt: {
+      type: 'Date',
+      defaultRaw: 'now()',
+      accessor: true,
+    },
+    sources: {
+      kind: '1:m',
+      entity: () => SlotSource,
+      mappedBy: 'slotId',
+    },
+  },
+  uniques: [{ properties: ['channelId', 'position'] }],
+  indexes: [{ properties: ['channelId'] }],
+  checks: [
+    {
+      name: 'slot_kind_check',
+      expression: "kind in ('call_in', 'news_roundup')",
+    },
+    { name: 'slot_position_positive', expression: 'position >= 1' },
+    {
+      name: 'slot_duration_bounds',
+      expression: 'duration_seconds > 0 and duration_seconds <= 7200',
+    },
+    {
+      name: 'slot_story_count_bounds',
+      expression: 'story_count >= 1 and story_count <= 5',
+    },
+    {
+      name: 'slot_call_in_settings_check',
+      expression:
+        "kind != 'call_in' or (story_count = 1 and allow_field_reporter = false)",
+    },
+    {
+      name: 'slot_max_items_per_source_check',
+      expression: 'max_items_per_source is null or max_items_per_source >= 1',
+    },
+  ],
+});
+
+export const SlotSourceSchema = new EntitySchema<SlotSource>({
+  class: SlotSource,
+  tableName: 'slot_source',
+  properties: {
+    id: {
+      type: 'uuid',
+      primary: true,
+      defaultRaw: 'gen_random_uuid()',
+      accessor: true,
+    },
+    slotId: {
+      kind: 'm:1',
+      entity: () => Slot,
+      joinColumn: 'slot_id',
+      mapToPk: true,
+      deleteRule: 'cascade',
+    },
+    sourceKind: { type: 'string', accessor: true },
+    redditSourceId: {
+      kind: 'm:1',
+      entity: () => Subreddit,
+      joinColumn: 'reddit_source_id',
+      mapToPk: true,
+      nullable: true,
+      deleteRule: 'restrict',
+    },
+    rssFeedId: {
+      kind: 'm:1',
+      entity: () => RssFeed,
+      joinColumn: 'rss_feed_id',
+      mapToPk: true,
+      nullable: true,
+      deleteRule: 'restrict',
+    },
+  },
+  uniques: [
+    { properties: ['slotId', 'redditSourceId'] },
+    { properties: ['slotId', 'rssFeedId'] },
+  ],
+  checks: [
+    {
+      name: 'slot_source_kind_check',
+      expression: "source_kind in ('reddit', 'rss')",
+    },
+    {
+      name: 'slot_source_exactly_one_source_check',
+      expression: '(reddit_source_id is null) <> (rss_feed_id is null)',
+    },
+    {
+      name: 'slot_source_kind_match_check',
+      expression:
+        "(source_kind = 'reddit' and reddit_source_id is not null) or (source_kind = 'rss' and rss_feed_id is not null)",
     },
   ],
 });

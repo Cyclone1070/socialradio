@@ -9,6 +9,8 @@ import { RssFeed } from '../../content/entities/rss-feed.entity';
 import { Article } from '../../content/entities/article.entity';
 import { ArticleSource } from '../../content/entities/article-source.entity';
 import { MusicTrack } from '../../media/entities/music-track.entity';
+import { Slot } from '../../channel/entities/slot.entity';
+import { SlotSource } from '../../channel/entities/slot-source.entity';
 
 const when = new Date('2026-01-01T00:00:00.000Z');
 const CHANNEL_ID = '55555555-5555-5555-5555-555555555555';
@@ -156,6 +158,76 @@ describe('Database mapping round trips', () => {
     expect(payload(post)).toContain(OTHER_SUBREDDIT_ID);
     expect(payload(comment)).toContain(OTHER_POST_ID);
     expect(payload(segment)).toContain(OTHER_CHANNEL_ID);
+  });
+
+  it('maps the channel line-up state, slots and slot sources', () => {
+    const channel = fork().map(Channel, {
+      id: CHANNEL_ID,
+      name: 'channel',
+      visibility: 'public',
+      owner_id: null,
+      current_segment_id: null,
+      current_play_order: null,
+      playhead_started_at: null,
+      last_active_at: null,
+      buffer_claim_id: null,
+      buffer_claimed_at: null,
+      next_slot_position: 2,
+      loop_order: [2, 1],
+      story_claim_id: 'claim-1',
+      story_claimed_at: when,
+      story_retry_at: when,
+      reporter_voice_id: 'voice-1',
+      created_at: when,
+    });
+    const slot = fork().map(Slot, {
+      id: '12121212-1212-1212-1212-121212121212',
+      channel_id: CHANNEL_ID,
+      kind: 'news_roundup',
+      position: 2,
+      duration_seconds: 900,
+      story_count: 2,
+      focus: 'local politics',
+      allow_field_reporter: true,
+      max_items_per_source: 1,
+      created_at: when,
+      updated_at: when,
+    });
+    const redditSource = fork().map(SlotSource, {
+      id: '13131313-1313-1313-1313-131313131313',
+      slot_id: '12121212-1212-1212-1212-121212121212',
+      source_kind: 'reddit',
+      reddit_source_id: SUBREDDIT_ID,
+      rss_feed_id: null,
+    });
+    const rssSource = fork().map(SlotSource, {
+      id: '14141414-1414-1414-1414-141414141414',
+      slot_id: '12121212-1212-1212-1212-121212121212',
+      source_kind: 'rss',
+      reddit_source_id: null,
+      rss_feed_id: '15151515-1515-1515-1515-151515151515',
+    });
+
+    expect(channel.nextSlotPosition).toBe(2);
+    expect(channel.loopOrder).toEqual([2, 1]);
+    expect(channel.storyClaimId).toBe('claim-1');
+    expect(channel.storyClaimedAt).toEqual(when);
+    expect(channel.storyRetryAt).toEqual(when);
+    expect(channel.reporterVoiceId).toBe('voice-1');
+    expect(slot.channelId).toBe(CHANNEL_ID);
+    expect(slot.kind).toBe('news_roundup');
+    expect(slot.storyCount).toBe(2);
+    expect(slot.focus).toBe('local politics');
+    expect(slot.allowFieldReporter).toBe(true);
+    expect(slot.maxItemsPerSource).toBe(1);
+    expect(slot.updatedAt).toEqual(when);
+    expect(redditSource.slotId).toBe('12121212-1212-1212-1212-121212121212');
+    expect(redditSource.sourceKind).toBe('reddit');
+    expect(redditSource.redditSourceId).toBe(SUBREDDIT_ID);
+    expect(redditSource.rssFeedId).toBeNull();
+    expect(rssSource.sourceKind).toBe('rss');
+    expect(rssSource.redditSourceId).toBeNull();
+    expect(rssSource.rssFeedId).toBe('15151515-1515-1515-1515-151515151515');
   });
 
   it('keeps no shadow copies of mapped columns', () => {

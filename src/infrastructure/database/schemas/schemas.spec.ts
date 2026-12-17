@@ -1,5 +1,7 @@
 import {
   ChannelSchema,
+  SlotSchema,
+  SlotSourceSchema,
   SegmentSchema,
   BreakLinerSegmentSchema,
 } from './channel.schema';
@@ -71,6 +73,119 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(props.currentSegmentId.kind).toBe('m:1');
       expect(props.currentSegmentId.mapToPk).toBe(true);
       expect(props.currentSegmentId.deleteRule).toBe('set null');
+    });
+
+    it('declares the line-up, story prep and reporter columns with checks', () => {
+      const checkNames = (ChannelSchema.meta.checks ?? []).map((c) => c.name);
+      expect(checkNames).toContain('channel_next_slot_position_positive');
+      expect(checkNames).toContain('channel_loop_order_check');
+
+      const props = ChannelSchema.meta.properties;
+      expect(props.nextSlotPosition.accessor).toBe(true);
+      expect(props.nextSlotPosition.default).toBe(1);
+      expect(props.loopOrder.accessor).toBe(true);
+      expect(props.loopOrder.nullable).toBe(true);
+      expect(props.storyClaimId.accessor).toBe(true);
+      expect(props.storyClaimId.nullable).toBe(true);
+      expect(props.storyClaimedAt.accessor).toBe(true);
+      expect(props.storyClaimedAt.nullable).toBe(true);
+      expect(props.storyRetryAt.accessor).toBe(true);
+      expect(props.storyRetryAt.nullable).toBe(true);
+      expect(props.reporterVoiceId.accessor).toBe(true);
+      expect(props.reporterVoiceId.nullable).toBe(true);
+
+      const loopCheck = (ChannelSchema.meta.checks ?? []).find(
+        (c) => c.name === 'channel_loop_order_check',
+      );
+      expect(loopCheck?.expression).toContain('jsonb_typeof(loop_order)');
+      expect(loopCheck?.expression).toContain("'array'");
+      expect(loopCheck?.expression).toContain(
+        'jsonb_array_length(loop_order) > 0',
+      );
+    });
+  });
+
+  describe('SlotSchema and SlotSourceSchema', () => {
+    it('enforces slot kind, position, duration, story count and call-in checks', () => {
+      const checkNames = (SlotSchema.meta.checks ?? []).map((c) => c.name);
+      expect(checkNames).toEqual(
+        expect.arrayContaining([
+          'slot_kind_check',
+          'slot_position_positive',
+          'slot_duration_bounds',
+          'slot_story_count_bounds',
+          'slot_call_in_settings_check',
+          'slot_max_items_per_source_check',
+        ]),
+      );
+      const props = SlotSchema.meta.properties;
+      expect(props.storyCount.default).toBe(1);
+      expect(props.allowFieldReporter.default).toBe(false);
+      expect(props.focus.nullable).toBe(true);
+      expect(props.maxItemsPerSource.nullable).toBe(true);
+      expect(props.kind.accessor).toBe(true);
+      expect(props.position.accessor).toBe(true);
+      expect(props.durationSeconds.accessor).toBe(true);
+      expect(props.channelId.kind).toBe('m:1');
+      expect(props.channelId.mapToPk).toBe(true);
+      expect(props.channelId.deleteRule).toBe('cascade');
+      expect(props.sources.kind).toBe('1:m');
+
+      const uniques = (SlotSchema.meta.uniques ?? []).map((unique) =>
+        Array.isArray(unique.properties)
+          ? unique.properties
+          : [unique.properties],
+      );
+      expect(
+        uniques.some(
+          (set) => set.includes('channelId') && set.includes('position'),
+        ),
+      ).toBe(true);
+      const indexes = (SlotSchema.meta.indexes ?? []).map((index) =>
+        Array.isArray(index.properties) ? index.properties : [index.properties],
+      );
+      expect(indexes.some((set) => set.includes('channelId'))).toBe(true);
+    });
+
+    it('maps slot sources with restrict source FKs, exactly-one and kind-match checks', () => {
+      const checkNames = (SlotSourceSchema.meta.checks ?? []).map(
+        (c) => c.name,
+      );
+      expect(checkNames).toEqual(
+        expect.arrayContaining([
+          'slot_source_kind_check',
+          'slot_source_exactly_one_source_check',
+          'slot_source_kind_match_check',
+        ]),
+      );
+      const props = SlotSourceSchema.meta.properties;
+      expect(props.slotId.kind).toBe('m:1');
+      expect(props.slotId.mapToPk).toBe(true);
+      expect(props.slotId.deleteRule).toBe('cascade');
+      expect(props.redditSourceId.kind).toBe('m:1');
+      expect(props.redditSourceId.mapToPk).toBe(true);
+      expect(props.redditSourceId.nullable).toBe(true);
+      expect(props.redditSourceId.deleteRule).toBe('restrict');
+      expect(props.rssFeedId.kind).toBe('m:1');
+      expect(props.rssFeedId.mapToPk).toBe(true);
+      expect(props.rssFeedId.nullable).toBe(true);
+      expect(props.rssFeedId.deleteRule).toBe('restrict');
+
+      const uniqueSets = (SlotSourceSchema.meta.uniques ?? []).map((unique) =>
+        Array.isArray(unique.properties)
+          ? unique.properties
+          : [unique.properties],
+      );
+      expect(
+        uniqueSets.some(
+          (set) => set.includes('slotId') && set.includes('redditSourceId'),
+        ),
+      ).toBe(true);
+      expect(
+        uniqueSets.some(
+          (set) => set.includes('slotId') && set.includes('rssFeedId'),
+        ),
+      ).toBe(true);
     });
   });
 

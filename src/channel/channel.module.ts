@@ -3,8 +3,16 @@ import { MikroOrmModule } from '@mikro-orm/nestjs';
 import {
   ChannelSchema,
   SegmentSchema,
+  SlotSchema,
+  SlotSourceSchema,
 } from '../infrastructure/database/schemas/channel.schema';
 import { ChannelService } from './channel.service';
+import {
+  LineupService,
+  LINEUP_RNG,
+  DEFAULT_LINEUP_RNG,
+} from './lineup.service';
+import { ChannelOwnerGuard } from './channel-owner.guard';
 import { PlaybackService } from './playback.service';
 import { QueueService } from './queue.service';
 import { ChannelController } from './channel.controller';
@@ -19,7 +27,12 @@ import { StorageModule } from '../infrastructure/storage/storage.module';
 
 @Module({
   imports: [
-    MikroOrmModule.forFeature([ChannelSchema, SegmentSchema]),
+    MikroOrmModule.forFeature([
+      ChannelSchema,
+      SegmentSchema,
+      SlotSchema,
+      SlotSourceSchema,
+    ]),
     UserModule,
     PassportModule,
     MediaModule,
@@ -29,7 +42,20 @@ import { StorageModule } from '../infrastructure/storage/storage.module';
     StorageModule,
   ],
   controllers: [ChannelController, AdminChannelController],
-  providers: [ChannelService, PlaybackService, QueueService],
-  exports: [ChannelService, PlaybackService, QueueService, MikroOrmModule],
+  providers: [
+    ChannelService,
+    LineupService,
+    ChannelOwnerGuard,
+    PlaybackService,
+    QueueService,
+    { provide: LINEUP_RNG, useValue: DEFAULT_LINEUP_RNG },
+  ],
+  exports: [
+    ChannelService,
+    LineupService,
+    PlaybackService,
+    QueueService,
+    MikroOrmModule,
+  ],
 })
 export class ChannelModule {}

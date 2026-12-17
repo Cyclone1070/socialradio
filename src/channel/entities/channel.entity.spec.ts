@@ -145,6 +145,116 @@ describe('ChannelEntity', () => {
       );
     });
 
+    describe('line-up, story prep and reporter state', () => {
+      it('defaults nextSlotPosition to 1 and loopOrder to null', () => {
+        const channel = new Channel('Rock');
+        expect(channel.nextSlotPosition).toBe(1);
+        expect(channel.loopOrder).toBeNull();
+        expect(channel.storyClaimId).toBeNull();
+        expect(channel.storyClaimedAt).toBeNull();
+        expect(channel.storyRetryAt).toBeNull();
+        expect(channel.reporterVoiceId).toBeNull();
+      });
+
+      it('validates nextSlotPosition as an integer >= 1', () => {
+        const channel = new Channel('Rock');
+        channel.nextSlotPosition = 4;
+        expect(channel.nextSlotPosition).toBe(4);
+
+        expect(() => {
+          channel.nextSlotPosition = 0;
+        }).toThrow('nextSlotPosition must be an integer >= 1');
+        expect(() => {
+          channel.nextSlotPosition = 2.5;
+        }).toThrow('nextSlotPosition must be an integer >= 1');
+      });
+
+      it('validates loopOrder as null or a non-empty array of distinct positive integers', () => {
+        const channel = new Channel('Rock');
+        channel.loopOrder = [3, 1, 2];
+        expect(channel.loopOrder).toEqual([3, 1, 2]);
+
+        const input = [2, 1];
+        channel.loopOrder = input;
+        input.push(99);
+        expect(channel.loopOrder).toEqual([2, 1]);
+        expect(Object.isFrozen(channel.loopOrder)).toBe(true);
+        const leaked = channel.loopOrder as number[];
+        expect(() => leaked.push(4)).toThrow();
+
+        channel.loopOrder = null;
+        expect(channel.loopOrder).toBeNull();
+
+        expect(() => {
+          channel.loopOrder = [];
+        }).toThrow('loopOrder must be a non-empty array of positive integers');
+        expect(() => {
+          channel.loopOrder = [1, 0];
+        }).toThrow('loopOrder must be a non-empty array of positive integers');
+        expect(() => {
+          channel.loopOrder = [1, 1.5];
+        }).toThrow('loopOrder must be a non-empty array of positive integers');
+        expect(() => {
+          channel.loopOrder = [1, 1];
+        }).toThrow('loopOrder must contain distinct slot positions');
+      });
+
+      it('trims optional claim and voice ids and rejects blank strings', () => {
+        const channel = new Channel('Rock');
+        channel.storyClaimId = '  claim-1  ';
+        expect(channel.storyClaimId).toBe('claim-1');
+        channel.storyClaimId = null;
+        expect(channel.storyClaimId).toBeNull();
+
+        channel.reporterVoiceId = '  voice-1  ';
+        expect(channel.reporterVoiceId).toBe('voice-1');
+        channel.reporterVoiceId = null;
+        expect(channel.reporterVoiceId).toBeNull();
+
+        expect(() => {
+          channel.storyClaimId = '   ';
+        }).toThrow('storyClaimId must be a non-empty string or null');
+        expect(() => {
+          channel.reporterVoiceId = '   ';
+        }).toThrow('reporterVoiceId must be a non-empty string or null');
+      });
+
+      it('clones story claim and retry dates defensively', () => {
+        const channel = new Channel('Rock');
+        const claimedAt = new Date('2026-12-17T10:00:00.000Z');
+        const retryAt = new Date('2026-12-17T10:05:00.000Z');
+        channel.storyClaimedAt = claimedAt;
+        channel.storyRetryAt = retryAt;
+        claimedAt.setTime(0);
+        retryAt.setTime(0);
+
+        expect(channel.storyClaimedAt?.toISOString()).toBe(
+          '2026-12-17T10:00:00.000Z',
+        );
+        expect(channel.storyRetryAt?.toISOString()).toBe(
+          '2026-12-17T10:05:00.000Z',
+        );
+
+        const leaked = channel.storyClaimedAt;
+        leaked?.setTime(0);
+        expect(channel.storyClaimedAt?.toISOString()).toBe(
+          '2026-12-17T10:00:00.000Z',
+        );
+
+        expect(() => {
+          channel.storyClaimedAt = new Date('invalid');
+        }).toThrow('storyClaimedAt must be a valid Date or null');
+        expect(() => {
+          channel.storyRetryAt = new Date('invalid');
+        }).toThrow('storyRetryAt must be a valid Date or null');
+
+        channel.storyClaimedAt = null;
+        channel.storyRetryAt = null;
+        expect(channel.storyClaimedAt).toBeNull();
+        expect(channel.storyRetryAt).toBeNull();
+      });
+    });
+
     it('throws error when setting invalid Date on playheadStartedAt or lastActiveAt', () => {
       const channel = new Channel();
       expect(() => {

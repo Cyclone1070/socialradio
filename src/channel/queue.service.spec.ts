@@ -1348,6 +1348,7 @@ function build(options: {
     scrapeSubreddit: jest.fn().mockResolvedValue(undefined),
     getPostData: jest.fn(),
     getSubredditByName: jest.fn(),
+    ensureCollected: jest.fn(),
     listSources: jest.fn(),
     validateSources: jest.fn(),
   };

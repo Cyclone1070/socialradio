@@ -2034,6 +2034,102 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "next_slot_position": {
+          "name": "next_slot_position",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "1",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "loop_order": {
+          "name": "loop_order",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
+        "story_claim_id": {
+          "name": "story_claim_id",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "story_claimed_at": {
+          "name": "story_claimed_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "story_retry_at": {
+          "name": "story_retry_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "reporter_voice_id": {
+          "name": "reporter_voice_id",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamptz",
@@ -2100,6 +2196,16 @@
           "name": "channel_play_order_positive",
           "expression": "current_play_order is null or current_play_order >= 1",
           "definition": "check ((current_play_order is null or current_play_order >= 1))"
+        },
+        {
+          "name": "channel_next_slot_position_positive",
+          "expression": "next_slot_position >= 1",
+          "definition": "check ((next_slot_position >= 1))"
+        },
+        {
+          "name": "channel_loop_order_check",
+          "expression": "loop_order is null or (jsonb_typeof(loop_order) = 'array' and jsonb_array_length(loop_order) > 0 and loop_order::text ~ '^\\[[1-9][0-9]*(, [1-9][0-9]*)*\\]$')",
+          "definition": "check ((loop_order is null or (jsonb_typeof(loop_order) = 'array' and jsonb_array_length(loop_order) > 0 and loop_order::text ~ '^\\[[1-9][0-9]*(, [1-9][0-9]*)*\\]$')))"
         }
       ],
       "foreignKeys": {
@@ -2129,6 +2235,448 @@
           "deleteRule": "set null",
           "updateRule": "cascade",
           "deferMode": "deferred"
+        }
+      },
+      "nativeEnums": {}
+    },
+    {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "gen_random_uuid()",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "channel_id": {
+          "name": "channel_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "position": {
+          "name": "position",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "duration_seconds": {
+          "name": "duration_seconds",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "story_count": {
+          "name": "story_count",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "1",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "focus": {
+          "name": "focus",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "allow_field_reporter": {
+          "name": "allow_field_reporter",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "max_items_per_source": {
+          "name": "max_items_per_source",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": "now()",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": "now()",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        }
+      },
+      "name": "slot",
+      "schema": "public",
+      "indexes": [
+        {
+          "keyName": "slot_channel_id_index",
+          "columnNames": [
+            "channel_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false
+        },
+        {
+          "keyName": "slot_channel_id_position_unique",
+          "columnNames": [
+            "channel_id",
+            "position"
+          ],
+          "composite": true,
+          "constraint": true,
+          "primary": false,
+          "unique": true
+        },
+        {
+          "keyName": "slot_pkey",
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "slot_kind_check",
+          "expression": "kind in ('call_in', 'news_roundup')",
+          "definition": "check ((kind in ('call_in', 'news_roundup')))"
+        },
+        {
+          "name": "slot_position_positive",
+          "expression": "position >= 1",
+          "definition": "check ((position >= 1))"
+        },
+        {
+          "name": "slot_duration_bounds",
+          "expression": "duration_seconds > 0 and duration_seconds <= 7200",
+          "definition": "check ((duration_seconds > 0 and duration_seconds <= 7200))"
+        },
+        {
+          "name": "slot_story_count_bounds",
+          "expression": "story_count >= 1 and story_count <= 5",
+          "definition": "check ((story_count >= 1 and story_count <= 5))"
+        },
+        {
+          "name": "slot_call_in_settings_check",
+          "expression": "kind != 'call_in' or (story_count = 1 and allow_field_reporter = false)",
+          "definition": "check ((kind != 'call_in' or (story_count = 1 and allow_field_reporter = false)))"
+        },
+        {
+          "name": "slot_max_items_per_source_check",
+          "expression": "max_items_per_source is null or max_items_per_source >= 1",
+          "definition": "check ((max_items_per_source is null or max_items_per_source >= 1))"
+        }
+      ],
+      "foreignKeys": {
+        "slot_channel_id_foreign": {
+          "constraintName": "slot_channel_id_foreign",
+          "columnNames": [
+            "channel_id"
+          ],
+          "localTableName": "public.slot",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.channel",
+          "deleteRule": "cascade",
+          "updateRule": "cascade"
+        }
+      },
+      "nativeEnums": {}
+    },
+    {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "gen_random_uuid()",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "slot_id": {
+          "name": "slot_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "source_kind": {
+          "name": "source_kind",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "reddit_source_id": {
+          "name": "reddit_source_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "rss_feed_id": {
+          "name": "rss_feed_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "name": "slot_source",
+      "schema": "public",
+      "indexes": [
+        {
+          "keyName": "slot_source_slot_id_reddit_source_id_unique",
+          "columnNames": [
+            "slot_id",
+            "reddit_source_id"
+          ],
+          "composite": true,
+          "constraint": true,
+          "primary": false,
+          "unique": true
+        },
+        {
+          "keyName": "slot_source_slot_id_rss_feed_id_unique",
+          "columnNames": [
+            "slot_id",
+            "rss_feed_id"
+          ],
+          "composite": true,
+          "constraint": true,
+          "primary": false,
+          "unique": true
+        },
+        {
+          "keyName": "slot_source_pkey",
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "slot_source_kind_check",
+          "expression": "source_kind in ('reddit', 'rss')",
+          "definition": "check ((source_kind in ('reddit', 'rss')))"
+        },
+        {
+          "name": "slot_source_exactly_one_source_check",
+          "expression": "(reddit_source_id is null) <> (rss_feed_id is null)",
+          "definition": "check (((reddit_source_id is null) <> (rss_feed_id is null)))"
+        },
+        {
+          "name": "slot_source_kind_match_check",
+          "expression": "(source_kind = 'reddit' and reddit_source_id is not null) or (source_kind = 'rss' and rss_feed_id is not null)",
+          "definition": "check (((source_kind = 'reddit' and reddit_source_id is not null) or (source_kind = 'rss' and rss_feed_id is not null)))"
+        }
+      ],
+      "foreignKeys": {
+        "slot_source_slot_id_foreign": {
+          "constraintName": "slot_source_slot_id_foreign",
+          "columnNames": [
+            "slot_id"
+          ],
+          "localTableName": "public.slot_source",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.slot",
+          "deleteRule": "cascade",
+          "updateRule": "cascade"
+        },
+        "slot_source_reddit_source_id_foreign": {
+          "constraintName": "slot_source_reddit_source_id_foreign",
+          "columnNames": [
+            "reddit_source_id"
+          ],
+          "localTableName": "public.slot_source",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.subreddit",
+          "deleteRule": "restrict",
+          "updateRule": "cascade"
+        },
+        "slot_source_rss_feed_id_foreign": {
+          "constraintName": "slot_source_rss_feed_id_foreign",
+          "columnNames": [
+            "rss_feed_id"
+          ],
+          "localTableName": "public.slot_source",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.rss_feed",
+          "deleteRule": "restrict",
+          "updateRule": "cascade"
         }
       },
       "nativeEnums": {}

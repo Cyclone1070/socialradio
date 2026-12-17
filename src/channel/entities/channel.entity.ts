@@ -9,6 +9,14 @@ export interface PostRef {
   id: string;
 }
 
+function copyNullableDate(value: Date | null, name: string): Date | null {
+  if (value === null) return null;
+  if (!(value instanceof Date) || isNaN(value.getTime())) {
+    throw new Error(`${name} must be a valid Date or null`);
+  }
+  return new Date(value.getTime());
+}
+
 export class Channel {
   private _id!: string;
   private _name!: string;
@@ -20,6 +28,12 @@ export class Channel {
   private _lastActiveAt: Date | null = null;
   private _bufferClaimId: string | null = null;
   private _bufferClaimedAt: Date | null = null;
+  private _nextSlotPosition = 1;
+  private _loopOrder: number[] | null = null;
+  private _storyClaimId: string | null = null;
+  private _storyClaimedAt: Date | null = null;
+  private _storyRetryAt: Date | null = null;
+  private _reporterVoiceId: string | null = null;
   private _subreddits = new Collection<SubredditRef>(this);
   private _completedPosts = new Collection<PostRef>(this);
   private _createdAt!: Date;
@@ -179,6 +193,95 @@ export class Channel {
     } else {
       this._bufferClaimedAt = null;
     }
+  }
+
+  get nextSlotPosition(): number {
+    return this._nextSlotPosition;
+  }
+
+  set nextSlotPosition(value: number) {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error('nextSlotPosition must be an integer >= 1');
+    }
+    this._nextSlotPosition = value;
+  }
+
+  get loopOrder(): readonly number[] | null {
+    return this._loopOrder ? Object.freeze([...this._loopOrder]) : null;
+  }
+
+  set loopOrder(value: readonly number[] | null) {
+    if (value === null || value === undefined) {
+      this._loopOrder = null;
+      return;
+    }
+    if (
+      !Array.isArray(value) ||
+      value.length === 0 ||
+      value.some((position) => !Number.isInteger(position) || position < 1)
+    ) {
+      throw new Error(
+        'loopOrder must be a non-empty array of positive integers',
+      );
+    }
+    if (new Set(value).size !== value.length) {
+      throw new Error('loopOrder must contain distinct slot positions');
+    }
+    const copy: number[] = [];
+    for (const position of value as readonly number[]) {
+      copy.push(position);
+    }
+    this._loopOrder = copy;
+  }
+
+  get storyClaimId(): string | null {
+    return this._storyClaimId;
+  }
+
+  set storyClaimId(value: string | null) {
+    if (value === null || value === undefined) {
+      this._storyClaimId = null;
+      return;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+      throw new Error('storyClaimId must be a non-empty string or null');
+    }
+    this._storyClaimId = trimmed;
+  }
+
+  get storyClaimedAt(): Date | null {
+    return this._storyClaimedAt
+      ? new Date(this._storyClaimedAt.getTime())
+      : null;
+  }
+
+  set storyClaimedAt(value: Date | null) {
+    this._storyClaimedAt = copyNullableDate(value, 'storyClaimedAt');
+  }
+
+  get storyRetryAt(): Date | null {
+    return this._storyRetryAt ? new Date(this._storyRetryAt.getTime()) : null;
+  }
+
+  set storyRetryAt(value: Date | null) {
+    this._storyRetryAt = copyNullableDate(value, 'storyRetryAt');
+  }
+
+  get reporterVoiceId(): string | null {
+    return this._reporterVoiceId;
+  }
+
+  set reporterVoiceId(value: string | null) {
+    if (value === null || value === undefined) {
+      this._reporterVoiceId = null;
+      return;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+      throw new Error('reporterVoiceId must be a non-empty string or null');
+    }
+    this._reporterVoiceId = trimmed;
   }
 
   get subreddits(): Collection<SubredditRef> {

@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityRepository, EntityManager } from '@mikro-orm/postgresql';
 import { Channel, SubredditRef } from './entities/channel.entity';
@@ -8,6 +13,23 @@ import { ConfigureChannelDto } from './dto/configure-channel.dto';
 import { ChannelResponseDto } from './dto/channel-response.dto';
 import { ContentContract } from '../content/content.contract';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
+
+export interface ChannelActor {
+  id: string;
+  role?: string;
+}
+
+export function assertChannelOwner(
+  ownerId: string | null,
+  actor: ChannelActor,
+): void {
+  if (!actor || !actor.id) {
+    throw new UnauthorizedException('Unauthorized');
+  }
+  if (ownerId !== actor.id && actor.role !== 'admin') {
+    throw new ForbiddenException('Forbidden');
+  }
+}
 
 @Injectable()
 export class ChannelService {
@@ -40,9 +62,22 @@ export class ChannelService {
     };
   }
 
+  async assertChannelAccess(
+    channelId: string,
+    actor: ChannelActor,
+  ): Promise<Channel> {
+    const channel = await this.channelRepo.findOne({ id: channelId });
+    if (!channel) {
+      throw new NotFoundException('Channel not found');
+    }
+    assertChannelOwner(channel.ownerId, actor);
+    return channel;
+  }
+
   async subscribeToSubreddit(
     channelId: string,
     subredditName: string,
+    actor: ChannelActor,
   ): Promise<void> {
     const channel = await this.channelRepo.findOne(
       { id: channelId },
@@ -51,6 +86,7 @@ export class ChannelService {
     if (!channel) {
       throw new NotFoundException('Channel not found');
     }
+    assertChannelOwner(channel.ownerId, actor);
 
     const normalizedName = subredditName.trim().toLowerCase();
     let subreddit =
@@ -90,6 +126,7 @@ export class ChannelService {
   async unsubscribeFromSubreddit(
     channelId: string,
     subredditName: string,
+    actor: ChannelActor,
   ): Promise<void> {
     const normalizedName = subredditName.trim().toLowerCase();
     const subreddit =
@@ -105,6 +142,7 @@ export class ChannelService {
     if (!channel) {
       throw new NotFoundException('Channel not found');
     }
+    assertChannelOwner(channel.ownerId, actor);
 
     const subreddits = channel.subreddits.getItems();
     const existing = subreddits.find(
