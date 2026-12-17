@@ -5,6 +5,9 @@ import { Channel } from '../../channel/entities/channel.entity';
 import { MusicSegment } from '../../channel/entities/segment.entity';
 import { Comment } from '../../content/entities/comment.entity';
 import { Post } from '../../content/entities/post.entity';
+import { RssFeed } from '../../content/entities/rss-feed.entity';
+import { Article } from '../../content/entities/article.entity';
+import { ArticleSource } from '../../content/entities/article-source.entity';
 import { MusicTrack } from '../../media/entities/music-track.entity';
 
 const when = new Date('2026-01-01T00:00:00.000Z');
@@ -78,6 +81,48 @@ describe('Database mapping round trips', () => {
     expect(channel.currentSegmentId).toBe(
       '44444444-4444-4444-4444-444444444444',
     );
+  });
+
+  it('maps RSS rows with nullable metadata and scalar provenance keys', () => {
+    const feed = fork().map(RssFeed, {
+      id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      name: 'Example News',
+      url: 'https://example.com/feed.xml',
+      last_fetched_at: when,
+      fetch_started_at: when,
+      fetch_cooldown_until: when,
+      fetch_claim_id: 'claim-1',
+      etag: '"etag-1"',
+      last_modified: 'Wed, 17 Dec 2026 10:00:00 GMT',
+      created_at: when,
+    });
+    const article = fork().map(Article, {
+      id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      canonical_url: 'https://example.com/story',
+      title: 'Story',
+      summary: 'Summary',
+      content: null,
+      publication_name: 'Example News',
+      author: null,
+      published_at: when,
+      first_seen_at: when,
+    });
+    const source = fork().map(ArticleSource, {
+      id: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+      article_id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      rss_feed_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      guid: 'story-1',
+      original_url: 'https://example.com/story',
+      fetched_at: when,
+    });
+
+    expect(feed.etag).toBe('"etag-1"');
+    expect(feed.lastFetchedAt).toEqual(when);
+    expect(article.content).toBeNull();
+    expect(article.firstSeenAt).toEqual(when);
+    expect(source.articleId).toBe('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+    expect(source.rssFeedId).toBe('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+    expect(source.fetchedAt).toEqual(when);
   });
 
   it('saves parent keys for newly created entities', () => {

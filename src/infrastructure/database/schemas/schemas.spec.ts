@@ -4,7 +4,13 @@ import {
   BreakLinerSegmentSchema,
 } from './channel.schema';
 import { MusicTrackSchema, JingleSchema } from './media.schema';
-import { ScrapeJobSchema, SubredditSchema } from './content.schema';
+import {
+  ArticleSchema,
+  ArticleSourceSchema,
+  RssFeedSchema,
+  ScrapeJobSchema,
+  SubredditSchema,
+} from './content.schema';
 import { UserSchema } from './user.schema';
 import * as allSchemas from './index';
 
@@ -190,6 +196,73 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(prop.accessor).toBe('_passwordHash');
       expect(prop).toMatchObject({ fieldName: 'password_hash' });
       expect(prop.hidden).toBe(true);
+    });
+  });
+
+  describe('RSS source, article and provenance schemas', () => {
+    it('validates feed identity, keeps fetch metadata nullable and indexes cooldown', () => {
+      const checkNames = (RssFeedSchema.meta.checks ?? []).map((c) => c.name);
+      expect(checkNames).toContain('rss_feed_name_not_empty');
+      expect(checkNames).toContain('rss_feed_url_not_empty');
+      expect(RssFeedSchema.meta.properties.url.unique).toBe(true);
+      expect(RssFeedSchema.meta.properties.name.accessor).toBe(true);
+      expect(RssFeedSchema.meta.properties.etag.nullable).toBe(true);
+      expect(RssFeedSchema.meta.properties.lastModified.nullable).toBe(true);
+      expect(RssFeedSchema.meta.properties.lastFetchedAt.accessor).toBe(true);
+      const indexes = RssFeedSchema.meta.indexes ?? [];
+      expect(
+        indexes.some((index) =>
+          (Array.isArray(index.properties)
+            ? index.properties
+            : [index.properties]
+          ).includes('fetchCooldownUntil'),
+        ),
+      ).toBe(true);
+    });
+
+    it('makes canonical URLs unique and keeps article content optional', () => {
+      expect(ArticleSchema.meta.properties.canonicalUrl.unique).toBe(true);
+      expect(ArticleSchema.meta.properties.content.nullable).toBe(true);
+      expect(ArticleSchema.meta.properties.author.nullable).toBe(true);
+      expect(ArticleSchema.meta.properties.publishedAt.accessor).toBe(true);
+      expect(ArticleSchema.meta.properties.firstSeenAt.accessor).toBe(true);
+      const indexes = ArticleSchema.meta.indexes ?? [];
+      expect(
+        indexes.some((index) =>
+          (Array.isArray(index.properties)
+            ? index.properties
+            : [index.properties]
+          ).includes('publishedAt'),
+        ),
+      ).toBe(true);
+    });
+
+    it('links article provenance to both parents and dedupes both views', () => {
+      const props = ArticleSourceSchema.meta.properties;
+      expect(props.articleId.kind).toBe('m:1');
+      expect(props.articleId.mapToPk).toBe(true);
+      expect(props.articleId.deleteRule).toBe('cascade');
+      expect(props.rssFeedId.kind).toBe('m:1');
+      expect(props.rssFeedId.mapToPk).toBe(true);
+      expect(props.rssFeedId.deleteRule).toBe('cascade');
+      expect(props.guid.accessor).toBe(true);
+      expect(props.originalUrl.accessor).toBe(true);
+      const uniqueSets = (ArticleSourceSchema.meta.uniques ?? []).map(
+        (unique) =>
+          Array.isArray(unique.properties)
+            ? unique.properties
+            : [unique.properties],
+      );
+      expect(
+        uniqueSets.some(
+          (set) => set.includes('rssFeedId') && set.includes('guid'),
+        ),
+      ).toBe(true);
+      expect(
+        uniqueSets.some(
+          (set) => set.includes('articleId') && set.includes('rssFeedId'),
+        ),
+      ).toBe(true);
     });
   });
 });

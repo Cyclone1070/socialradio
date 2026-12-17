@@ -3,6 +3,9 @@ import { Subreddit } from '../../../content/entities/subreddit.entity';
 import { Post } from '../../../content/entities/post.entity';
 import { Comment } from '../../../content/entities/comment.entity';
 import { ScrapeJobRecord } from '../../../content/entities/scrape-job.entity';
+import { RssFeed } from '../../../content/entities/rss-feed.entity';
+import { Article } from '../../../content/entities/article.entity';
+import { ArticleSource } from '../../../content/entities/article-source.entity';
 
 export const SubredditSchema = new EntitySchema<Subreddit>({
   class: Subreddit,
@@ -151,4 +154,105 @@ export const ScrapeJobSchema = new EntitySchema<ScrapeJobRecord>({
     { properties: ['state', 'runAt'] },
     { properties: ['leasedUntil'] },
   ],
+});
+
+export const RssFeedSchema = new EntitySchema<RssFeed>({
+  class: RssFeed,
+  tableName: 'rss_feed',
+  properties: {
+    id: {
+      type: 'uuid',
+      primary: true,
+      defaultRaw: 'gen_random_uuid()',
+      accessor: true,
+    },
+    name: { type: 'string', length: 255, accessor: true },
+    url: {
+      type: 'string',
+      length: 2048,
+      unique: true,
+      accessor: true,
+    },
+    lastFetchedAt: { type: 'Date', nullable: true, accessor: true },
+    fetchStartedAt: { type: 'Date', nullable: true, accessor: true },
+    fetchCooldownUntil: { type: 'Date', nullable: true, accessor: true },
+    fetchClaimId: { type: 'string', nullable: true, accessor: true },
+    etag: { type: 'string', length: 1024, nullable: true, accessor: true },
+    lastModified: { type: 'string', nullable: true, accessor: true },
+    createdAt: {
+      type: 'Date',
+      defaultRaw: 'now()',
+      accessor: true,
+    },
+  },
+  indexes: [{ properties: ['fetchCooldownUntil'] }],
+  checks: [
+    { name: 'rss_feed_name_not_empty', expression: 'length(trim(name)) > 0' },
+    { name: 'rss_feed_url_not_empty', expression: 'length(trim(url)) > 0' },
+  ],
+});
+
+export const ArticleSchema = new EntitySchema<Article>({
+  class: Article,
+  tableName: 'article',
+  properties: {
+    id: {
+      type: 'uuid',
+      primary: true,
+      defaultRaw: 'gen_random_uuid()',
+      accessor: true,
+    },
+    canonicalUrl: { type: 'text', unique: true, accessor: true },
+    title: { type: 'text', accessor: true },
+    summary: { type: 'text', accessor: true },
+    content: { type: 'text', nullable: true, accessor: true },
+    publicationName: { type: 'string', length: 255, accessor: true },
+    author: { type: 'string', length: 255, nullable: true, accessor: true },
+    publishedAt: { type: 'Date', accessor: true },
+    firstSeenAt: {
+      type: 'Date',
+      defaultRaw: 'now()',
+      accessor: true,
+    },
+  },
+  indexes: [{ properties: ['publishedAt'] }],
+});
+
+export const ArticleSourceSchema = new EntitySchema<ArticleSource>({
+  class: ArticleSource,
+  tableName: 'article_source',
+  properties: {
+    id: {
+      type: 'uuid',
+      primary: true,
+      defaultRaw: 'gen_random_uuid()',
+      accessor: true,
+    },
+    articleId: {
+      kind: 'm:1',
+      entity: () => Article,
+      joinColumn: 'article_id',
+      mapToPk: true,
+      deleteRule: 'cascade',
+    },
+    rssFeedId: {
+      kind: 'm:1',
+      entity: () => RssFeed,
+      joinColumn: 'rss_feed_id',
+      mapToPk: true,
+      deleteRule: 'cascade',
+    },
+    guid: { type: 'string', length: 1024, accessor: true },
+    originalUrl: { type: 'text', accessor: true },
+    fetchedAt: {
+      type: 'Date',
+      defaultRaw: 'now()',
+      accessor: true,
+    },
+  },
+  uniques: [
+    { properties: ['rssFeedId', 'guid'] },
+    { properties: ['articleId', 'rssFeedId'] },
+  ],
+  indexes: [{ properties: ['rssFeedId'] }],
 });

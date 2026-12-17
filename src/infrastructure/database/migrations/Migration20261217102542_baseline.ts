@@ -1,7 +1,17 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261216120635_baseline extends Migration {
+export class Migration20261217102542_baseline extends Migration {
   override async up(): Promise<void> {
+    this.addSql(
+      `create table "article" ("id" uuid not null default gen_random_uuid(), "canonical_url" text not null, "title" text not null, "summary" text not null, "content" text null, "publication_name" varchar(255) not null, "author" varchar(255) null, "published_at" timestamptz not null, "first_seen_at" timestamptz not null default now(), constraint "article_pkey" primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "article" add constraint "article_canonical_url_unique" unique ("canonical_url");`,
+    );
+    this.addSql(
+      `create index "article_published_at_index" on "article" ("published_at");`,
+    );
+
     this.addSql(
       `create table "break_liner" ("id" uuid not null default gen_random_uuid(), "text" varchar(255) not null, "file_path" varchar(255) not null, "duration_seconds" real not null, "created_at" timestamptz not null default now(), constraint "break_liner_pkey" primary key ("id"), constraint break_liner_duration_positive check (duration_seconds > 0));`,
     );
@@ -21,6 +31,29 @@ export class Migration20261216120635_baseline extends Migration {
     );
     this.addSql(
       `alter table "music_track" add constraint "music_track_file_path_unique" unique ("file_path");`,
+    );
+
+    this.addSql(
+      `create table "rss_feed" ("id" uuid not null default gen_random_uuid(), "name" varchar(255) not null, "url" varchar(2048) not null, "last_fetched_at" timestamptz null, "fetch_started_at" timestamptz null, "fetch_cooldown_until" timestamptz null, "fetch_claim_id" varchar(255) null, "etag" varchar(1024) null, "last_modified" varchar(255) null, "created_at" timestamptz not null default now(), constraint "rss_feed_pkey" primary key ("id"), constraint rss_feed_name_not_empty check (length(trim(name)) > 0), constraint rss_feed_url_not_empty check (length(trim(url)) > 0));`,
+    );
+    this.addSql(
+      `alter table "rss_feed" add constraint "rss_feed_url_unique" unique ("url");`,
+    );
+    this.addSql(
+      `create index "rss_feed_fetch_cooldown_until_index" on "rss_feed" ("fetch_cooldown_until");`,
+    );
+
+    this.addSql(
+      `create table "article_source" ("id" uuid not null default gen_random_uuid(), "article_id" uuid not null, "rss_feed_id" uuid not null, "guid" varchar(1024) not null, "original_url" text not null, "fetched_at" timestamptz not null default now(), constraint "article_source_pkey" primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "article_source_rss_feed_id_index" on "article_source" ("rss_feed_id");`,
+    );
+    this.addSql(
+      `alter table "article_source" add constraint "article_source_rss_feed_id_guid_unique" unique ("rss_feed_id", "guid");`,
+    );
+    this.addSql(
+      `alter table "article_source" add constraint "article_source_article_id_rss_feed_id_unique" unique ("article_id", "rss_feed_id");`,
     );
 
     this.addSql(
@@ -103,6 +136,13 @@ export class Migration20261216120635_baseline extends Migration {
     );
 
     this.addSql(
+      `alter table "article_source" add constraint "article_source_article_id_foreign" foreign key ("article_id") references "article" ("id") on update cascade on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "article_source" add constraint "article_source_rss_feed_id_foreign" foreign key ("rss_feed_id") references "rss_feed" ("id") on update cascade on delete cascade;`,
+    );
+
+    this.addSql(
       `alter table "post" add constraint "post_subreddit_id_foreign" foreign key ("subreddit_id") references "subreddit" ("id") on update cascade on delete cascade;`,
     );
 
@@ -134,67 +174,5 @@ export class Migration20261216120635_baseline extends Migration {
     this.addSql(
       `alter table "channel_post_progress" add constraint "channel_post_progress_post_id_foreign" foreign key ("post_id") references "post" ("id") on update cascade on delete cascade;`,
     );
-  }
-
-  override async down(): Promise<void> {
-    this.addSql(
-      `alter table "post" drop constraint "post_subreddit_id_foreign";`,
-    );
-
-    this.addSql(
-      `alter table "channel_subreddit" drop constraint "channel_subreddit_subreddit_id_foreign";`,
-    );
-
-    this.addSql(
-      `alter table "comment" drop constraint "comment_post_id_foreign";`,
-    );
-
-    this.addSql(
-      `alter table "channel_post_progress" drop constraint "channel_post_progress_post_id_foreign";`,
-    );
-
-    this.addSql(
-      `alter table "channel" drop constraint "channel_owner_id_foreign";`,
-    );
-
-    this.addSql(
-      `alter table "segment" drop constraint "segment_channel_id_foreign";`,
-    );
-
-    this.addSql(
-      `alter table "channel_subreddit" drop constraint "channel_subreddit_channel_id_foreign";`,
-    );
-
-    this.addSql(
-      `alter table "channel_post_progress" drop constraint "channel_post_progress_channel_id_foreign";`,
-    );
-
-    this.addSql(
-      `alter table "channel" drop constraint "channel_current_segment_id_foreign";`,
-    );
-
-    this.addSql(`drop table if exists "break_liner" cascade;`);
-
-    this.addSql(`drop table if exists "jingle" cascade;`);
-
-    this.addSql(`drop table if exists "music_track" cascade;`);
-
-    this.addSql(`drop table if exists "scrape_job" cascade;`);
-
-    this.addSql(`drop table if exists "subreddit" cascade;`);
-
-    this.addSql(`drop table if exists "post" cascade;`);
-
-    this.addSql(`drop table if exists "comment" cascade;`);
-
-    this.addSql(`drop table if exists "user" cascade;`);
-
-    this.addSql(`drop table if exists "channel" cascade;`);
-
-    this.addSql(`drop table if exists "segment" cascade;`);
-
-    this.addSql(`drop table if exists "channel_subreddit" cascade;`);
-
-    this.addSql(`drop table if exists "channel_post_progress" cascade;`);
   }
 }
