@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { LlmService } from './llm.service';
+import { LlmService } from '../infrastructure/llm/llm.service';
 import { ScriptContract } from './script.contract';
 import { PostData, CommentData } from '../content/types/post.types';
 import { ScriptData, ScriptRejection, ScriptTurn } from './types/script.types';

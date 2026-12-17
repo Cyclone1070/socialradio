@@ -1,13 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { LlmModule } from '../infrastructure/llm/llm.module';
 import { ScriptService } from './script.service';
-import { LlmService } from './llm.service';
 import { ScriptContract } from './script.contract';
 
 @Module({
-  imports: [ConfigModule],
+  imports: [LlmModule],
   providers: [
-    LlmService,
     ScriptService,
     {
       provide: ScriptContract,
