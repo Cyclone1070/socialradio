@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import {
   EntityRepository,
@@ -15,7 +15,10 @@ import {
 } from '../infrastructure/database/schemas/content.schema';
 import { RedditScraperService } from './reddit-scraper.service';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
-import { isUniqueViolation } from '../infrastructure/database/errors';
+import {
+  isForeignKeyViolation,
+  isUniqueViolation,
+} from '../infrastructure/database/errors';
 import { ClaimLease, ClaimStore } from '../infrastructure/lease/claim-lease';
 import type { CommentSort } from './types/subreddit.types';
 import { redditPostRemovalReason } from './reddit-post-gate';
@@ -75,8 +78,30 @@ export class ScraperService {
   private readonly logger = createServiceLogger(ScraperService.name);
 
   /** Creates the subreddit row without scraping, for callers that need the id. */
-  async ensureSubreddit(subredditName: string): Promise<void> {
-    await this.findOrCreateSubreddit(subredditName);
+  async ensureSubreddit(subredditName: string): Promise<Subreddit> {
+    return this.findOrCreateSubreddit(subredditName);
+  }
+
+  /**
+   * Removes a source. Posts and comments cascade with the row; a slot that still
+   * points at it makes the database refuse the delete and is reported as 409.
+   */
+  async deleteSubreddit(subredditName: string): Promise<boolean> {
+    const seed = new Subreddit();
+    seed.name = subredditName;
+    const subreddit = await this.subredditRepo.findOne({ name: seed.name });
+    if (!subreddit) return false;
+    try {
+      await this.subredditRepo.nativeDelete({ id: subreddit.id });
+    } catch (err: unknown) {
+      if (isForeignKeyViolation(err)) {
+        throw new ConflictException(
+          'Subreddit is attached to a line-up slot; remove it from the line-up first',
+        );
+      }
+      throw err;
+    }
+    return true;
   }
 
   /**

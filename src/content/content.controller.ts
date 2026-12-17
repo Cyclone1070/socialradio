@@ -6,6 +6,7 @@ import {
   Delete,
   Body,
   Param,
+  BadRequestException,
   NotFoundException,
   UseGuards,
 } from '@nestjs/common';
@@ -23,6 +24,7 @@ import { JwtAuthGuard, RolesGuard, Roles } from '../infrastructure/auth';
 import { ScrapeSubredditDto } from './dto/scrape-subreddit.dto';
 import { UpdateSubredditDto } from './dto/update-subreddit.dto';
 import { CreateRssFeedDto } from './dto/create-rss-feed.dto';
+import { CreateSubredditDto } from './dto/create-subreddit.dto';
 import { UpdateRssFeedDto } from './dto/update-rss-feed.dto';
 import {
   RssFeedResponseDto,
@@ -96,6 +98,29 @@ export class ContentController {
       });
     }
     return result;
+  }
+
+  @Post('subreddits')
+  async createSubreddit(
+    @Body() dto: CreateSubredditDto,
+  ): Promise<{ id: string; name: string; jobId: string }> {
+    const name = dto.name?.trim().toLowerCase();
+    if (!name) throw new BadRequestException('subreddit name is required');
+    const valid = await this.scraperService.validateSubreddit(name);
+    if (!valid) throw new BadRequestException('subreddit not found');
+    const subreddit = await this.scraperService.ensureSubreddit(name);
+    const job = await this.scrapeQueue.enqueue(subreddit.name);
+    return { id: subreddit.id, name: subreddit.name, jobId: job.id };
+  }
+
+  @Delete('subreddits/:subredditName')
+  async deleteSubreddit(
+    @Param('subredditName') subredditName: string,
+  ): Promise<void> {
+    const normalizedName = subredditName?.trim().toLowerCase();
+    if (!normalizedName) throw new NotFoundException('subreddit not found');
+    const removed = await this.scraperService.deleteSubreddit(normalizedName);
+    if (!removed) throw new NotFoundException('subreddit not found');
   }
 
   @Patch('subreddits/:subredditName')

@@ -7,20 +7,30 @@ import { Comment } from './entities/comment.entity';
 import { RssFeed } from './entities/rss-feed.entity';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
+import { RssCollectorService } from './rss-collector.service';
 
 describe('ContentService', () => {
-  const subredditRepo = { findAll: jest.fn(), find: jest.fn() };
+  const subredditRepo = {
+    findAll: jest.fn(),
+    find: jest.fn(),
+    findOne: jest.fn(),
+  };
   const postRepo = {} as EntityRepository<Post>;
   const commentRepo = {} as EntityRepository<Comment>;
   const rssFeedRepo = { findAll: jest.fn(), find: jest.fn() };
   const scraper = { ensureSubreddit: jest.fn() };
   const queue = { enqueue: jest.fn() };
+  const rssCollector = { collectFeed: jest.fn() };
   let service: ContentService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     scraper.ensureSubreddit.mockResolvedValue(undefined);
     queue.enqueue.mockResolvedValue({ id: 'job-1' });
+    rssCollector.collectFeed.mockResolvedValue({
+      status: 'collected',
+      articlesStored: 0,
+    });
     service = new ContentService(
       subredditRepo as unknown as EntityRepository<Subreddit>,
       postRepo,
@@ -28,6 +38,7 @@ describe('ContentService', () => {
       rssFeedRepo as unknown as EntityRepository<RssFeed>,
       scraper as unknown as ScraperService,
       queue as unknown as ScrapeQueueService,
+      rssCollector as unknown as RssCollectorService,
     );
   });
 
@@ -48,6 +59,42 @@ describe('ContentService', () => {
       'db down',
     );
     expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  describe('ensureCollected', () => {
+    it('enqueues a Reddit source through the scrape path', async () => {
+      subredditRepo.findOne = jest
+        .fn()
+        .mockResolvedValue(new Subreddit('AskReddit', 'sub-1'));
+
+      await expect(
+        service.ensureCollected({ kind: 'reddit', id: 'sub-1' }),
+      ).resolves.toBeUndefined();
+
+      expect(subredditRepo.findOne).toHaveBeenCalledWith({ id: 'sub-1' });
+      expect(scraper.ensureSubreddit).toHaveBeenCalledWith('askreddit');
+      expect(queue.enqueue).toHaveBeenCalledWith('askreddit');
+      expect(rssCollector.collectFeed).not.toHaveBeenCalled();
+    });
+
+    it('collects an RSS source directly', async () => {
+      await expect(
+        service.ensureCollected({ kind: 'rss', id: 'feed-1' }),
+      ).resolves.toBeUndefined();
+
+      expect(rssCollector.collectFeed).toHaveBeenCalledWith('feed-1');
+      expect(subredditRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('rejects a missing Reddit source', async () => {
+      subredditRepo.findOne = jest.fn().mockResolvedValue(null);
+
+      await expect(
+        service.ensureCollected({ kind: 'reddit', id: 'sub-missing' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(scraper.ensureSubreddit).not.toHaveBeenCalled();
+      expect(queue.enqueue).not.toHaveBeenCalled();
+    });
   });
 
   describe('listSources', () => {

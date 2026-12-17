@@ -9,6 +9,7 @@ import {
 } from '../infrastructure/database/schemas/content.schema';
 import { JwtAuthGuard, RolesGuard } from '../infrastructure/auth';
 import { RssFeedService } from './rss-feed.service';
+import { Subreddit } from './entities/subreddit.entity';
 import { RssCollectorService } from './rss-collector.service';
 import { RssFeed } from './entities/rss-feed.entity';
 import { ContentContract } from './content.contract';
@@ -19,6 +20,9 @@ describe('ContentController', () => {
   const mockScraperService = {
     cleanupOldData: jest.fn(),
     setSubredditCommentSort: jest.fn(),
+    validateSubreddit: jest.fn(),
+    ensureSubreddit: jest.fn(),
+    deleteSubreddit: jest.fn(),
   };
 
   const mockScrapeQueue = {
@@ -298,6 +302,66 @@ describe('ContentController', () => {
 
       await expect(controller.deleteRssFeed('feed-1')).resolves.toBeUndefined();
       expect(mockRssFeedService.remove).toHaveBeenCalledWith('feed-1');
+    });
+  });
+
+  describe('createSubreddit', () => {
+    it('validates, creates and enqueues the first scrape', async () => {
+      const created = new Subreddit('askreddit', 'sub-1');
+      mockScraperService.validateSubreddit.mockResolvedValue(true);
+      mockScraperService.ensureSubreddit.mockResolvedValue(created);
+      mockScrapeQueue.enqueue.mockResolvedValue({ id: 'job-2' });
+
+      await expect(
+        controller.createSubreddit({ name: 'askreddit' }),
+      ).resolves.toEqual({ id: 'sub-1', name: 'askreddit', jobId: 'job-2' });
+      expect(mockScraperService.validateSubreddit).toHaveBeenCalledWith(
+        'askreddit',
+      );
+      expect(mockScraperService.ensureSubreddit).toHaveBeenCalledWith(
+        'askreddit',
+      );
+      expect(mockScrapeQueue.enqueue).toHaveBeenCalledWith('askreddit');
+    });
+
+    it('rejects a subreddit the fetcher does not recognise without creating it', async () => {
+      mockScraperService.validateSubreddit.mockResolvedValue(false);
+
+      await expect(
+        controller.createSubreddit({ name: 'missing' }),
+      ).rejects.toThrow('subreddit not found');
+      expect(mockScraperService.ensureSubreddit).not.toHaveBeenCalled();
+      expect(mockScrapeQueue.enqueue).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteSubreddit', () => {
+    it('normalizes the name and deletes an existing source', async () => {
+      mockScraperService.deleteSubreddit.mockResolvedValue(true);
+
+      await expect(
+        controller.deleteSubreddit('  AskReddit  '),
+      ).resolves.toBeUndefined();
+      expect(mockScraperService.deleteSubreddit).toHaveBeenCalledWith(
+        'askreddit',
+      );
+    });
+
+    it('is a 404 for an unknown source', async () => {
+      mockScraperService.deleteSubreddit.mockResolvedValue(false);
+
+      await expect(controller.deleteSubreddit('missing')).rejects.toThrow(
+        'subreddit not found',
+      );
+    });
+
+    it('lets a conflict from an attached source surface as 409', async () => {
+      const conflict = new Error('attached to a line-up slot');
+      mockScraperService.deleteSubreddit.mockRejectedValue(conflict);
+
+      await expect(controller.deleteSubreddit('askreddit')).rejects.toBe(
+        conflict,
+      );
     });
   });
 

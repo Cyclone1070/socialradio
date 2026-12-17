@@ -21,6 +21,7 @@ export abstract class ContentContract {
   abstract getSubredditsByIds(ids: string[]): Promise<SubredditData[]>;
   abstract getSubredditByName(name: string): Promise<SubredditData | null>;
   abstract scrapeSubreddit(subredditName: string): Promise<void>;
+  abstract ensureCollected(ref: SourceRef): Promise<void>;
   abstract listSources(): Promise<ContentSource[]>;
   abstract validateSources(
     kind: ContentSlotKind,

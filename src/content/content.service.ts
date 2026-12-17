@@ -13,6 +13,7 @@ import {
 } from '../infrastructure/database/schemas/content.schema';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
+import { RssCollectorService } from './rss-collector.service';
 import { ContentContract } from './content.contract';
 import { PostData, CommentData } from './types/post.types';
 import { SubredditData } from './types/subreddit.types';
@@ -36,6 +37,7 @@ export class ContentService implements ContentContract {
     private readonly rssFeedRepo: EntityRepository<RssFeed>,
     private readonly scraperService: ScraperService,
     private readonly scrapeQueue: ScrapeQueueService,
+    private readonly rssCollector: RssCollectorService,
   ) {}
 
   async getPostData(postId: string): Promise<PostData | null> {
@@ -109,6 +111,16 @@ export class ContentService implements ContentContract {
     // subreddit id immediately, and a duplicate enqueue is deduped anyway.
     await this.scraperService.ensureSubreddit(subredditName);
     await this.scrapeQueue.enqueue(subredditName);
+  }
+
+  async ensureCollected(ref: SourceRef): Promise<void> {
+    if (ref.kind === 'rss') {
+      await this.rssCollector.collectFeed(ref.id);
+      return;
+    }
+    const subreddit = await this.subredditRepo.findOne({ id: ref.id });
+    if (!subreddit) throw new BadRequestException('Source not found');
+    await this.scrapeSubreddit(subreddit.name);
   }
 
   async listSources(): Promise<ContentSource[]> {

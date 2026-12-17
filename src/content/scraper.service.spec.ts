@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@mikro-orm/nestjs';
 import { EntityManager, FilterQuery } from '@mikro-orm/postgresql';
 import { PinoLogger } from 'nestjs-pino';
+import { ConflictException } from '@nestjs/common';
 import {
   ScraperService,
   SCRAPE_WINDOW_MS,
@@ -1526,6 +1527,42 @@ describe('ScraperService', () => {
           err: expect.any(Error) as Error,
         }),
         expect.stringContaining('page fetch'),
+      );
+    });
+  });
+
+  describe('deleteSubreddit', () => {
+    it('deletes an existing source by its normalized name', async () => {
+      mockSubredditRepo.findOne.mockResolvedValue({ id: 'sub-1' });
+      mockSubredditRepo.nativeDelete.mockResolvedValue(1);
+
+      await expect(service.deleteSubreddit('  AskReddit  ')).resolves.toBe(
+        true,
+      );
+
+      expect(mockSubredditRepo.findOne).toHaveBeenCalledWith({
+        name: 'askreddit',
+      });
+      expect(mockSubredditRepo.nativeDelete).toHaveBeenCalledWith({
+        id: 'sub-1',
+      });
+    });
+
+    it('returns false for a source that does not exist', async () => {
+      mockSubredditRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.deleteSubreddit('missing')).resolves.toBe(false);
+      expect(mockSubredditRepo.nativeDelete).not.toHaveBeenCalled();
+    });
+
+    it('reports an attached source as a conflict', async () => {
+      mockSubredditRepo.findOne.mockResolvedValue({ id: 'sub-1' });
+      mockSubredditRepo.nativeDelete.mockRejectedValue(
+        Object.assign(new Error('fk violation'), { code: '23503' }),
+      );
+
+      await expect(service.deleteSubreddit('askreddit')).rejects.toThrow(
+        ConflictException,
       );
     });
   });
