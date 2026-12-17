@@ -207,8 +207,7 @@ export class ContentService implements ContentContract {
       this.listRssItems(rssIds, since),
     ]);
     return [...redditItems, ...rssItems].sort((left, right) => {
-      const byDate =
-        left.publishedAt.getTime() - right.publishedAt.getTime();
+      const byDate = left.publishedAt.getTime() - right.publishedAt.getTime();
       if (byDate !== 0) return byDate;
       if (left.kind !== right.kind) return left.kind.localeCompare(right.kind);
       return left.itemId.localeCompare(right.itemId);
@@ -265,8 +264,7 @@ export class ContentService implements ContentContract {
     }
     for (const list of commentsByPost.values()) {
       list.sort((left, right) => {
-        const byDate =
-          left.publishedAt.getTime() - right.publishedAt.getTime();
+        const byDate = left.publishedAt.getTime() - right.publishedAt.getTime();
         return byDate !== 0 ? byDate : left.id.localeCompare(right.id);
       });
     }

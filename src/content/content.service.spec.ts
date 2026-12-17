@@ -383,7 +383,8 @@ describe('ContentService', () => {
         'post-1',
       );
       post1.author = 'alice';
-      post1.url = 'https://www.reddit.com/r/AskReddit/comments/reddit-p1/custom/';
+      post1.url =
+        'https://www.reddit.com/r/AskReddit/comments/reddit-p1/custom/';
       post1.kind = 'image';
       post1.linkSnapshot = snapshot;
       Object.defineProperty(post1, 'media', {
