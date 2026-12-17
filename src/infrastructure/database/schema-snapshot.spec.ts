@@ -71,11 +71,17 @@ describe('Migration schema snapshot', () => {
         .filter((table) => !sql.includes(`create table "${table}"`));
 
       expect(missing).toEqual([]);
-      expect(sql).toContain('create table "channel_subreddit"');
-      expect(sql).toContain('create table "channel_post_progress"');
+      expect(sql).not.toContain('channel_subreddit');
+      expect(sql).not.toContain('channel_post_progress');
       expect(sql).toContain('"channel_id"');
       expect(sql).toContain('"subreddit_id"');
       expect(sql).toContain('"post_id"');
+      expect(sql).not.toContain('"cluster_id"');
+      expect(sql).not.toContain('segment_talk_subtype_check');
+      expect(sql).toContain('"slot_id" uuid null');
+      expect(sql).toContain('"slot_kind" varchar(255) null');
+      expect(sql).toContain('segment_slot_kind_check');
+      expect(sql).toContain('"segment_slot_id_foreign"');
       expect(sql).toContain('create table "post_media"');
       expect(sql).toContain('"link_snapshot" jsonb');
       expect(sql).toContain('"author" varchar(255) null');

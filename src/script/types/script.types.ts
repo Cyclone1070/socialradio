@@ -1,30 +1,52 @@
+import type { StoryKind, StoryMaterial } from '../../story/types/story.types';
+
 export interface ScriptTurn {
   speaker: string;
   text: string;
 }
 
+/** One slot's writer brief, with scalar fields so no channel type crosses. */
+export interface ScriptSlotBrief {
+  id: string;
+  kind: StoryKind;
+  durationSeconds: number;
+  focus?: string;
+  allowFieldReporter: boolean;
+}
+
+/**
+ * Everything a writer and reviewer may see for one slot attempt. Only the
+ * picked stories are present; unrelated stories never enter the request.
+ */
+export interface ScriptRequest {
+  slot: ScriptSlotBrief;
+  stories: StoryMaterial[];
+  reporterStoryId?: string;
+  continuityDirective?: string;
+}
+
 export interface ScriptData {
-  postId: string;
+  slotId: string;
+  kind: StoryKind;
+  storyIds: string[];
+  reporterStoryId?: string;
   turns: ScriptTurn[];
-  /** The Stage 1 outline the dialogue was written from: the next conversation's segue. */
   outline?: string;
 }
 
 /**
- * The model would not turn this content into a usable script. Not an outage:
- * another topic is unaffected, so the caller retires this content and moves on
- * instead of retrying it or treating the whole station as broken.
+ * A script that cannot be aired: either hard validation failed or the
+ * reviewer loop ended without a satisfied review. Callers decide whether to
+ * pool or hold stories; storyIds are the picked stories that carried it.
  */
 export interface ScriptRejection {
-  rejected: true;
-  /** What was wrong with the answer, in the model's own terms. */
   reason: string;
-  /** The post the refused script belonged to. */
-  postId: string;
-  /** Nothing usable came out of it, so there are no turns to air. */
-  turns: ScriptTurn[];
-  /** Stage 1 can have produced an outline before Stage 2 was refused. */
-  outline?: string;
+  slotId?: string;
+  storyIds: string[];
+  /** Present when the final review named one picked story as the cause. */
+  storyId?: string;
 }
 
-export type ScriptOutcome = ScriptData | ScriptRejection | string;
+export type ScriptOutcome =
+  | { kind: 'ready'; script: ScriptData }
+  | { kind: 'rejected'; rejection: ScriptRejection };

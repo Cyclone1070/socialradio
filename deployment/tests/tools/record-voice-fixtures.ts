@@ -20,8 +20,8 @@ const OUT_DIR = join(__dirname, '..', '..', '..', 'voice-service', 'fixtures');
 
 /** One short turn per speaker, so concatenating two different files is exercised. */
 const TURNS = [
-  { speaker: 'Dave', text: 'Welcome back to the show.' },
-  { speaker: 'Sarah', text: 'Glad to be here tonight.' },
+  { speaker: 'Sam', text: 'Welcome back to the show.' },
+  { speaker: 'Nina', text: 'Glad to be here tonight.' },
 ];
 
 const measureSeconds = (file: string): number => {

@@ -30,6 +30,19 @@ describe('ChannelEntity', () => {
       }).toThrow('Invalid visibility');
     });
 
+    it('has no legacy subscription or completed-post collections', () => {
+      const channel = new Channel('Rock');
+
+      expect('subreddits' in channel).toBe(false);
+      expect('completedPosts' in channel).toBe(false);
+      expect(
+        (channel as unknown as Record<string, unknown>).subreddits,
+      ).toBeUndefined();
+      expect(
+        (channel as unknown as Record<string, unknown>).completedPosts,
+      ).toBeUndefined();
+    });
+
     it('enforces currentPlayOrder >= 1 or null', () => {
       const channel = new Channel('Rock');
       expect(channel.currentPlayOrder).toBeNull();

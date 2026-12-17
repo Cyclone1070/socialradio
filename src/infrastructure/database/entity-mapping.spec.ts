@@ -2,7 +2,10 @@ import { MikroORM } from '@mikro-orm/postgresql';
 import config from './mikro-orm.config';
 import * as schemas from './schemas';
 import { Channel } from '../../channel/entities/channel.entity';
-import { MusicSegment } from '../../channel/entities/segment.entity';
+import {
+  MusicSegment,
+  TalkSegment,
+} from '../../channel/entities/segment.entity';
 import { Comment } from '../../content/entities/comment.entity';
 import { Post } from '../../content/entities/post.entity';
 import { PostMedia } from '../../content/entities/post-media.entity';
@@ -479,6 +482,59 @@ describe('Database mapping round trips', () => {
     expect(rssSource.sourceKind).toBe('rss');
     expect(rssSource.redditSourceId).toBeNull();
     expect(rssSource.rssFeedId).toBe('15151515-1515-1515-1515-151515151515');
+  });
+
+  it('maps talk segment slot ownership and nullable slot kind as scalars', () => {
+    const talk = fork().map(TalkSegment, {
+      id: '45454545-4545-4545-4545-454545454545',
+      type: 'talk',
+      channel_id: CHANNEL_ID,
+      play_order: 2,
+      audio_url: 'talk.mp3',
+      duration_seconds: 900,
+      created_at: when,
+      slot_id: SLOT_ID,
+      slot_kind: 'call_in',
+      status: 'ready',
+      script: null,
+      outline: null,
+    });
+    const unowned = fork().map(TalkSegment, {
+      id: '46464646-4646-4646-4646-464646464646',
+      type: 'talk',
+      channel_id: CHANNEL_ID,
+      play_order: 3,
+      audio_url: 'talk-2.mp3',
+      duration_seconds: 900,
+      created_at: when,
+      slot_id: null,
+      slot_kind: null,
+      status: 'generating',
+      script: null,
+      outline: null,
+    });
+
+    expect(talk.slotId).toBe(SLOT_ID);
+    expect(talk.slotKind).toBe('call_in');
+    expect(talk.status).toBe('ready');
+    expect(unowned.slotId).toBeNull();
+    expect(unowned.slotKind).toBeNull();
+  });
+
+  it('saves talk segment slot ownership keys for newly created entities', () => {
+    const talk = new TalkSegment();
+    talk.channelId = OTHER_CHANNEL_ID;
+    talk.playOrder = 2;
+    talk.audioUrl = 'talk.mp3';
+    talk.durationSeconds = 900;
+    talk.slotId = SLOT_ID;
+    talk.slotKind = 'news_roundup';
+
+    const payload = JSON.stringify(fork().getComparator().prepareEntity(talk));
+
+    expect(payload).toContain(OTHER_CHANNEL_ID);
+    expect(payload).toContain(SLOT_ID);
+    expect(payload).toContain('news_roundup');
   });
 
   it('keeps no shadow copies of mapped columns', () => {

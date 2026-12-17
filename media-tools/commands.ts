@@ -12,6 +12,7 @@ import { MikroORM } from '@mikro-orm/postgresql';
 import mikroOrmConfig from '../src/infrastructure/database/mikro-orm.config';
 import { StorageService } from '../src/infrastructure/storage/storage.service';
 import { AudioService } from '../src/voice/audio.service';
+import type { ScriptData } from '../src/script/types/script.types';
 import { contentKey, breakLinerKey } from './keys';
 import { LibraryEntry, withEntry } from './manifest';
 import { LibraryPlan, LibrarySeeder } from './seeder';
@@ -262,6 +263,26 @@ export async function addBreakLiners(
   return added;
 }
 
+/**
+ * The script envelope for a break liner.
+ *
+ * A break liner is a station announcement, not a talk slot or a story: only the
+ * Station speaks and no story feeds it. The voice contract still requires a
+ * full ScriptData, so this wraps the line in the smallest valid envelope - the
+ * liner's content key is the only identity and storyIds stays empty. `kind` is
+ * required by the wire contract, and a liner is neither slot kind; news_roundup
+ * is only a placeholder because the voice service chooses the Station voice from
+ * the speaker, not from the kind.
+ */
+export function breakLinerScript(key: string, line: string): ScriptData {
+  return {
+    slotId: key,
+    kind: 'news_roundup',
+    storyIds: [],
+    turns: [{ speaker: 'Station', text: line }],
+  };
+}
+
 /** Speaks the lines that have no clip yet. The words are the identity. */
 export async function speakLibrary(argv: string[]): Promise<void> {
   const dryRun = argv.includes('--dry-run');
@@ -297,7 +318,7 @@ export async function speakLibrary(argv: string[]): Promise<void> {
       speak: async (line) => {
         const key = breakLinerKey(line);
         const track = await audio.synthesizeScript(
-          { postId: key, turns: [{ speaker: 'Station', text: line }] },
+          breakLinerScript(key, line),
           key,
         );
         return { key, durationSeconds: track.durationSeconds };

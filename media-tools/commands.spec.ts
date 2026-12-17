@@ -1,5 +1,6 @@
 import {
   addBreakLiners,
+  breakLinerScript,
   entryFor,
   orphanKeys,
   removePlan,
@@ -164,6 +165,22 @@ describe('addBreakLiners', () => {
       addBreakLiners(['We will be right back.'], { speak, record }),
     ).rejects.toThrow('engine down');
     expect(record).not.toHaveBeenCalled();
+  });
+});
+
+describe('breakLinerScript', () => {
+  it('wraps a station line in the smallest script the voice contract accepts', () => {
+    const script = breakLinerScript(
+      'break_liners/back-4b1e9d.mp3',
+      'We will be right back.',
+    );
+
+    expect(script).toEqual({
+      slotId: 'break_liners/back-4b1e9d.mp3',
+      kind: 'news_roundup',
+      storyIds: [],
+      turns: [{ speaker: 'Station', text: 'We will be right back.' }],
+    });
   });
 });
 

@@ -20,9 +20,9 @@ const schemasDir = path.join(
  * keeps the graph from growing a cycle nobody meant.
  */
 const SLICE_EDGES: Record<string, string[]> = {
-  channel: ['content', 'script', 'voice', 'media', 'user'],
+  channel: ['content', 'script', 'story', 'voice', 'media', 'user'],
   content: ['user'],
-  script: ['content'],
+  script: ['story'],
   story: ['content'],
   voice: ['script'],
 };

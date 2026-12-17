@@ -10,7 +10,6 @@ import {
 import { Slot } from '../../../channel/entities/slot.entity';
 import { SlotSource } from '../../../channel/entities/slot-source.entity';
 import { Subreddit } from '../../../content/entities/subreddit.entity';
-import { Post } from '../../../content/entities/post.entity';
 import { RssFeed } from '../../../content/entities/rss-feed.entity';
 import { User } from '../../../user/entities/user.entity';
 
@@ -58,20 +57,6 @@ export const ChannelSchema = new EntitySchema<Channel>({
       type: 'Date',
       defaultRaw: 'now()',
       accessor: true,
-    },
-    subreddits: {
-      kind: 'm:n',
-      entity: () => Subreddit,
-      pivotTable: 'channel_subreddit',
-      joinColumn: 'channel_id',
-      inverseJoinColumn: 'subreddit_id',
-    },
-    completedPosts: {
-      kind: 'm:n',
-      entity: () => Post,
-      pivotTable: 'channel_post_progress',
-      joinColumn: 'channel_id',
-      inverseJoinColumn: 'post_id',
     },
   },
   indexes: [{ properties: ['currentSegmentId'] }, { properties: ['ownerId'] }],
@@ -253,6 +238,15 @@ export const SegmentSchema = new EntitySchema<Segment>({
       defaultRaw: 'now()',
       accessor: true,
     },
+    slotId: {
+      kind: 'm:1',
+      entity: () => Slot,
+      joinColumn: 'slot_id',
+      mapToPk: true,
+      nullable: true,
+      deleteRule: 'set null',
+    },
+    slotKind: { type: 'string', nullable: true, accessor: true },
   },
   uniques: [{ properties: ['channelId', 'playOrder'] }],
   indexes: [{ properties: ['channelId'] }],
@@ -277,8 +271,9 @@ export const SegmentSchema = new EntitySchema<Segment>({
         "type != 'music' or (title is not null and artist is not null)",
     },
     {
-      name: 'segment_talk_subtype_check',
-      expression: "type != 'talk' or (cluster_id is not null)",
+      name: 'segment_slot_kind_check',
+      expression:
+        "slot_kind is null or slot_kind in ('call_in', 'news_roundup')",
     },
   ],
 });
@@ -298,7 +293,6 @@ export const TalkSegmentSchema = new EntitySchema<TalkSegment, Segment>({
   extends: SegmentSchema,
   discriminatorValue: 'talk',
   properties: {
-    clusterId: { type: 'string', accessor: true },
     status: { type: 'string', default: 'generating', accessor: true },
     script: { type: 'json', nullable: true, accessor: true },
     outline: { type: 'text', nullable: true, accessor: true },

@@ -72,14 +72,42 @@ describe('Segment Entities Invariants & Encapsulation', () => {
   });
 
   describe('TalkSegment Subtype Invariants', () => {
-    it('enforces non-empty clusterId and valid status enum', () => {
-      const talk = new TalkSegment('  cluster-123  ');
-      expect(talk.clusterId).toBe('cluster-123');
+    it('defaults slot ownership to null and validates slotId and slotKind setters', () => {
+      const talk = new TalkSegment();
+      expect(talk.slotId).toBeNull();
+      expect(talk.slotKind).toBeNull();
+
+      talk.slotId = '  slot-123  ';
+      expect(talk.slotId).toBe('slot-123');
+      talk.slotKind = 'call_in';
+      expect(talk.slotKind).toBe('call_in');
+      talk.slotKind = 'news_roundup';
+      expect(talk.slotKind).toBe('news_roundup');
+
+      talk.slotId = null;
+      talk.slotKind = null;
+      expect(talk.slotId).toBeNull();
+      expect(talk.slotKind).toBeNull();
 
       expect(() => {
-        new TalkSegment('   ');
-      }).toThrow('clusterId cannot be empty');
+        talk.slotId = '   ';
+      }).toThrow('slotId cannot be empty');
+      expect(() => {
+        // @ts-expect-error test runtime invalid value
+        talk.slotKind = 'music';
+      }).toThrow('Invalid segment slotKind');
+      expect('clusterId' in talk).toBe(false);
+    });
 
+    it('accepts a nullable slotId in the constructor and rejects a blank one', () => {
+      expect(new TalkSegment('  slot-123  ').slotId).toBe('slot-123');
+      expect(new TalkSegment(null).slotId).toBeNull();
+
+      expect(() => new TalkSegment('   ')).toThrow('slotId cannot be empty');
+    });
+
+    it('enforces valid status enum', () => {
+      const talk = new TalkSegment();
       expect(talk.status).toBe('generating');
       talk.status = 'ready';
       expect(talk.status).toBe('ready');
@@ -93,7 +121,7 @@ describe('Segment Entities Invariants & Encapsulation', () => {
     });
 
     it('encapsulates script property and deeply freezes script turns', () => {
-      const talk = new TalkSegment('cluster-1');
+      const talk = new TalkSegment();
       expect(talk.script).toBeNull();
       talk.script = [{ speaker: 'host', text: 'Welcome back' }];
       expect(talk.script).toHaveLength(1);
@@ -101,7 +129,7 @@ describe('Segment Entities Invariants & Encapsulation', () => {
     });
 
     it('validates script turns structure', () => {
-      const talk = new TalkSegment('cluster-1');
+      const talk = new TalkSegment();
       expect(() => {
         // @ts-expect-error runtime invalid type
         talk.script = 'not-an-array';
@@ -149,7 +177,7 @@ describe('BreakLinerSegment', () => {
 
 describe('TalkSegment outline', () => {
   it('keeps the outline the conversation was written from, and treats blank as absent', () => {
-    const segment = new TalkSegment('cluster-1', 'ready');
+    const segment = new TalkSegment(undefined, 'ready');
     expect(segment.outline).toBeNull();
 
     segment.outline = '  ## STEP 1: COLD OPEN  ';

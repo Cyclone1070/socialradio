@@ -79,6 +79,13 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(props.currentSegmentId.deleteRule).toBe('set null');
     });
 
+    it('has no legacy subscription or completed-post mappings', () => {
+      const props = ChannelSchema.meta.properties as Record<string, unknown>;
+
+      expect(props.subreddits).toBeUndefined();
+      expect(props.completedPosts).toBeUndefined();
+    });
+
     it('declares the line-up, story prep and reporter columns with checks', () => {
       const checkNames = (ChannelSchema.meta.checks ?? []).map((c) => c.name);
       expect(checkNames).toContain('channel_next_slot_position_positive');
@@ -201,13 +208,35 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(checkNames).toContain('segment_type_check');
       expect(checkNames).toContain('segment_status_check');
       expect(checkNames).toContain('segment_music_subtype_check');
-      expect(checkNames).toContain('segment_talk_subtype_check');
+      expect(checkNames).toContain('segment_slot_kind_check');
+      expect(checkNames).not.toContain('segment_talk_subtype_check');
+
+      const slotKindCheck = (SegmentSchema.meta.checks ?? []).find(
+        (c) => c.name === 'segment_slot_kind_check',
+      );
+      expect(slotKindCheck?.expression).toContain('slot_kind is null');
+      expect(slotKindCheck?.expression).toContain("'call_in'");
+      expect(slotKindCheck?.expression).toContain("'news_roundup'");
 
       const props = SegmentSchema.meta.properties;
       expect(props.id.accessor).toBe(true);
       expect(props.playOrder.accessor).toBe(true);
       expect(props.durationSeconds.accessor).toBe(true);
       expect(props.createdAt.accessor).toBe(true);
+      expect(props.slotId.kind).toBe('m:1');
+      expect(props.slotId.mapToPk).toBe(true);
+      expect(props.slotId.nullable).toBe(true);
+      expect(props.slotId.deleteRule).toBe('set null');
+      expect(props.slotKind.type).toBe('string');
+      expect(props.slotKind.nullable).toBe(true);
+      expect(props.slotKind.accessor).toBe(true);
+      expect((props as Record<string, unknown>).clusterId).toBeUndefined();
+
+      const checksTyingTalkToSlot = (SegmentSchema.meta.checks ?? []).filter(
+        (c) =>
+          /slot_id/.test(typeof c.expression === 'string' ? c.expression : ''),
+      );
+      expect(checksTyingTalkToSlot).toEqual([]);
     });
 
     it('admits the break liner type in the check and maps a break liner discriminator', () => {

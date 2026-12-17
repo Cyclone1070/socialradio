@@ -10,6 +10,30 @@ const WELCOME_BACK =
   /\b(welcome back|we(?:'| a)?re back|back after the break)\b/i;
 /** Openers that greet an audience arriving, which is a claim about a beginning. */
 const GREETING = /\b(welcome to the show|hello and welcome|welcome in)\b/i;
+const CASE_MARKER = /^\s*\[([a-z-]+)\]\s*/;
+
+/**
+ * A directive may arrive carrying the case it was built for, so the opening check
+ * and the instructions the models read are the same decision, read once.
+ */
+export function readContinuityDirective(directive?: string): {
+  kind: ContinuityKind | undefined;
+  directive: string | undefined;
+} {
+  if (!directive) return { kind: undefined, directive: undefined };
+  const marker = CASE_MARKER.exec(directive);
+  const rawKind = marker?.[1];
+  const kind =
+    rawKind === 'open-the-show' ||
+    rawKind === 'welcome-back' ||
+    rawKind === 'pick-up-the-thread'
+      ? rawKind
+      : undefined;
+  return {
+    kind,
+    directive: marker ? directive.slice(marker[0].length) : directive,
+  };
+}
 
 /**
  * The opening line is the one place continuity is visible, so it is the one place

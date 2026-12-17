@@ -15,12 +15,14 @@ import {
 import { ChannelOwnerGuard } from './channel-owner.guard';
 import { PlaybackService } from './playback.service';
 import { QueueService } from './queue.service';
+import { SlotFillerService } from './slot-filler.service';
 import { ChannelController } from './channel.controller';
-import { AdminChannelController } from './admin-channel.controller';
+import { AdminStoryController } from './admin-story.controller';
 import { UserModule } from '../user/user.module';
 import { PassportModule } from '@nestjs/passport';
 import { MediaModule } from '../media/media.module';
 import { ContentModule } from '../content/content.module';
+import { StoryModule } from '../story/story.module';
 import { ScriptModule } from '../script/script.module';
 import { VoiceModule } from '../voice/voice.module';
 import { StorageModule } from '../infrastructure/storage/storage.module';
@@ -37,17 +39,19 @@ import { StorageModule } from '../infrastructure/storage/storage.module';
     PassportModule,
     MediaModule,
     ContentModule,
+    StoryModule,
     ScriptModule,
     VoiceModule,
     StorageModule,
   ],
-  controllers: [ChannelController, AdminChannelController],
+  controllers: [ChannelController, AdminStoryController],
   providers: [
     ChannelService,
     LineupService,
     ChannelOwnerGuard,
     PlaybackService,
     QueueService,
+    SlotFillerService,
     { provide: LINEUP_RNG, useValue: DEFAULT_LINEUP_RNG },
   ],
   exports: [
@@ -55,6 +59,7 @@ import { StorageModule } from '../infrastructure/storage/storage.module';
     LineupService,
     PlaybackService,
     QueueService,
+    SlotFillerService,
     MikroOrmModule,
   ],
 })

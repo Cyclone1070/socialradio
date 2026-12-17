@@ -1,4 +1,4 @@
-import { describeOpeningProblem } from './opening';
+import { describeOpeningProblem, readContinuityDirective } from './opening';
 
 describe('the first line of a conversation', () => {
   it('refuses a welcome back when the thread was supposed to be picked up', () => {
@@ -14,7 +14,7 @@ describe('the first line of a conversation', () => {
     expect(
       describeOpeningProblem(
         'pick-up-the-thread',
-        'Dave: Before the break, Alex told us about the rent split.',
+        'Nina: Before the break, Alex told us about the rent split.',
       ),
     ).toBeNull();
   });
@@ -23,7 +23,7 @@ describe('the first line of a conversation', () => {
     expect(
       describeOpeningProblem(
         'welcome-back',
-        "Dave: We're back, and still on the phone with Alex.",
+        "Nina: We're back, and still on the phone with Alex.",
       ),
     ).toBeNull();
   });
@@ -31,7 +31,7 @@ describe('the first line of a conversation', () => {
   it('refuses a show that has not started yet welcoming anyone back', () => {
     const problem = describeOpeningProblem(
       'open-the-show',
-      'Sarah: Welcome back to the show, everyone.',
+      'Sam: Welcome back to the show, everyone.',
     );
 
     expect(problem).toContain('first conversation');
@@ -41,7 +41,7 @@ describe('the first line of a conversation', () => {
     expect(
       describeOpeningProblem(
         'open-the-show',
-        'Dave: Hello and welcome, first time callers especially.',
+        'Nina: Hello and welcome, first time callers especially.',
       ),
     ).toBeNull();
   });
@@ -52,5 +52,37 @@ describe('the first line of a conversation', () => {
 
   it('says nothing about an empty opening it cannot judge', () => {
     expect(describeOpeningProblem('pick-up-the-thread', '   ')).toBeNull();
+  });
+});
+
+describe('reading a continuity directive', () => {
+  it('splits the case marker from the instruction text', () => {
+    expect(
+      readContinuityDirective('[pick-up-the-thread] Keep the thread going.'),
+    ).toEqual({
+      kind: 'pick-up-the-thread',
+      directive: 'Keep the thread going.',
+    });
+  });
+
+  it('keeps an unmarked directive with no known case', () => {
+    expect(readContinuityDirective('Directive HERE')).toEqual({
+      kind: undefined,
+      directive: 'Directive HERE',
+    });
+  });
+
+  it('returns undefined fields when there is no directive', () => {
+    expect(readContinuityDirective(undefined)).toEqual({
+      kind: undefined,
+      directive: undefined,
+    });
+  });
+
+  it('ignores an unknown marker as a case but still removes it from the text', () => {
+    expect(readContinuityDirective('[unknown-case] Keep going.')).toEqual({
+      kind: undefined,
+      directive: 'Keep going.',
+    });
   });
 });

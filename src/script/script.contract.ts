@@ -1,14 +1,9 @@
-import { PostData, CommentData } from '../content/types/post.types';
-import { ScriptOutcome } from './types/script.types';
+import { ScriptOutcome, ScriptRequest } from './types/script.types';
 
 /**
- * Turn a post and its comments into a conversation. The caller supplies the
- * material; this slice decides what the hosts say.
+ * Turn the picked story material into a slot's conversation. The caller supplies
+ * only the picked stories; this slice decides what the hosts and reporter say.
  */
 export abstract class ScriptContract {
-  abstract generateScript(
-    posts: PostData[],
-    comments: CommentData[],
-    continuityDirective?: string,
-  ): Promise<ScriptOutcome>;
+  abstract writeScript(request: ScriptRequest): Promise<ScriptOutcome>;
 }

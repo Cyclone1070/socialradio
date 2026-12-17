@@ -1,4 +1,5 @@
 import { ScriptTurn } from '../../script/types/script.types';
+import { SLOT_KINDS, type SlotKind } from './slot.entity';
 
 export abstract class Segment {
   private _id!: string;
@@ -7,6 +8,8 @@ export abstract class Segment {
   private _audioUrl!: string;
   private _durationSeconds!: number;
   private _createdAt!: Date;
+  private _slotId: string | null = null;
+  private _slotKind: SlotKind | null = null;
   abstract readonly type: 'music' | 'talk' | 'jingle' | 'break_liner';
 
   constructor(createdAt?: Date, id?: string) {
@@ -71,6 +74,37 @@ export abstract class Segment {
       throw new Error('durationSeconds must be > 0 and <= 7200');
     }
     this._durationSeconds = value;
+  }
+
+  get slotId(): string | null {
+    return this._slotId;
+  }
+
+  set slotId(value: string | null) {
+    if (value === null || value === undefined) {
+      this._slotId = null;
+      return;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+      throw new Error('slotId cannot be empty');
+    }
+    this._slotId = trimmed;
+  }
+
+  get slotKind(): SlotKind | null {
+    return this._slotKind;
+  }
+
+  set slotKind(value: SlotKind | null) {
+    if (value === null || value === undefined) {
+      this._slotKind = null;
+      return;
+    }
+    if (!SLOT_KINDS.includes(value)) {
+      throw new Error('Invalid segment slotKind');
+    }
+    this._slotKind = value;
   }
 
   get createdAt(): Date {
@@ -139,40 +173,27 @@ export class MusicSegment extends Segment {
 
 export class TalkSegment extends Segment {
   readonly type = 'talk' as const;
-  private _clusterId!: string;
   private _status: 'generating' | 'ready' | 'failed' = 'generating';
   private _script: ScriptTurn[] | null = null;
   private _outline: string | null = null;
 
   constructor(
-    clusterId?: string,
+    slotId?: string | null,
     status?: 'generating' | 'ready' | 'failed',
     createdAt?: Date,
     id?: string,
+    slotKind?: SlotKind | null,
   ) {
     super(createdAt, id);
-    if (clusterId !== undefined) {
-      const trimmed = clusterId?.trim();
-      if (!trimmed) {
-        throw new Error('clusterId cannot be empty');
-      }
-      this._clusterId = trimmed;
+    if (slotId !== undefined) {
+      this.slotId = slotId;
     }
     if (status !== undefined) {
       this.status = status;
     }
-  }
-
-  get clusterId(): string {
-    return this._clusterId;
-  }
-
-  private set clusterId(value: string) {
-    const trimmed = value?.trim();
-    if (!trimmed) {
-      throw new Error('clusterId cannot be empty');
+    if (slotKind !== undefined) {
+      this.slotKind = slotKind;
     }
-    this._clusterId = trimmed;
   }
 
   get status(): 'generating' | 'ready' | 'failed' {

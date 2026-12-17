@@ -1,6 +1,6 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261217122333_baseline extends Migration {
+export class Migration20261217133208_baseline extends Migration {
   override async up(): Promise<void> {
     this.addSql(
       `create table "article" ("id" uuid not null default gen_random_uuid(), "canonical_url" text not null, "title" text not null, "summary" text not null, "content" text null, "publication_name" varchar(255) not null, "author" varchar(255) null, "published_at" timestamptz not null, "first_seen_at" timestamptz not null default now(), constraint "article_pkey" primary key ("id"));`,
@@ -154,7 +154,7 @@ export class Migration20261217122333_baseline extends Migration {
     );
 
     this.addSql(
-      `create table "segment" ("id" uuid not null default gen_random_uuid(), "channel_id" uuid not null, "play_order" int not null, "audio_url" varchar(255) not null, "duration_seconds" real not null, "type" varchar(255) not null, "created_at" timestamptz not null default now(), "title" varchar(255) null, "artist" varchar(255) null, "cluster_id" varchar(255) null, "status" varchar(255) null default 'generating', "script" jsonb null, "outline" text null, constraint "segment_pkey" primary key ("id"), constraint segment_play_order_positive check (play_order >= 1), constraint segment_duration_bounds check (duration_seconds > 0 and duration_seconds <= 7200), constraint segment_type_check check (type in ('music', 'talk', 'jingle', 'break_liner')), constraint segment_status_check check (status is null or status in ('generating', 'ready', 'failed')), constraint segment_music_subtype_check check (type != 'music' or (title is not null and artist is not null)), constraint segment_talk_subtype_check check (type != 'talk' or (cluster_id is not null)));`,
+      `create table "segment" ("id" uuid not null default gen_random_uuid(), "channel_id" uuid not null, "play_order" int not null, "audio_url" varchar(255) not null, "duration_seconds" real not null, "type" varchar(255) not null, "created_at" timestamptz not null default now(), "slot_id" uuid null, "slot_kind" varchar(255) null, "title" varchar(255) null, "artist" varchar(255) null, "status" varchar(255) null default 'generating', "script" jsonb null, "outline" text null, constraint "segment_pkey" primary key ("id"), constraint segment_play_order_positive check (play_order >= 1), constraint segment_duration_bounds check (duration_seconds > 0 and duration_seconds <= 7200), constraint segment_type_check check (type in ('music', 'talk', 'jingle', 'break_liner')), constraint segment_status_check check (status is null or status in ('generating', 'ready', 'failed')), constraint segment_music_subtype_check check (type != 'music' or (title is not null and artist is not null)), constraint segment_slot_kind_check check (slot_kind is null or slot_kind in ('call_in', 'news_roundup')));`,
     );
     this.addSql(`create index "segment_type_index" on "segment" ("type");`);
     this.addSql(
@@ -191,14 +191,6 @@ export class Migration20261217122333_baseline extends Migration {
     );
     this.addSql(
       `alter table "story_item" add constraint "story_item_story_id_item_kind_item_id_unique" unique ("story_id", "item_kind", "item_id");`,
-    );
-
-    this.addSql(
-      `create table "channel_subreddit" ("channel_id" uuid not null, "subreddit_id" uuid not null, constraint "channel_subreddit_pkey" primary key ("channel_id", "subreddit_id"));`,
-    );
-
-    this.addSql(
-      `create table "channel_post_progress" ("channel_id" uuid not null, "post_id" uuid not null, constraint "channel_post_progress_pkey" primary key ("channel_id", "post_id"));`,
     );
 
     this.addSql(
@@ -244,6 +236,9 @@ export class Migration20261217122333_baseline extends Migration {
     this.addSql(
       `alter table "segment" add constraint "segment_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
     );
+    this.addSql(
+      `alter table "segment" add constraint "segment_slot_id_foreign" foreign key ("slot_id") references "slot" ("id") on update cascade on delete set null;`,
+    );
 
     this.addSql(
       `alter table "story" add constraint "story_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
@@ -260,20 +255,6 @@ export class Migration20261217122333_baseline extends Migration {
     );
     this.addSql(
       `alter table "story_item" add constraint "story_item_story_id_foreign" foreign key ("story_id") references "story" ("id") on update cascade on delete cascade;`,
-    );
-
-    this.addSql(
-      `alter table "channel_subreddit" add constraint "channel_subreddit_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
-    );
-    this.addSql(
-      `alter table "channel_subreddit" add constraint "channel_subreddit_subreddit_id_foreign" foreign key ("subreddit_id") references "subreddit" ("id") on update cascade on delete cascade;`,
-    );
-
-    this.addSql(
-      `alter table "channel_post_progress" add constraint "channel_post_progress_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
-    );
-    this.addSql(
-      `alter table "channel_post_progress" add constraint "channel_post_progress_post_id_foreign" foreign key ("post_id") references "post" ("id") on update cascade on delete cascade;`,
     );
   }
 }

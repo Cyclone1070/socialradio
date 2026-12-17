@@ -3,7 +3,6 @@ import {
   Get,
   Post,
   Put,
-  Delete,
   Body,
   Param,
   Req,
@@ -18,11 +17,9 @@ import { PlaybackService } from './playback.service';
 import { InternalAuthGuard } from './internal-auth.guard';
 import { ChannelOwnerGuard } from './channel-owner.guard';
 import { ConfigureChannelDto } from './dto/configure-channel.dto';
-import { SubscribeSubredditDto } from './dto/subscribe-subreddit.dto';
 import { ChannelResponseDto } from './dto/channel-response.dto';
 import { SaveLineupDto } from './dto/save-lineup.dto';
 import { LineupResponseDto } from './dto/lineup-response.dto';
-import { SubredditRef } from './entities/channel.entity';
 import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard';
 import { JwtAuthGuard } from '../infrastructure/auth';
 
@@ -55,36 +52,6 @@ export class ChannelController {
     @Req() req: express.Request & { user: { id: string } },
   ): Promise<ChannelResponseDto> {
     return await this.channelService.configureChannel(dto, req.user.id);
-  }
-
-  @Post(':id/subreddits')
-  @UseGuards(JwtAuthGuard, ChannelOwnerGuard)
-  async subscribeToSubreddit(
-    @Param('id') id: string,
-    @Body() dto: SubscribeSubredditDto,
-    @Req() req: express.Request & { user: { id: string; role?: string } },
-  ): Promise<void> {
-    await this.channelService.subscribeToSubreddit(
-      id,
-      dto.subredditName,
-      req.user,
-    );
-  }
-
-  @Get(':id/subreddits')
-  @UseGuards(JwtAuthGuard)
-  async getChannelSubreddits(@Param('id') id: string): Promise<SubredditRef[]> {
-    return await this.channelService.getSubscribedSubreddits(id);
-  }
-
-  @Delete(':id/subreddits/:subName')
-  @UseGuards(JwtAuthGuard, ChannelOwnerGuard)
-  async unsubscribeFromSubreddit(
-    @Param('id') id: string,
-    @Param('subName') subName: string,
-    @Req() req: express.Request & { user: { id: string; role?: string } },
-  ): Promise<void> {
-    await this.channelService.unsubscribeFromSubreddit(id, subName, req.user);
   }
 
   @Get(':id/lineup')

@@ -480,6 +480,41 @@ export class LineupService {
     return { slot, cursor: target, nextCursor, loopOrder: effectiveOrder };
   }
 
+  /**
+   * Makes sure the channel has a loop order before the first pick. A missing
+   * order is generated from the current slots under the channel lock and
+   * persisted, with the cursor pointing at its first entry.
+   */
+  async ensureLoopOrder(channelId: string): Promise<number[] | null> {
+    return this.em.transactional(async (tx) => {
+      const channelRepo = tx.getRepository(ChannelSchema);
+      const slotRepo = tx.getRepository(SlotSchema);
+      const channel = await channelRepo.findOne(
+        { id: channelId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!channel) {
+        throw new NotFoundException('Channel not found');
+      }
+      const slots = await slotRepo.find(
+        { channelId },
+        { orderBy: { position: 'asc' } },
+      );
+      if (slots.length === 0) return null;
+      const existing = channel.loopOrder;
+      if (existing && existing.length > 0) return [...existing];
+
+      const loopOrder = shuffleLoopOrder(
+        slots.map((slot) => ({ position: slot.position, kind: slot.kind })),
+        this.rng,
+      );
+      channel.loopOrder = loopOrder;
+      channel.nextSlotPosition = loopOrder[0];
+      await tx.flush();
+      return [...loopOrder];
+    });
+  }
+
   private async loadLineup(
     channelId: string,
     actor?: ChannelActor,

@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { PinoLogger } from 'nestjs-pino';
 import { AudioService } from './audio.service';
 import { StorageService } from '../infrastructure/storage/storage.service';
+import { ScriptData } from '../script/types/script.types';
 
 /**
  * The app no longer knows how speech is made. It sends the script to the voice
@@ -26,11 +28,13 @@ describe('AudioService', () => {
     }),
   };
 
-  const script = {
-    postId: 'post-123',
+  const script: ScriptData = {
+    slotId: 'slot-123',
+    kind: 'call_in',
+    storyIds: ['story-123', 'story-456'],
     turns: [
-      { speaker: 'Dave', text: 'Welcome to the show.' },
-      { speaker: 'Sarah', text: 'Glad to be here.' },
+      { speaker: 'Nina', text: 'Welcome to the show.' },
+      { speaker: 'Sam', text: 'Glad to be here.' },
     ],
   };
 
@@ -38,16 +42,24 @@ describe('AudioService', () => {
     ok: boolean;
     status?: number;
     duration?: string | null;
+    reporterVoiceId?: string | null;
+    callerVoiceIds?: string[] | null;
     body?: Buffer;
   }): void => {
+    const headers = new Headers();
+    if (init.duration !== undefined && init.duration !== null) {
+      headers.set('x-duration-seconds', init.duration);
+    }
+    if (init.reporterVoiceId !== undefined && init.reporterVoiceId !== null) {
+      headers.set('x-reporter-voice-id', init.reporterVoiceId);
+    }
+    if (init.callerVoiceIds !== undefined && init.callerVoiceIds !== null) {
+      headers.set('x-caller-voice-ids', init.callerVoiceIds.join(','));
+    }
     fetchMock.mockResolvedValue({
       ok: init.ok,
       status: init.status ?? 200,
-      headers: new Headers(
-        init.duration === undefined || init.duration === null
-          ? {}
-          : { 'x-duration-seconds': init.duration },
-      ),
+      headers,
       arrayBuffer: () =>
         Promise.resolve(new Uint8Array(init.body ?? audio).buffer),
     });
@@ -97,8 +109,73 @@ describe('AudioService', () => {
       // The service measured this from the audio it produced; the app only records
       // it, so the queue advances by the truth rather than by an estimate.
       durationSeconds: 4.632,
-      postIds: ['post-123'],
+      storyIds: ['story-123', 'story-456'],
     });
+  });
+
+  it('forwards the channel reporter voice cast when given', async () => {
+    respondWith({ ok: true, duration: '4.632' });
+
+    await service.synthesizeScript(script, 'audio/talk-x.mp3', {
+      reporterVoiceId: 'en-US-EricNeural',
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('http://voice:3002/synthesize', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...script,
+        cast: { reporterVoiceId: 'en-US-EricNeural' },
+      }),
+    });
+  });
+
+  it('sends a null reporter voice so the voice service can assign one', async () => {
+    respondWith({ ok: true, duration: '4.632' });
+
+    await service.synthesizeScript(script, 'audio/talk-x.mp3', {
+      reporterVoiceId: null,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('http://voice:3002/synthesize', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...script,
+        cast: { reporterVoiceId: null },
+      }),
+    });
+  });
+
+  it('returns the reporter voice the voice service chose', async () => {
+    respondWith({
+      ok: true,
+      duration: '4.632',
+      reporterVoiceId: 'en-GB-LibbyNeural',
+    });
+
+    const result = await service.synthesizeScript(script, 'audio/talk-x.mp3', {
+      reporterVoiceId: null,
+    });
+
+    expect(result).toEqual({
+      filePath: 'audio/talk-x.mp3',
+      durationSeconds: 4.632,
+      storyIds: ['story-123', 'story-456'],
+      reporterVoiceId: 'en-GB-LibbyNeural',
+    });
+  });
+
+  it('records the caller voices the voice service rotated to', async () => {
+    respondWith({
+      ok: true,
+      duration: '4.632',
+      callerVoiceIds: ['en-AU-NatashaNeural'],
+    });
+
+    const result = await service.synthesizeScript(script, 'audio/talk-x.mp3');
+
+    expect(result.callerVoiceIds).toEqual(['en-AU-NatashaNeural']);
   });
 
   it('fails loudly when the voice service answers with an error', async () => {
@@ -119,6 +196,15 @@ describe('AudioService', () => {
     expect(mockStorageService.write).not.toHaveBeenCalled();
   });
 
+  it('fails loudly when the voice service reports no duration at all', async () => {
+    respondWith({ ok: true });
+
+    await expect(
+      service.synthesizeScript(script, 'audio/talk-x.mp3'),
+    ).rejects.toThrow(/duration/i);
+    expect(mockStorageService.write).not.toHaveBeenCalled();
+  });
+
   it('refuses to guess an address when the voice service is not configured', async () => {
     mockConfigService.get.mockReturnValueOnce(null);
 
@@ -126,5 +212,25 @@ describe('AudioService', () => {
       service.synthesizeScript(script, 'audio/talk-x.mp3'),
     ).rejects.toThrow(/VOICE_SERVICE_URL/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('logs the story ids it synthesized rather than a legacy post id', async () => {
+    respondWith({ ok: true, duration: '4.632' });
+    const logInfo = jest
+      .spyOn(PinoLogger.prototype, 'info')
+      .mockImplementation(() => undefined);
+
+    try {
+      await service.synthesizeScript(script, 'audio/talk-x.mp3');
+
+      expect(logInfo).toHaveBeenCalledWith(
+        expect.objectContaining({ storyIds: ['story-123', 'story-456'] }),
+        expect.any(String),
+      );
+      const payload = logInfo.mock.calls[0][0] as Record<string, unknown>;
+      expect(payload).not.toHaveProperty('postId');
+    } finally {
+      logInfo.mockRestore();
+    }
   });
 });

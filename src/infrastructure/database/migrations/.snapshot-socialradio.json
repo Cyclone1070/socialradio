@@ -3359,6 +3359,38 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "slot_id": {
+          "name": "slot_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "slot_kind": {
+          "name": "slot_kind",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
         "title": {
           "name": "title",
           "type": "varchar(255)",
@@ -3377,22 +3409,6 @@
         },
         "artist": {
           "name": "artist",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "cluster_id": {
-          "name": "cluster_id",
           "type": "varchar(255)",
           "unsigned": false,
           "autoincrement": false,
@@ -3528,9 +3544,9 @@
           "definition": "check ((type != 'music' or (title is not null and artist is not null)))"
         },
         {
-          "name": "segment_talk_subtype_check",
-          "expression": "type != 'talk' or (cluster_id is not null)",
-          "definition": "check ((type != 'talk' or (cluster_id is not null)))"
+          "name": "segment_slot_kind_check",
+          "expression": "slot_kind is null or slot_kind in ('call_in', 'news_roundup')",
+          "definition": "check ((slot_kind is null or slot_kind in ('call_in', 'news_roundup')))"
         }
       ],
       "foreignKeys": {
@@ -3545,6 +3561,19 @@
           ],
           "referencedTableName": "public.channel",
           "deleteRule": "cascade",
+          "updateRule": "cascade"
+        },
+        "segment_slot_id_foreign": {
+          "constraintName": "segment_slot_id_foreign",
+          "columnNames": [
+            "slot_id"
+          ],
+          "localTableName": "public.segment",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.slot",
+          "deleteRule": "set null",
           "updateRule": "cascade"
         }
       },
@@ -4506,168 +4535,6 @@
             "id"
           ],
           "referencedTableName": "public.story",
-          "deleteRule": "cascade",
-          "updateRule": "cascade"
-        }
-      },
-      "nativeEnums": {}
-    },
-    {
-      "columns": {
-        "channel_id": {
-          "name": "channel_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "subreddit_id": {
-          "name": "subreddit_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        }
-      },
-      "name": "channel_subreddit",
-      "schema": "public",
-      "indexes": [
-        {
-          "keyName": "channel_subreddit_pkey",
-          "columnNames": [
-            "channel_id",
-            "subreddit_id"
-          ],
-          "composite": true,
-          "constraint": true,
-          "primary": true,
-          "unique": true
-        }
-      ],
-      "checks": [],
-      "foreignKeys": {
-        "channel_subreddit_channel_id_foreign": {
-          "constraintName": "channel_subreddit_channel_id_foreign",
-          "columnNames": [
-            "channel_id"
-          ],
-          "localTableName": "public.channel_subreddit",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.channel",
-          "deleteRule": "cascade",
-          "updateRule": "cascade"
-        },
-        "channel_subreddit_subreddit_id_foreign": {
-          "constraintName": "channel_subreddit_subreddit_id_foreign",
-          "columnNames": [
-            "subreddit_id"
-          ],
-          "localTableName": "public.channel_subreddit",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.subreddit",
-          "deleteRule": "cascade",
-          "updateRule": "cascade"
-        }
-      },
-      "nativeEnums": {}
-    },
-    {
-      "columns": {
-        "channel_id": {
-          "name": "channel_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "post_id": {
-          "name": "post_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        }
-      },
-      "name": "channel_post_progress",
-      "schema": "public",
-      "indexes": [
-        {
-          "keyName": "channel_post_progress_pkey",
-          "columnNames": [
-            "channel_id",
-            "post_id"
-          ],
-          "composite": true,
-          "constraint": true,
-          "primary": true,
-          "unique": true
-        }
-      ],
-      "checks": [],
-      "foreignKeys": {
-        "channel_post_progress_channel_id_foreign": {
-          "constraintName": "channel_post_progress_channel_id_foreign",
-          "columnNames": [
-            "channel_id"
-          ],
-          "localTableName": "public.channel_post_progress",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.channel",
-          "deleteRule": "cascade",
-          "updateRule": "cascade"
-        },
-        "channel_post_progress_post_id_foreign": {
-          "constraintName": "channel_post_progress_post_id_foreign",
-          "columnNames": [
-            "post_id"
-          ],
-          "localTableName": "public.channel_post_progress",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.post",
           "deleteRule": "cascade",
           "updateRule": "cascade"
         }

@@ -5,6 +5,7 @@ import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import mikroOrmConfig from '../infrastructure/database/mikro-orm.config';
 import { ChannelModule } from './channel.module';
 import { ContentModule } from '../content/content.module';
+import { StoryModule } from '../story/story.module';
 import { PipelineWorkerService } from './pipeline-worker.service';
 
 @Module({
@@ -24,6 +25,7 @@ import { PipelineWorkerService } from './pipeline-worker.service';
     }),
     ChannelModule,
     ContentModule,
+    StoryModule,
   ],
   providers: [PipelineWorkerService],
 })

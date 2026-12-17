@@ -738,4 +738,59 @@ describe('LineupService', () => {
       );
     });
   });
+
+  describe('ensureLoopOrder', () => {
+    it('generates and persists a shuffled loop order from current slots when missing', async () => {
+      const channel = makeChannel({ loopOrder: null, nextSlotPosition: 1 });
+      txChannelRepo.findOne.mockResolvedValue(channel);
+      txSlotRepo.find.mockResolvedValue([
+        makeSlot('slot-1', 'call_in', 1),
+        makeSlot('slot-2', 'news_roundup', 2),
+        makeSlot('slot-3', 'call_in', 3),
+      ]);
+
+      const order = await service.ensureLoopOrder('chan-1');
+
+      expect(order).toEqual([2, 3, 1]);
+      expect(channel.loopOrder).toEqual([2, 3, 1]);
+      expect(channel.nextSlotPosition).toBe(2);
+      expect(rng).toHaveBeenCalledTimes(2);
+      expect(em.flush).toHaveBeenCalled();
+    });
+
+    it('returns an existing loop order without reshuffling or writing', async () => {
+      const channel = makeChannel({
+        loopOrder: [3, 1, 2],
+        nextSlotPosition: 1,
+      });
+      txChannelRepo.findOne.mockResolvedValue(channel);
+      txSlotRepo.find.mockResolvedValue([
+        makeSlot('slot-1', 'call_in', 1),
+        makeSlot('slot-2', 'news_roundup', 2),
+        makeSlot('slot-3', 'call_in', 3),
+      ]);
+
+      await expect(service.ensureLoopOrder('chan-1')).resolves.toEqual([
+        3, 1, 2,
+      ]);
+
+      expect(rng).not.toHaveBeenCalled();
+      expect(em.flush).not.toHaveBeenCalled();
+      expect(channel.nextSlotPosition).toBe(1);
+    });
+
+    it('returns null when there are no slots and rejects a missing channel', async () => {
+      const channel = makeChannel({ loopOrder: null, nextSlotPosition: 1 });
+      txChannelRepo.findOne.mockResolvedValue(channel);
+      txSlotRepo.find.mockResolvedValue([]);
+
+      await expect(service.ensureLoopOrder('chan-1')).resolves.toBeNull();
+      expect(rng).not.toHaveBeenCalled();
+
+      txChannelRepo.findOne.mockResolvedValue(null);
+      await expect(service.ensureLoopOrder('missing')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
 });

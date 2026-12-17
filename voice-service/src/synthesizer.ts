@@ -1,9 +1,15 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { measureMp3Seconds } from './mp3';
-import { NothingToSpeakError, Track, Turn } from './types';
-import { cleanSpokenText, voiceForSpeaker } from './voices';
+import { NothingToSpeakError, ScriptCast, Track, Turn } from './types';
+import { cleanSpokenText, createVoiceCaster, VoiceCaster } from './voices';
 
 export type TurnToAudio = (text: string, voice: string) => Promise<Buffer>;
+
+export interface SynthesizeOptions {
+  /** Reuse one caster across requests so caller rotation advances. */
+  caster?: VoiceCaster;
+  cast?: ScriptCast;
+}
 
 /**
  * One turn through the engine. Retried because the endpoint drops connections,
@@ -44,10 +50,11 @@ export async function synthesizeTurnWithLibrary(
 export async function synthesizeTrack(
   turns: Turn[],
   turnToAudio: TurnToAudio = synthesizeTurnWithLibrary,
+  options: SynthesizeOptions = {},
 ): Promise<Track> {
   const spoken = turns
     .map((turn) => ({
-      voice: voiceForSpeaker(turn.speaker),
+      speaker: turn.speaker,
       text: cleanSpokenText(turn.text),
     }))
     .filter((turn) => turn.text.length > 0);
@@ -58,11 +65,23 @@ export async function synthesizeTrack(
     throw new NothingToSpeakError('script has no turns to speak');
   }
 
+  const caster = options.caster ?? createVoiceCaster();
+  const casting = caster.cast(spoken, options.cast);
+
   const chunks: Buffer[] = [];
   for (const turn of spoken) {
-    chunks.push(await turnToAudio(turn.text, turn.voice));
+    chunks.push(await turnToAudio(turn.text, casting.voiceFor(turn.speaker)));
   }
 
   const audio = Buffer.concat(chunks);
-  return { audio, seconds: measureMp3Seconds(audio) };
+  return {
+    audio,
+    seconds: measureMp3Seconds(audio),
+    ...(casting.reporterVoiceId
+      ? { reporterVoiceId: casting.reporterVoiceId }
+      : {}),
+    ...(casting.callerVoiceIds.length > 0
+      ? { callerVoiceIds: casting.callerVoiceIds }
+      : {}),
+  };
 }

@@ -11,6 +11,7 @@
  * Without that variable, or when the engine is unreachable, it reports SKIP and
  * exits 0: a third-party endpoint being down is availability, not a broken contract.
  */
+import { REPORTER_VOICE_POOL } from '../../../voice-service/src/voices';
 
 const base = process.env.VOICE_SERVICE_URL;
 
@@ -72,10 +73,13 @@ function audioSeconds(audio: Buffer): number {
 }
 
 const SCRIPT = {
-  postId: 'probe-post',
+  slotId: 'probe-slot',
+  kind: 'news_roundup',
+  storyIds: ['probe-story'],
   turns: [
-    { speaker: 'Dave', text: 'This is a contract probe.' },
-    { speaker: 'Sarah', text: 'Nothing more than a few words.' },
+    { speaker: 'Nina', text: 'This is a contract probe.' },
+    { speaker: 'Sam', text: 'Nothing more than a few words.' },
+    { speaker: 'Reporter', text: 'Reporting from the contract desk.' },
   ],
 };
 
@@ -93,7 +97,7 @@ async function main(): Promise<void> {
       body: JSON.stringify(SCRIPT),
     });
   } catch (err) {
-    skip(`voice service unreachable (${(err as Error).message})`);
+    return skip(`voice service unreachable (${(err as Error).message})`);
   }
 
   if (response.status >= 500) {
@@ -101,7 +105,7 @@ async function main(): Promise<void> {
   }
   check(
     response.ok,
-    `a two-turn script is answered with ${response.status}`,
+    `a ${SCRIPT.turns.length}-turn script is answered with ${response.status}`,
   );
   if (!response.ok) {
     process.exit(1);
@@ -115,6 +119,17 @@ async function main(): Promise<void> {
   check(
     Number.isFinite(reported) && reported > 0,
     `the reported duration is a positive number (${header})`,
+  );
+
+  const reporterVoice = response.headers.get('x-reporter-voice-id');
+  check(
+    reporterVoice !== null && reporterVoice.trim().length > 0,
+    `a Reporter turn comes back with a reporter voice id (${reporterVoice ?? 'missing'})`,
+  );
+  check(
+    reporterVoice !== null &&
+      (REPORTER_VOICE_POOL as readonly string[]).includes(reporterVoice),
+    `the reporter voice comes from the approved pool (${reporterVoice ?? 'missing'})`,
   );
 
   let measured = 0;
@@ -134,10 +149,27 @@ async function main(): Promise<void> {
     );
   }
 
+  if (reporterVoice !== null && reporterVoice.trim().length > 0) {
+    const pinned = await fetch(`${base}/synthesize`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...SCRIPT,
+        cast: { reporterVoiceId: reporterVoice },
+      }),
+    });
+    const returned = pinned.headers.get('x-reporter-voice-id');
+    await pinned.arrayBuffer();
+    check(
+      pinned.ok && returned === reporterVoice,
+      `the assigned reporter voice is stable when sent back (${returned ?? 'missing'})`,
+    );
+  }
+
   const refused = await fetch(`${base}/synthesize`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ postId: 'probe-post', turns: [] }),
+    body: JSON.stringify({ ...SCRIPT, turns: [] }),
   });
   check(
     refused.status === 400,

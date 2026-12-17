@@ -16,7 +16,6 @@ import { LineupService } from './lineup.service';
 import { InternalAuthGuard } from './internal-auth.guard';
 import { ChannelOwnerGuard } from './channel-owner.guard';
 import { ConfigureChannelDto } from './dto/configure-channel.dto';
-import { SubscribeSubredditDto } from './dto/subscribe-subreddit.dto';
 import { JwtAuthGuard } from '../infrastructure/auth';
 import { Request, Response } from 'express';
 
@@ -27,9 +26,6 @@ describe('ChannelController', () => {
     getUserChannels: jest.fn(),
     getAllChannels: jest.fn(),
     configureChannel: jest.fn(),
-    subscribeToSubreddit: jest.fn(),
-    unsubscribeFromSubreddit: jest.fn(),
-    getSubscribedSubreddits: jest.fn(),
     assertChannelAccess: jest.fn(),
   };
 
@@ -117,55 +113,13 @@ describe('ChannelController', () => {
     });
   });
 
-  describe('subscribeToSubreddit', () => {
-    it('should subscribe subreddit to channel as the authenticated user', async () => {
-      mockChannelService.subscribeToSubreddit.mockResolvedValue(undefined);
-      const req = {
-        user: { id: 'user-1', role: 'user' },
-      } as Request & { user: { id: string; role?: string } };
+  describe('legacy subscription handlers', () => {
+    it('are removed from the controller', () => {
+      const legacy = controller as unknown as Record<string, unknown>;
 
-      await controller.subscribeToSubreddit(
-        'chan-1',
-        { subredditName: 'AskReddit' },
-        req,
-      );
-
-      expect(mockChannelService.subscribeToSubreddit).toHaveBeenCalledWith(
-        'chan-1',
-        'AskReddit',
-        req.user,
-      );
-    });
-  });
-
-  describe('unsubscribeFromSubreddit', () => {
-    it('should unsubscribe subreddit from channel as the authenticated user', async () => {
-      mockChannelService.unsubscribeFromSubreddit.mockResolvedValue(undefined);
-      const req = {
-        user: { id: 'user-1', role: 'user' },
-      } as Request & { user: { id: string; role?: string } };
-
-      await controller.unsubscribeFromSubreddit('chan-1', 'AskReddit', req);
-
-      expect(mockChannelService.unsubscribeFromSubreddit).toHaveBeenCalledWith(
-        'chan-1',
-        'AskReddit',
-        req.user,
-      );
-    });
-  });
-
-  describe('getChannelSubreddits', () => {
-    it('should return the channel subreddits from the service', async () => {
-      const subreddits = [{ id: 'sub-1', name: 'askreddit' }];
-      mockChannelService.getSubscribedSubreddits.mockResolvedValue(subreddits);
-
-      const result = await controller.getChannelSubreddits('chan-1');
-
-      expect(mockChannelService.getSubscribedSubreddits).toHaveBeenCalledWith(
-        'chan-1',
-      );
-      expect(result).toEqual(subreddits);
+      expect(legacy.subscribeToSubreddit).toBeUndefined();
+      expect(legacy.unsubscribeFromSubreddit).toBeUndefined();
+      expect(legacy.getChannelSubreddits).toBeUndefined();
     });
   });
 
@@ -279,28 +233,6 @@ describe('ChannelController', () => {
     });
   });
 
-  describe('SubscribeSubredditDto validation', () => {
-    it('rejects a non-string subredditName via the validation pipe', async () => {
-      const pipe = new ValidationPipe();
-      await expect(
-        pipe.transform(
-          { subredditName: 123 },
-          { type: 'body', metatype: SubscribeSubredditDto },
-        ),
-      ).rejects.toThrow();
-    });
-
-    it('rejects an empty subredditName via the validation pipe', async () => {
-      const pipe = new ValidationPipe();
-      await expect(
-        pipe.transform(
-          { subredditName: '' },
-          { type: 'body', metatype: SubscribeSubredditDto },
-        ),
-      ).rejects.toThrow();
-    });
-  });
-
   describe('HTTP auth and route wiring', () => {
     let app: INestApplication;
 
@@ -345,10 +277,6 @@ describe('ChannelController', () => {
         loopOrder: null,
         nextSlotPosition: 1,
       });
-      mockChannelService.subscribeToSubreddit.mockResolvedValue(undefined);
-      mockChannelService.unsubscribeFromSubreddit.mockResolvedValue(undefined);
-      mockChannelService.getSubscribedSubreddits.mockResolvedValue([]);
-
       const module: TestingModule = await Test.createTestingModule({
         controllers: [ChannelController],
         providers: [
@@ -466,53 +394,20 @@ describe('ChannelController', () => {
       expect(mockLineupService.replaceLineup).not.toHaveBeenCalled();
     });
 
-    it('requires owner-or-admin for legacy subscription writes but only JWT for the read route', async () => {
+    it('no longer serves the legacy subscription routes', async () => {
       await request(app.getHttpServer())
         .get('/channels/chan-1/subreddits')
-        .expect(401);
-      await request(app.getHttpServer())
-        .get('/channels/chan-1/subreddits')
-        .set(intruderAuth)
-        .expect(200);
-      expect(mockChannelService.getSubscribedSubreddits).toHaveBeenCalledWith(
-        'chan-1',
-      );
-
-      await request(app.getHttpServer())
-        .post('/channels/chan-1/subreddits')
-        .set(intruderAuth)
-        .send({ subredditName: 'AskReddit' })
-        .expect(403);
-      expect(mockChannelService.subscribeToSubreddit).not.toHaveBeenCalled();
-
+        .set(ownerAuth)
+        .expect(404);
       await request(app.getHttpServer())
         .post('/channels/chan-1/subreddits')
         .set(ownerAuth)
         .send({ subredditName: 'AskReddit' })
-        .expect(201);
-      expect(mockChannelService.subscribeToSubreddit).toHaveBeenCalledWith(
-        'chan-1',
-        'askreddit',
-        { id: 'owner-1', role: 'user' },
-      );
-
-      await request(app.getHttpServer())
-        .delete('/channels/chan-1/subreddits/askreddit')
-        .set(intruderAuth)
-        .expect(403);
-      expect(
-        mockChannelService.unsubscribeFromSubreddit,
-      ).not.toHaveBeenCalled();
-
+        .expect(404);
       await request(app.getHttpServer())
         .delete('/channels/chan-1/subreddits/askreddit')
         .set(ownerAuth)
-        .expect(200);
-      expect(mockChannelService.unsubscribeFromSubreddit).toHaveBeenCalledWith(
-        'chan-1',
-        'askreddit',
-        { id: 'owner-1', role: 'user' },
-      );
+        .expect(404);
     });
   });
 });

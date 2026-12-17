@@ -1,14 +1,3 @@
-import { Collection } from '@mikro-orm/core';
-
-export interface SubredditRef {
-  id: string;
-  name: string;
-}
-
-export interface PostRef {
-  id: string;
-}
-
 function copyNullableDate(value: Date | null, name: string): Date | null {
   if (value === null) return null;
   if (!(value instanceof Date) || isNaN(value.getTime())) {
@@ -34,8 +23,6 @@ export class Channel {
   private _storyClaimedAt: Date | null = null;
   private _storyRetryAt: Date | null = null;
   private _reporterVoiceId: string | null = null;
-  private _subreddits = new Collection<SubredditRef>(this);
-  private _completedPosts = new Collection<PostRef>(this);
   private _createdAt!: Date;
 
   constructor(
@@ -282,22 +269,6 @@ export class Channel {
       throw new Error('reporterVoiceId must be a non-empty string or null');
     }
     this._reporterVoiceId = trimmed;
-  }
-
-  get subreddits(): Collection<SubredditRef> {
-    return this._subreddits;
-  }
-
-  private set subreddits(value: Collection<SubredditRef>) {
-    this._subreddits = value;
-  }
-
-  get completedPosts(): Collection<PostRef> {
-    return this._completedPosts;
-  }
-
-  private set completedPosts(value: Collection<PostRef>) {
-    this._completedPosts = value;
   }
 
   get createdAt(): Date {

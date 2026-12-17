@@ -61,6 +61,11 @@ export abstract class StoryContract {
     payload: CommitAiredInput,
     em: EntityManager,
   ): Promise<void>;
+  abstract parkAfterScriptRejection(
+    storyIds: string[],
+    holdToken?: string,
+  ): Promise<void>;
+  abstract sweep(now?: Date): Promise<void>;
   abstract listStories(
     channelId: string,
     filters: StoryListFilters,
