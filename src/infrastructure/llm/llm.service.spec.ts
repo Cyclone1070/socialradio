@@ -2,10 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { LlmService } from './llm.service';
 import * as aiModule from 'ai';
+import { z } from 'zod';
 
 jest.mock('ai', () => ({
   streamText: jest.fn(),
   generateText: jest.fn(),
+  Output: {
+    object: jest.fn(({ schema }: { schema: unknown }) => ({ schema })),
+  },
 }));
 
 jest.mock('@ai-sdk/deepseek', () => ({
@@ -16,6 +20,7 @@ describe('LlmService', () => {
   let service: LlmService;
 
   const mockStreamText = aiModule.streamText as jest.Mock<any>;
+  const mockGenerateText = aiModule.generateText as jest.Mock<any>;
 
   // Named so it can be re-installed in beforeEach: several tests override it,
   // and jest.clearAllMocks() does not clear implementations, so an override
@@ -69,6 +74,35 @@ describe('LlmService', () => {
       }),
     );
     expect(result).toBe('Chunk 1, Chunk 2.');
+  });
+
+  it('returns the structured object generated for a supplied schema', async () => {
+    const schema = z.object({
+      verdict: z.enum(['good', 'bad']),
+      score: z.number(),
+    });
+    const output = { verdict: 'good', score: 88 } as const;
+    mockGenerateText.mockResolvedValue({ output });
+
+    await expect(
+      service.generateStructured('gate system', 'gate user', schema),
+    ).resolves.toEqual(output);
+
+    expect(mockGenerateText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        system: 'gate system',
+        prompt: 'gate user',
+      }),
+    );
+    expect(aiModule.Output.object).toHaveBeenCalledWith({ schema });
+  });
+
+  it('surfaces a structured generation failure', async () => {
+    mockGenerateText.mockRejectedValue(new Error('No object generated'));
+
+    await expect(
+      service.generateStructured('sys', 'user', z.object({ ok: z.boolean() })),
+    ).rejects.toThrow('No object generated');
   });
 
   it('should throw error if LLM API key is not configured', async () => {

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { streamText, LanguageModel } from 'ai';
+import { generateText, Output, streamText, LanguageModel } from 'ai';
 import { createDeepSeek } from '@ai-sdk/deepseek';
+import type { ZodType } from 'zod';
 
 @Injectable()
 export class LlmService {
@@ -31,6 +32,26 @@ export class LlmService {
       baseURL: baseUrl,
     });
     return deepseek(modelName);
+  }
+
+  async generateStructured<T>(
+    systemPrompt: string,
+    userPrompt: string,
+    schema: ZodType<T>,
+  ): Promise<T> {
+    const result = await generateText({
+      model: this.getLanguageModel(),
+      system: systemPrompt,
+      prompt: userPrompt,
+      output: Output.object({ schema }),
+      timeout: {
+        firstChunkMs: 30000,
+        chunkMs: 15000,
+        totalMs: 300000,
+      },
+    });
+
+    return result.output;
   }
 
   async generateText(
