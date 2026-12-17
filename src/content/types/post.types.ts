@@ -1,3 +1,17 @@
+import type { LinkSnapshot } from './link-snapshot.types';
+import type { PostMediaData } from './post-media.types';
+
+export const REDDIT_POST_KINDS = [
+  'text',
+  'image',
+  'gallery',
+  'link',
+  'reddit_link',
+  'video',
+  'unknown',
+] as const;
+export type RedditPostKind = (typeof REDDIT_POST_KINDS)[number];
+
 /**
  * The post and comment shapes this slice hands to whoever reads content.
  *
@@ -11,6 +25,13 @@ export interface PostData {
   title: string;
   body: string;
   score: number;
+  author?: string | null;
+  url?: string | null;
+  publishedAt?: Date;
+  kind?: RedditPostKind;
+  linkUrl?: string | null;
+  linkSnapshot?: LinkSnapshot | null;
+  media?: PostMediaData[];
 }
 
 export interface CommentData {
@@ -21,4 +42,6 @@ export interface CommentData {
   score: number;
   parentRedditId: string | null;
   isOp: boolean;
+  author?: string | null;
+  publishedAt?: Date;
 }

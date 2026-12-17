@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { REDDIT_POST_KINDS } from '../types/post.types';
 
 /**
  * What this backend requires from the reddit fetcher.
@@ -19,6 +20,10 @@ export const redditPostSchema = z.looseObject({
   author: z.string(),
   score: z.number(),
   created_utc: z.number(),
+  url: z.string().nullable().optional(),
+  kind: z.enum(REDDIT_POST_KINDS).nullable().optional(),
+  link_url: z.string().nullable().optional(),
+  image_urls: z.array(z.string()).nullable().optional(),
 });
 
 export const redditCommentSchema = z.looseObject({

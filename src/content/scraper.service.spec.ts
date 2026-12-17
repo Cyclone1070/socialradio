@@ -10,15 +10,30 @@ import {
   RUN_CAP_MS,
 } from './scraper.service';
 import { RedditScraperService } from './reddit-scraper.service';
+import { RedditMaterialService } from './reddit-material.service';
 import { Subreddit } from './entities/subreddit.entity';
 import { Post } from './entities/post.entity';
 import { Comment } from './entities/comment.entity';
+import { PostMedia } from './entities/post-media.entity';
 import { RedditFetcherContractError } from './dto/reddit-fetcher.dto';
 import {
   SubredditSchema,
   PostSchema,
   CommentSchema,
 } from '../infrastructure/database/schemas/content.schema';
+
+function isUnknownArray(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
+function flattenPersisted(entities: unknown[]): unknown[] {
+  const flat: unknown[] = [];
+  for (const entity of entities) {
+    if (isUnknownArray(entity)) flat.push(...entity);
+    else flat.push(entity);
+  }
+  return flat;
+}
 
 describe('ScraperService', () => {
   let service: ScraperService;
@@ -65,6 +80,10 @@ describe('ScraperService', () => {
     exists: jest.fn(),
   };
 
+  const mockRedditMaterialService = {
+    prepareForPost: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -80,6 +99,10 @@ describe('ScraperService', () => {
         },
         { provide: EntityManager, useValue: mockEntityManager },
         { provide: RedditScraperService, useValue: mockRedditScraper },
+        {
+          provide: RedditMaterialService,
+          useValue: mockRedditMaterialService,
+        },
       ],
     }).compile();
 
@@ -89,6 +112,11 @@ describe('ScraperService', () => {
     // A claim is free unless a test says otherwise: one statement either takes it
     // or reports that someone else holds it.
     mockSubredditRepo.nativeUpdate.mockResolvedValue(1);
+    mockRedditMaterialService.prepareForPost.mockResolvedValue({
+      linkUrl: null,
+      linkSnapshot: null,
+      media: [],
+    });
   });
 
   describe('scrapeSubreddit', () => {
@@ -1368,6 +1396,300 @@ describe('ScraperService', () => {
 
       expect(result).toEqual({ scrapedPostsCount: 0, failed: true });
       expect(mockSubredditRepo.nativeDelete).not.toHaveBeenCalled();
+    });
+
+    it('persists fetcher material fields, comment authors and post media in order', async () => {
+      const subEntity = Object.assign(new Subreddit(), {
+        id: 'sub-uuid',
+        name: 'AskReddit',
+        lastScrapedAt: null,
+      });
+      jest.spyOn(service, 'cleanupOldData').mockResolvedValue(undefined);
+      mockSubredditRepo.findOne.mockResolvedValue(subEntity);
+      mockPostRepo.findOne.mockResolvedValue(null);
+      const rawPost = {
+        id: 'p1',
+        title: 'Gallery post',
+        selftext: '',
+        author: 'op-author',
+        score: 42,
+        created_utc: 1719999999,
+        url: 'https://www.reddit.com/r/Art/comments/p1/gallery_post/',
+        kind: 'gallery',
+        link_url: null,
+        image_urls: ['https://i.redd.it/a.jpeg', 'https://i.redd.it/b.jpeg'],
+      };
+      mockRedditScraper.fetchTopPosts.mockResolvedValue({
+        posts: [rawPost],
+        after: null,
+        isInvalid: false,
+      });
+      mockRedditScraper.fetchPostComments.mockResolvedValue([
+        {
+          id: 'c1',
+          body: 'hello '.repeat(3100).trim(),
+          author: 'commenter',
+          score: 5,
+          parent_id: 't3_p1',
+          created_utc: 1720000000,
+        },
+      ]);
+      mockRedditMaterialService.prepareForPost.mockResolvedValue({
+        linkUrl: null,
+        linkSnapshot: null,
+        media: [
+          {
+            position: 0,
+            mediaKind: 'image',
+            sourceUrl: 'https://i.redd.it/a.jpeg',
+            storedPath: 'reddit/images/a.jpeg',
+            sha256: 'a'.repeat(64),
+            width: 1080,
+            height: 720,
+            fetchStatus: 'stored',
+          },
+          {
+            position: 1,
+            mediaKind: 'image',
+            sourceUrl: 'https://i.redd.it/b.jpeg',
+            storedPath: null,
+            sha256: null,
+            width: null,
+            height: null,
+            fetchStatus: 'failed',
+          },
+        ],
+      });
+      mockEntityManager.flush.mockImplementation(() => {
+        for (const call of mockEntityManager.persist.mock.calls as Array<
+          [unknown]
+        >) {
+          const entity = call[0];
+          if (entity instanceof Post && !entity.id) {
+            (entity as unknown as { _id: string })._id = 'post-uuid';
+          }
+        }
+        return Promise.resolve();
+      });
+
+      const result = await service.scrapeSubreddit('AskReddit');
+
+      expect(result).toEqual({ scrapedPostsCount: 1 });
+      expect(mockRedditMaterialService.prepareForPost).toHaveBeenCalledWith(
+        rawPost,
+      );
+      const persisted = (
+        mockEntityManager.persist.mock.calls as Array<[unknown]>
+      ).map((call) => call[0]);
+      const post = persisted.find(
+        (entity): entity is Post => entity instanceof Post,
+      );
+      expect(post).toBeDefined();
+      expect(post).toMatchObject({
+        author: 'op-author',
+        url: 'https://www.reddit.com/r/Art/comments/p1/gallery_post/',
+        kind: 'gallery',
+        linkUrl: null,
+        linkSnapshot: null,
+      });
+      const media = flattenPersisted(persisted).filter(
+        (entity): entity is PostMedia => entity instanceof PostMedia,
+      );
+      expect(
+        media.map((item) => ({
+          postId: item.postId,
+          position: item.position,
+          mediaKind: item.mediaKind,
+          sourceUrl: item.sourceUrl,
+          storedPath: item.storedPath,
+          fetchStatus: item.fetchStatus,
+        })),
+      ).toEqual([
+        {
+          postId: 'post-uuid',
+          position: 0,
+          mediaKind: 'image',
+          sourceUrl: 'https://i.redd.it/a.jpeg',
+          storedPath: 'reddit/images/a.jpeg',
+          fetchStatus: 'stored',
+        },
+        {
+          postId: 'post-uuid',
+          position: 1,
+          mediaKind: 'image',
+          sourceUrl: 'https://i.redd.it/b.jpeg',
+          storedPath: null,
+          fetchStatus: 'failed',
+        },
+      ]);
+      const upsertedComments = mockEntityManager.upsertMany.mock.calls[0][1];
+      expect(upsertedComments[0].author).toBe('commenter');
+      expect(upsertedComments[0].parentRedditId).toBeNull();
+    });
+
+    it('stores link snapshots and link-preview media on link posts', async () => {
+      const subEntity = Object.assign(new Subreddit(), {
+        id: 'sub-uuid',
+        name: 'AskReddit',
+        lastScrapedAt: null,
+      });
+      jest.spyOn(service, 'cleanupOldData').mockResolvedValue(undefined);
+      mockSubredditRepo.findOne.mockResolvedValue(subEntity);
+      mockPostRepo.findOne.mockResolvedValue(null);
+      const snapshot = {
+        status: 'ok' as const,
+        canonicalUrl: 'https://example.com/story',
+        finalUrl: 'https://example.com/story',
+        title: 'Story',
+        siteName: 'Example',
+        author: 'Ada',
+        publishedAt: '2026-12-16T10:00:00.000Z',
+        text: 'Snapshot text',
+        truncated: false,
+        images: [
+          {
+            position: 0,
+            storedPath: 'reddit/images/hash.jpg',
+            sha256: 'b'.repeat(64),
+            width: 800,
+            height: 600,
+            caption: 'Caption',
+            fetchStatus: 'stored' as const,
+          },
+        ],
+        failureCode: null,
+        contentHash: 'hash',
+      };
+      mockRedditScraper.fetchTopPosts.mockResolvedValue({
+        posts: [
+          {
+            id: 'p2',
+            title: 'Link post',
+            selftext: '',
+            author: 'op',
+            score: 10,
+            created_utc: 1719999999,
+            url: 'https://www.reddit.com/r/x/comments/p2/link_post/',
+            kind: 'link',
+            link_url: 'https://example.com/story',
+          },
+        ],
+        after: null,
+        isInvalid: false,
+      });
+      mockRedditScraper.fetchPostComments.mockResolvedValue([
+        {
+          id: 'c2',
+          body: 'hello '.repeat(3100).trim(),
+          author: 'user',
+          score: 10,
+          parent_id: 't3_p2',
+          created_utc: 1719999999,
+        },
+      ]);
+      mockRedditMaterialService.prepareForPost.mockResolvedValue({
+        linkUrl: 'https://example.com/story',
+        linkSnapshot: snapshot,
+        media: [
+          {
+            position: 0,
+            mediaKind: 'link_preview',
+            sourceUrl: 'https://example.com/image.jpg',
+            storedPath: 'reddit/images/hash.jpg',
+            sha256: 'b'.repeat(64),
+            width: 800,
+            height: 600,
+            fetchStatus: 'stored',
+          },
+        ],
+      });
+      mockEntityManager.flush.mockImplementation(() => {
+        for (const call of mockEntityManager.persist.mock.calls as Array<
+          [unknown]
+        >) {
+          const entity = call[0];
+          if (entity instanceof Post && !entity.id) {
+            (entity as unknown as { _id: string })._id = 'post-uuid';
+          }
+        }
+        return Promise.resolve();
+      });
+
+      await service.scrapeSubreddit('AskReddit');
+
+      const persisted = (
+        mockEntityManager.persist.mock.calls as Array<[unknown]>
+      ).map((call) => call[0]);
+      const post = persisted.find(
+        (entity): entity is Post => entity instanceof Post,
+      );
+      expect(post?.linkUrl).toBe('https://example.com/story');
+      expect(post?.linkSnapshot).toEqual(snapshot);
+      const media = flattenPersisted(persisted).filter(
+        (entity): entity is PostMedia => entity instanceof PostMedia,
+      );
+      expect(media).toHaveLength(1);
+      expect(media[0]).toMatchObject({
+        postId: 'post-uuid',
+        mediaKind: 'link_preview',
+        storedPath: 'reddit/images/hash.jpg',
+      });
+    });
+
+    it('still stores the post with a failure status when material preparation throws', async () => {
+      const subEntity = Object.assign(new Subreddit(), {
+        id: 'sub-uuid',
+        name: 'AskReddit',
+        lastScrapedAt: null,
+      });
+      jest.spyOn(service, 'cleanupOldData').mockResolvedValue(undefined);
+      mockSubredditRepo.findOne.mockResolvedValue(subEntity);
+      mockPostRepo.findOne.mockResolvedValue(null);
+      mockRedditScraper.fetchTopPosts.mockResolvedValue({
+        posts: [
+          {
+            id: 'p3',
+            title: 'Link post',
+            selftext: '',
+            author: 'op',
+            score: 10,
+            created_utc: 1719999999,
+            kind: 'link',
+            link_url: 'https://example.com/story?utm_source=x',
+          },
+        ],
+        after: null,
+        isInvalid: false,
+      });
+      mockRedditScraper.fetchPostComments.mockResolvedValue([
+        {
+          id: 'c3',
+          body: 'hello '.repeat(3100).trim(),
+          author: 'user',
+          score: 10,
+          parent_id: 't3_p3',
+          created_utc: 1719999999,
+        },
+      ]);
+      mockRedditMaterialService.prepareForPost.mockRejectedValue(
+        new Error('material backend down'),
+      );
+
+      const result = await service.scrapeSubreddit('AskReddit');
+
+      expect(result).toEqual({ scrapedPostsCount: 1 });
+      const persisted = (
+        mockEntityManager.persist.mock.calls as Array<[unknown]>
+      ).map((call) => call[0]);
+      const post = persisted.find(
+        (entity): entity is Post => entity instanceof Post,
+      );
+      expect(post?.linkUrl).toBe('https://example.com/story');
+      expect(post?.linkSnapshot).toMatchObject({
+        status: 'failed',
+        canonicalUrl: 'https://example.com/story',
+        failureCode: 'extraction_failed',
+      });
     });
   });
 

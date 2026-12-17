@@ -9,11 +9,16 @@ import { randomUUID } from 'crypto';
 import { Subreddit } from './entities/subreddit.entity';
 import { Post } from './entities/post.entity';
 import { Comment } from './entities/comment.entity';
+import { PostMedia } from './entities/post-media.entity';
 import {
   SubredditSchema,
   PostSchema,
 } from '../infrastructure/database/schemas/content.schema';
 import { RedditScraperService } from './reddit-scraper.service';
+import {
+  RedditMaterialService,
+  type PreparedRedditMaterial,
+} from './reddit-material.service';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import {
   isForeignKeyViolation,
@@ -22,6 +27,7 @@ import {
 import { ClaimLease, ClaimStore } from '../infrastructure/lease/claim-lease';
 import type { CommentSort } from './types/subreddit.types';
 import { redditPostRemovalReason } from './reddit-post-gate';
+import { canonicalizeUrl } from './url-canonicalizer';
 
 type FetchedPage = Awaited<ReturnType<RedditScraperService['fetchTopPosts']>>;
 type FetchedPost = FetchedPage['posts'][number];
@@ -73,6 +79,7 @@ export class ScraperService {
     private readonly postRepo: EntityRepository<Post>,
     private readonly em: EntityManager,
     private readonly redditScraperService: RedditScraperService,
+    private readonly redditMaterialService: RedditMaterialService,
   ) {}
 
   private readonly logger = createServiceLogger(ScraperService.name);
@@ -393,6 +400,7 @@ export class ScraperService {
     rawPost: FetchedPost,
     rawComments: FetchedComment[],
   ): Promise<boolean> {
+    const material = await this.prepareMaterialSafely(rawPost);
     try {
       await this.em.transactional(async (em) => {
         const post = new Post(
@@ -403,10 +411,33 @@ export class ScraperService {
           rawPost.score,
           new Date(rawPost.created_utc * 1000),
         );
+        post.author = rawPost.author ?? null;
+        post.url = rawPost.url ?? null;
+        post.kind = rawPost.kind ?? 'unknown';
+        post.linkUrl = material.linkUrl;
+        post.linkSnapshot = material.linkSnapshot;
         em.persist(post);
         // Flushed inside the transaction: the comments need the generated id,
         // and nothing is visible to anyone else until the unit commits.
         await em.flush();
+
+        const mediaEntities = material.media.map(
+          (item) =>
+            new PostMedia(
+              post.id,
+              item.position,
+              item.mediaKind,
+              item.sourceUrl,
+              item.storedPath,
+              item.sha256,
+              item.width,
+              item.height,
+              item.fetchStatus,
+            ),
+        );
+        if (mediaEntities.length > 0) {
+          em.persist(mediaEntities);
+        }
 
         const comments = rawComments.map((rawComment) => {
           const isOp = rawComment.author === rawPost.author;
@@ -418,7 +449,7 @@ export class ScraperService {
               ? parentIdStr.replace(/^t1_/, '')
               : null;
 
-          return new Comment(
+          const comment = new Comment(
             post.id,
             rawComment.id,
             rawComment.body || '',
@@ -427,6 +458,8 @@ export class ScraperService {
             isOp,
             new Date((rawComment.created_utc || 0) * 1000),
           );
+          comment.author = rawComment.author ?? null;
+          return comment;
         });
 
         // Idempotent rather than merely new-row-shaped: a re-fetch after a dead
@@ -440,6 +473,9 @@ export class ScraperService {
           onConflictAction: 'merge',
           onConflictMergeFields: ['score', 'body'],
         });
+        if (mediaEntities.length > 0) {
+          await em.flush();
+        }
       });
       return true;
     } catch (err) {
@@ -451,6 +487,58 @@ export class ScraperService {
         return false;
       }
       throw err;
+    }
+  }
+
+  /**
+   * Material capture is best-effort enrichment. Any unexpected failure is
+   * logged and represented by stored failure statuses so the post is still
+   * saved and the scrape does not fail.
+   */
+  private async prepareMaterialSafely(
+    rawPost: FetchedPost,
+  ): Promise<PreparedRedditMaterial> {
+    try {
+      return await this.redditMaterialService.prepareForPost(rawPost);
+    } catch (err: unknown) {
+      this.logger.warn(
+        {
+          postId: rawPost.id,
+          err: err instanceof Error ? err.message : String(err),
+        },
+        'post material capture failed - storing the post with a failure status',
+      );
+      const kind = rawPost.kind ?? 'unknown';
+      if (kind === 'link' || kind === 'reddit_link') {
+        const rawTarget = rawPost.link_url?.trim() || null;
+        let linkUrl: string | null = null;
+        if (rawTarget) {
+          try {
+            linkUrl = canonicalizeUrl(rawTarget);
+          } catch {
+            linkUrl = rawTarget;
+          }
+        }
+        return {
+          linkUrl,
+          linkSnapshot: {
+            status: 'failed',
+            canonicalUrl: linkUrl,
+            finalUrl: null,
+            title: null,
+            siteName: null,
+            author: null,
+            publishedAt: null,
+            text: null,
+            truncated: false,
+            images: [],
+            failureCode: linkUrl ? 'extraction_failed' : 'missing_url',
+            contentHash: null,
+          },
+          media: [],
+        };
+      }
+      return { linkUrl: null, linkSnapshot: null, media: [] };
     }
   }
 

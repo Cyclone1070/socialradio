@@ -2,6 +2,7 @@ export class Comment {
   private _id!: string;
   private _postId!: string;
   private _redditId!: string;
+  private _author: string | null = null;
   private _body!: string;
   private _score!: number;
   private _parentRedditId: string | null = null;
@@ -56,6 +57,19 @@ export class Comment {
 
   private set redditId(value: string) {
     this._redditId = value;
+  }
+
+  get author(): string | null {
+    return this._author;
+  }
+
+  set author(value: string | null) {
+    if (value === null || value === undefined) {
+      this._author = null;
+      return;
+    }
+    const trimmed = value.trim();
+    this._author = trimmed || null;
   }
 
   get body(): string {

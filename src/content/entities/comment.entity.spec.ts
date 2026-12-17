@@ -6,6 +6,7 @@ describe('Comment', () => {
     const defaultComment = new Comment();
     expect(defaultComment.isOp).toBe(false);
     expect(defaultComment.parentRedditId).toBeNull();
+    expect(defaultComment.author).toBeNull();
 
     const post = new Post(
       undefined,
@@ -38,5 +39,12 @@ describe('Comment', () => {
     expect(comment.isOp).toBe(true);
     expect(comment.parentRedditId).toBe('t1_parent');
     expect(comment.redditCreatedAt).toEqual(redditCreatedAt);
+
+    comment.author = '  commenter  ';
+    expect(comment.author).toBe('commenter');
+    comment.author = '   ';
+    expect(comment.author).toBeNull();
+    comment.author = '[deleted]';
+    expect(comment.author).toBe('[deleted]');
   });
 });

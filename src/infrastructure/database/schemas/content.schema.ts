@@ -2,6 +2,7 @@ import { EntitySchema } from '@mikro-orm/core';
 import { Subreddit } from '../../../content/entities/subreddit.entity';
 import { Post } from '../../../content/entities/post.entity';
 import { Comment } from '../../../content/entities/comment.entity';
+import { PostMedia } from '../../../content/entities/post-media.entity';
 import { ScrapeJobRecord } from '../../../content/entities/scrape-job.entity';
 import { RssFeed } from '../../../content/entities/rss-feed.entity';
 import { Article } from '../../../content/entities/article.entity';
@@ -62,6 +63,16 @@ export const PostSchema = new EntitySchema<Post>({
     title: { type: 'text', accessor: true },
     body: { type: 'text', accessor: true },
     score: { type: 'integer', accessor: true },
+    author: { type: 'string', length: 255, nullable: true, accessor: true },
+    url: { type: 'text', nullable: true, accessor: true },
+    kind: {
+      type: 'string',
+      length: 32,
+      default: 'unknown',
+      accessor: true,
+    },
+    linkUrl: { type: 'text', nullable: true, accessor: true },
+    linkSnapshot: { type: 'json', nullable: true, accessor: true },
     redditCreatedAt: { type: 'Date', accessor: true },
     scrapedAt: {
       type: 'Date',
@@ -73,8 +84,20 @@ export const PostSchema = new EntitySchema<Post>({
       entity: () => Comment,
       mappedBy: 'postId',
     },
+    media: {
+      kind: '1:m',
+      entity: () => PostMedia,
+      mappedBy: 'postId',
+    },
   },
   indexes: [{ properties: ['subredditId'] }, { properties: ['scrapedAt'] }],
+  checks: [
+    {
+      name: 'post_kind_check',
+      expression:
+        "kind in ('text', 'image', 'gallery', 'link', 'reddit_link', 'video', 'unknown')",
+    },
+  ],
 });
 
 export const CommentSchema = new EntitySchema<Comment>({
@@ -95,6 +118,7 @@ export const CommentSchema = new EntitySchema<Comment>({
       deleteRule: 'cascade',
     },
     redditId: { type: 'string', unique: true, accessor: true },
+    author: { type: 'string', length: 255, nullable: true, accessor: true },
     body: { type: 'text', accessor: true },
     score: { type: 'integer', accessor: true },
     parentRedditId: { type: 'string', nullable: true, accessor: true },
@@ -102,6 +126,60 @@ export const CommentSchema = new EntitySchema<Comment>({
     redditCreatedAt: { type: 'Date', accessor: true },
   },
   indexes: [{ properties: ['postId'] }],
+});
+
+export const PostMediaSchema = new EntitySchema<PostMedia>({
+  class: PostMedia,
+  tableName: 'post_media',
+  properties: {
+    id: {
+      type: 'uuid',
+      primary: true,
+      defaultRaw: 'gen_random_uuid()',
+      accessor: true,
+    },
+    postId: {
+      kind: 'm:1',
+      entity: () => Post,
+      joinColumn: 'post_id',
+      mapToPk: true,
+      deleteRule: 'cascade',
+    },
+    position: { type: 'integer', accessor: true },
+    mediaKind: { type: 'string', length: 32, accessor: true },
+    sourceUrl: { type: 'text', accessor: true },
+    storedPath: {
+      type: 'string',
+      length: 1024,
+      nullable: true,
+      accessor: true,
+    },
+    sha256: {
+      type: 'string',
+      length: 64,
+      nullable: true,
+      accessor: true,
+    },
+    width: { type: 'integer', nullable: true, accessor: true },
+    height: { type: 'integer', nullable: true, accessor: true },
+    fetchStatus: { type: 'string', length: 32, accessor: true },
+  },
+  uniques: [{ properties: ['postId', 'position'] }],
+  indexes: [{ properties: ['postId'] }],
+  checks: [
+    {
+      name: 'post_media_media_kind_check',
+      expression: "media_kind in ('image', 'video', 'link_preview')",
+    },
+    {
+      name: 'post_media_fetch_status_check',
+      expression: "fetch_status in ('stored', 'failed', 'metadata_only')",
+    },
+    {
+      name: 'post_media_position_non_negative',
+      expression: 'position >= 0',
+    },
+  ],
 });
 
 export const ScrapeJobSchema = new EntitySchema<ScrapeJobRecord>({

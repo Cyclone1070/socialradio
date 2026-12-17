@@ -1,6 +1,6 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261217111518_baseline extends Migration {
+export class Migration20261217114750_baseline extends Migration {
   override async up(): Promise<void> {
     this.addSql(
       `create table "article" ("id" uuid not null default gen_random_uuid(), "canonical_url" text not null, "title" text not null, "summary" text not null, "content" text null, "publication_name" varchar(255) not null, "author" varchar(255) null, "published_at" timestamptz not null, "first_seen_at" timestamptz not null default now(), constraint "article_pkey" primary key ("id"));`,
@@ -77,7 +77,7 @@ export class Migration20261217111518_baseline extends Migration {
     );
 
     this.addSql(
-      `create table "post" ("id" uuid not null default gen_random_uuid(), "subreddit_id" uuid not null, "reddit_id" varchar(255) not null, "title" text not null, "body" text not null, "score" int not null default 0, "reddit_created_at" timestamptz not null, "scraped_at" timestamptz not null default now(), constraint "post_pkey" primary key ("id"));`,
+      `create table "post" ("id" uuid not null default gen_random_uuid(), "subreddit_id" uuid not null, "reddit_id" varchar(255) not null, "title" text not null, "body" text not null, "score" int not null default 0, "author" varchar(255) null, "url" text null, "kind" varchar(32) not null default 'unknown', "link_url" text null, "link_snapshot" jsonb null, "reddit_created_at" timestamptz not null, "scraped_at" timestamptz not null default now(), constraint "post_pkey" primary key ("id"), constraint post_kind_check check (kind in ('text', 'image', 'gallery', 'link', 'reddit_link', 'video', 'unknown')));`,
     );
     this.addSql(
       `alter table "post" add constraint "post_reddit_id_unique" unique ("reddit_id");`,
@@ -90,7 +90,17 @@ export class Migration20261217111518_baseline extends Migration {
     );
 
     this.addSql(
-      `create table "comment" ("id" uuid not null default gen_random_uuid(), "post_id" uuid not null, "reddit_id" varchar(255) not null, "body" text not null, "score" int not null, "parent_reddit_id" varchar(255) null, "is_op" boolean not null default false, "reddit_created_at" timestamptz not null, constraint "comment_pkey" primary key ("id"));`,
+      `create table "post_media" ("id" uuid not null default gen_random_uuid(), "post_id" uuid not null, "position" int not null, "media_kind" varchar(32) not null, "source_url" text not null, "stored_path" varchar(1024) null, "sha256" varchar(64) null, "width" int null, "height" int null, "fetch_status" varchar(32) not null default 'stored', constraint "post_media_pkey" primary key ("id"), constraint post_media_media_kind_check check (media_kind in ('image', 'video', 'link_preview')), constraint post_media_fetch_status_check check (fetch_status in ('stored', 'failed', 'metadata_only')), constraint post_media_position_non_negative check (position >= 0));`,
+    );
+    this.addSql(
+      `create index "post_media_post_id_index" on "post_media" ("post_id");`,
+    );
+    this.addSql(
+      `alter table "post_media" add constraint "post_media_post_id_position_unique" unique ("post_id", "position");`,
+    );
+
+    this.addSql(
+      `create table "comment" ("id" uuid not null default gen_random_uuid(), "post_id" uuid not null, "reddit_id" varchar(255) not null, "author" varchar(255) null, "body" text not null, "score" int not null, "parent_reddit_id" varchar(255) null, "is_op" boolean not null default false, "reddit_created_at" timestamptz not null, constraint "comment_pkey" primary key ("id"));`,
     );
     this.addSql(
       `alter table "comment" add constraint "comment_reddit_id_unique" unique ("reddit_id");`,
@@ -164,6 +174,10 @@ export class Migration20261217111518_baseline extends Migration {
 
     this.addSql(
       `alter table "post" add constraint "post_subreddit_id_foreign" foreign key ("subreddit_id") references "subreddit" ("id") on update cascade on delete cascade;`,
+    );
+
+    this.addSql(
+      `alter table "post_media" add constraint "post_media_post_id_foreign" foreign key ("post_id") references "post" ("id") on update cascade on delete cascade;`,
     );
 
     this.addSql(

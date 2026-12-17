@@ -60,6 +60,31 @@ describe('RedditScraperService (HTTP client)', () => {
       expect(result).toEqual({ posts, after: 't3_next', isInvalid: false });
     });
 
+    it('passes through the fetcher post material and author fields', async () => {
+      const post = {
+        id: 'abc',
+        title: 'Post',
+        selftext: '',
+        author: '[deleted]',
+        score: 500,
+        created_utc: 1000,
+        url: 'https://www.reddit.com/r/webdev/comments/abc/post/',
+        kind: 'gallery',
+        link_url: null,
+        image_urls: ['https://i.redd.it/1.jpeg', 'https://i.redd.it/2.jpeg'],
+      };
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({ posts: [post], after: null, isInvalid: false }),
+      });
+
+      const result = await service.fetchTopPosts('webdev');
+
+      expect(result.posts).toEqual([post]);
+    });
+
     it('asks the fetcher for the subreddit top posts, paging from the cursor', async () => {
       const url = (input: RequestInfo | URL): string =>
         input instanceof URL
@@ -149,6 +174,18 @@ describe('RedditScraperService (HTTP client)', () => {
       expect(seen).toBe(
         'http://fetcher:3001/comments/webdev/postabc?commentSort=controversial',
       );
+    });
+
+    it('returns the comment author along with the comment body', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ comments: [comment] }),
+      });
+
+      const result = await service.fetchPostComments('webdev', 'postabc');
+
+      expect(result[0].author).toBe('alice');
     });
   });
 

@@ -4,6 +4,7 @@ import { ContentService } from './content.service';
 import { Subreddit } from './entities/subreddit.entity';
 import { Post } from './entities/post.entity';
 import { Comment } from './entities/comment.entity';
+import { PostMedia } from './entities/post-media.entity';
 import { RssFeed } from './entities/rss-feed.entity';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
@@ -15,8 +16,8 @@ describe('ContentService', () => {
     find: jest.fn(),
     findOne: jest.fn(),
   };
-  const postRepo = {} as EntityRepository<Post>;
-  const commentRepo = {} as EntityRepository<Comment>;
+  const postRepo = { findOne: jest.fn(), find: jest.fn() };
+  const commentRepo = { find: jest.fn() };
   const rssFeedRepo = { findAll: jest.fn(), find: jest.fn() };
   const scraper = { ensureSubreddit: jest.fn() };
   const queue = { enqueue: jest.fn() };
@@ -33,8 +34,8 @@ describe('ContentService', () => {
     });
     service = new ContentService(
       subredditRepo as unknown as EntityRepository<Subreddit>,
-      postRepo,
-      commentRepo,
+      postRepo as unknown as EntityRepository<Post>,
+      commentRepo as unknown as EntityRepository<Comment>,
       rssFeedRepo as unknown as EntityRepository<RssFeed>,
       scraper as unknown as ScraperService,
       queue as unknown as ScrapeQueueService,
@@ -194,6 +195,156 @@ describe('ContentService', () => {
           { kind: 'reddit', id: 'sub-missing' },
         ]),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('post and comment reads', () => {
+    it('returns the post material fields, link snapshot and ordered media', async () => {
+      const post = new Post(
+        'sub-1',
+        'reddit-1',
+        'Title',
+        'Body',
+        10,
+        new Date('2026-12-10T00:00:00.000Z'),
+        new Date('2026-12-11T00:00:00.000Z'),
+        'post-1',
+      );
+      post.author = 'alice';
+      post.url = 'https://www.reddit.com/r/x/comments/reddit-1/title/';
+      post.kind = 'gallery';
+      post.linkUrl = 'https://example.com/story';
+      post.linkSnapshot = {
+        status: 'ok',
+        canonicalUrl: 'https://example.com/story',
+        finalUrl: 'https://example.com/story',
+        title: 'Story',
+        siteName: 'Example',
+        author: null,
+        publishedAt: null,
+        text: 'Snapshot text',
+        truncated: false,
+        images: [],
+        failureCode: null,
+        contentHash: 'hash-1',
+      };
+      const media = new PostMedia(
+        'post-1',
+        0,
+        'image',
+        'https://i.redd.it/a.jpeg',
+        'reddit/images/a.jpeg',
+        'a'.repeat(64),
+        1080,
+        720,
+        'stored',
+        'media-1',
+      );
+      Object.defineProperty(post, 'media', {
+        value: { getItems: () => [media] },
+      });
+      postRepo.findOne.mockResolvedValue(post);
+
+      const result = await service.getPostData('post-1');
+
+      expect(postRepo.findOne).toHaveBeenCalledWith(
+        { id: 'post-1' },
+        { populate: ['media'] },
+      );
+      expect(result).toEqual({
+        id: 'post-1',
+        subredditId: 'sub-1',
+        redditId: 'reddit-1',
+        title: 'Title',
+        body: 'Body',
+        score: 10,
+        author: 'alice',
+        url: 'https://www.reddit.com/r/x/comments/reddit-1/title/',
+        publishedAt: new Date('2026-12-10T00:00:00.000Z'),
+        kind: 'gallery',
+        linkUrl: 'https://example.com/story',
+        linkSnapshot: post.linkSnapshot,
+        media: [
+          {
+            id: 'media-1',
+            position: 0,
+            mediaKind: 'image',
+            sourceUrl: 'https://i.redd.it/a.jpeg',
+            storedPath: 'reddit/images/a.jpeg',
+            sha256: 'a'.repeat(64),
+            width: 1080,
+            height: 720,
+            fetchStatus: 'stored',
+          },
+        ],
+      });
+    });
+
+    it('returns null when the post is missing', async () => {
+      postRepo.findOne.mockResolvedValue(null);
+      await expect(service.getPostData('missing')).resolves.toBeNull();
+    });
+
+    it('maps the material fields for post lists too', async () => {
+      const post = new Post(
+        'sub-1',
+        'reddit-2',
+        'Title 2',
+        'Body 2',
+        4,
+        new Date('2026-12-10T00:00:00.000Z'),
+        new Date('2026-12-11T00:00:00.000Z'),
+        'post-2',
+      );
+      post.author = '[deleted]';
+      post.kind = 'text';
+      postRepo.find.mockResolvedValue([post]);
+
+      const [result] = await service.getPostsBySubredditIds(['sub-1']);
+
+      expect(postRepo.find).toHaveBeenCalledWith(
+        { subredditId: { $in: ['sub-1'] } },
+        { populate: ['media'] },
+      );
+      expect(result).toMatchObject({
+        id: 'post-2',
+        author: '[deleted]',
+        url: null,
+        publishedAt: new Date('2026-12-10T00:00:00.000Z'),
+        kind: 'text',
+        linkUrl: null,
+        linkSnapshot: null,
+        media: [],
+      });
+    });
+
+    it('maps comment authors and published times', async () => {
+      const comment = new Comment(
+        'post-1',
+        'reddit-c1',
+        'Body',
+        3,
+        null,
+        false,
+        new Date('2026-12-10T01:00:00.000Z'),
+        'comment-1',
+      );
+      comment.author = 'bob';
+      commentRepo.find.mockResolvedValue([comment]);
+
+      await expect(service.getCommentsByPostIds(['post-1'])).resolves.toEqual([
+        {
+          id: 'comment-1',
+          postId: 'post-1',
+          redditId: 'reddit-c1',
+          body: 'Body',
+          score: 3,
+          parentRedditId: null,
+          isOp: false,
+          author: 'bob',
+          publishedAt: new Date('2026-12-10T01:00:00.000Z'),
+        },
+      ]);
     });
   });
 });

@@ -1,0 +1,87 @@
+import { PostMedia } from './post-media.entity';
+
+describe('PostMedia', () => {
+  it('encapsulates gallery and link-preview media metadata', () => {
+    const media = new PostMedia(
+      'post-1',
+      0,
+      'image',
+      'https://i.redd.it/abc.jpeg',
+      'reddit/images/hash.jpeg',
+      'a'.repeat(64),
+      1080,
+      720,
+      'stored',
+      'media-1',
+    );
+
+    expect(media.id).toBe('media-1');
+    expect(media.postId).toBe('post-1');
+    expect(media.position).toBe(0);
+    expect(media.mediaKind).toBe('image');
+    expect(media.sourceUrl).toBe('https://i.redd.it/abc.jpeg');
+    expect(media.storedPath).toBe('reddit/images/hash.jpeg');
+    expect(media.sha256).toBe('a'.repeat(64));
+    expect(media.width).toBe(1080);
+    expect(media.height).toBe(720);
+    expect(media.fetchStatus).toBe('stored');
+  });
+
+  it('supports nullable metadata and trims URLs and keys', () => {
+    const media = new PostMedia();
+    expect(media.storedPath).toBeNull();
+    expect(media.sha256).toBeNull();
+    expect(media.width).toBeNull();
+    expect(media.height).toBeNull();
+
+    media.postId = '  post-1  ';
+    media.position = 2;
+    media.mediaKind = 'link_preview';
+    media.sourceUrl = '  https://example.com/image.png  ';
+    media.storedPath = '  reddit/images/abc.png  ';
+    media.sha256 = 'b'.repeat(64);
+    media.width = 800;
+    media.height = 600;
+    media.fetchStatus = 'metadata_only';
+
+    expect(media.postId).toBe('post-1');
+    expect(media.position).toBe(2);
+    expect(media.mediaKind).toBe('link_preview');
+    expect(media.sourceUrl).toBe('https://example.com/image.png');
+    expect(media.storedPath).toBe('reddit/images/abc.png');
+    expect(media.fetchStatus).toBe('metadata_only');
+
+    media.storedPath = null;
+    media.width = null;
+    expect(media.storedPath).toBeNull();
+    expect(media.width).toBeNull();
+  });
+
+  it('rejects invalid kinds, statuses, positions and required text', () => {
+    const media = new PostMedia();
+    expect(() => {
+      media.mediaKind = 'audio' as never;
+    }).toThrow('Invalid post media kind');
+    expect(() => {
+      media.fetchStatus = 'pending' as never;
+    }).toThrow('Invalid post media fetch status');
+    expect(() => {
+      media.position = -1;
+    }).toThrow('PostMedia position');
+    expect(() => {
+      media.position = 1.5;
+    }).toThrow('PostMedia position');
+    expect(() => {
+      media.postId = '   ';
+    }).toThrow('PostMedia postId cannot be empty');
+    expect(() => {
+      media.sourceUrl = '   ';
+    }).toThrow('PostMedia sourceUrl cannot be empty');
+    expect(() => {
+      media.width = 0;
+    }).toThrow('PostMedia width');
+    expect(() => {
+      media.height = -1;
+    }).toThrow('PostMedia height');
+  });
+});

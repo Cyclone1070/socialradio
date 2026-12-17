@@ -18,6 +18,10 @@ import { SafeHttpClient } from './safe-http.client';
 import { ContentController } from './content.controller';
 import { UserModule } from '../user/user.module';
 import { ContentContract } from './content.contract';
+import { StorageModule } from '../infrastructure/storage/storage.module';
+import { PostMediaCaptureService } from './post-media-capture.service';
+import { LinkSnapshotService } from './link-snapshot.service';
+import { RedditMaterialService } from './reddit-material.service';
 
 @Module({
   imports: [
@@ -30,6 +34,7 @@ import { ContentContract } from './content.contract';
     ConfigModule,
     UserModule,
     PassportModule,
+    StorageModule,
   ],
   controllers: [ContentController],
   providers: [
@@ -42,6 +47,9 @@ import { ContentContract } from './content.contract';
       provide: SafeHttpClient,
       useFactory: () => new SafeHttpClient(),
     },
+    PostMediaCaptureService,
+    LinkSnapshotService,
+    RedditMaterialService,
     RssCollectorService,
     {
       provide: ContentContract,

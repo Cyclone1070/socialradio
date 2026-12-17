@@ -16,6 +16,8 @@ import { ScrapeQueueService } from './scrape-queue.service';
 import { RssCollectorService } from './rss-collector.service';
 import { ContentContract } from './content.contract';
 import { PostData, CommentData } from './types/post.types';
+import { PostMedia } from './entities/post-media.entity';
+import { PostMediaData } from './types/post-media.types';
 import { SubredditData } from './types/subreddit.types';
 import {
   ContentSlotKind,
@@ -41,8 +43,24 @@ export class ContentService implements ContentContract {
   ) {}
 
   async getPostData(postId: string): Promise<PostData | null> {
-    const post = await this.postRepo.findOne({ id: postId });
+    const post = await this.postRepo.findOne(
+      { id: postId },
+      { populate: ['media'] },
+    );
     if (!post) return null;
+    return this.toPostData(post);
+  }
+
+  async getPostsBySubredditIds(subredditIds: string[]): Promise<PostData[]> {
+    if (subredditIds.length === 0) return [];
+    const posts = await this.postRepo.find(
+      { subredditId: { $in: subredditIds } },
+      { populate: ['media'] },
+    );
+    return posts.map((post) => this.toPostData(post));
+  }
+
+  private toPostData(post: Post): PostData {
     return {
       id: post.id,
       subredditId: post.subredditId,
@@ -50,22 +68,30 @@ export class ContentService implements ContentContract {
       title: post.title,
       body: post.body,
       score: post.score,
+      author: post.author,
+      url: post.url,
+      publishedAt: post.redditCreatedAt,
+      kind: post.kind,
+      linkUrl: post.linkUrl,
+      linkSnapshot: post.linkSnapshot,
+      media: (post.media?.getItems() ?? []).map((media) =>
+        this.toPostMediaData(media),
+      ),
     };
   }
 
-  async getPostsBySubredditIds(subredditIds: string[]): Promise<PostData[]> {
-    if (subredditIds.length === 0) return [];
-    const posts = await this.postRepo.find({
-      subredditId: { $in: subredditIds },
-    });
-    return posts.map((post) => ({
-      id: post.id,
-      subredditId: post.subredditId,
-      redditId: post.redditId,
-      title: post.title,
-      body: post.body,
-      score: post.score,
-    }));
+  private toPostMediaData(media: PostMedia): PostMediaData {
+    return {
+      id: media.id,
+      position: media.position,
+      mediaKind: media.mediaKind,
+      sourceUrl: media.sourceUrl,
+      storedPath: media.storedPath,
+      sha256: media.sha256,
+      width: media.width,
+      height: media.height,
+      fetchStatus: media.fetchStatus,
+    };
   }
 
   async getCommentsByPostIds(postIds: string[]): Promise<CommentData[]> {
@@ -81,6 +107,8 @@ export class ContentService implements ContentContract {
       score: c.score,
       parentRedditId: c.parentRedditId,
       isOp: c.isOp,
+      author: c.author,
+      publishedAt: c.redditCreatedAt,
     }));
   }
 

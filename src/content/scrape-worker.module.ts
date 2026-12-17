@@ -9,6 +9,11 @@ import {
   CommentSchema,
 } from '../infrastructure/database/schemas/content.schema';
 import { RedditScraperService } from './reddit-scraper.service';
+import { RedditMaterialService } from './reddit-material.service';
+import { PostMediaCaptureService } from './post-media-capture.service';
+import { LinkSnapshotService } from './link-snapshot.service';
+import { SafeHttpClient } from './safe-http.client';
+import { StorageModule } from '../infrastructure/storage/storage.module';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
 import { ScrapeWorkerService } from './scrape-worker.service';
@@ -29,9 +34,17 @@ import { ScrapeWorkerService } from './scrape-worker.service';
       inject: [ConfigService],
     }),
     MikroOrmModule.forFeature([SubredditSchema, PostSchema, CommentSchema]),
+    StorageModule,
   ],
   providers: [
     RedditScraperService,
+    {
+      provide: SafeHttpClient,
+      useFactory: () => new SafeHttpClient(),
+    },
+    PostMediaCaptureService,
+    LinkSnapshotService,
+    RedditMaterialService,
     ScraperService,
     ScrapeQueueService,
     ScrapeWorkerService,

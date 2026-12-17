@@ -9,6 +9,9 @@ import { MusicTrackSchema, JingleSchema } from './media.schema';
 import {
   ArticleSchema,
   ArticleSourceSchema,
+  CommentSchema,
+  PostMediaSchema,
+  PostSchema,
   RssFeedSchema,
   ScrapeJobSchema,
   SubredditSchema,
@@ -378,6 +381,75 @@ describe('EntitySchema Database Constraint Specifications', () => {
           (set) => set.includes('articleId') && set.includes('rssFeedId'),
         ),
       ).toBe(true);
+    });
+  });
+
+  describe('Reddit post material and media schemas', () => {
+    it('extends PostSchema with nullable material columns and a kind check', () => {
+      const props = PostSchema.meta.properties;
+      expect(props.author.nullable).toBe(true);
+      expect(props.author.accessor).toBe(true);
+      expect(props.url.nullable).toBe(true);
+      expect(props.url.accessor).toBe(true);
+      expect(props.kind.accessor).toBe(true);
+      expect(props.kind.default).toBe('unknown');
+      expect(props.linkUrl.nullable).toBe(true);
+      expect(props.linkUrl.accessor).toBe(true);
+      expect(props.linkSnapshot.nullable).toBe(true);
+      expect(props.linkSnapshot.type).toBe('json');
+      expect(props.linkSnapshot.accessor).toBe(true);
+      expect(props.media.kind).toBe('1:m');
+      const check = (PostSchema.meta.checks ?? []).find(
+        (entry) => entry.name === 'post_kind_check',
+      );
+      expect(check?.expression).toContain("'gallery'");
+      expect(check?.expression).toContain("'reddit_link'");
+      expect(check?.expression).toContain("'unknown'");
+    });
+
+    it('adds a nullable author to CommentSchema', () => {
+      const props = CommentSchema.meta.properties;
+      expect(props.author.nullable).toBe(true);
+      expect(props.author.accessor).toBe(true);
+    });
+
+    it('maps PostMediaSchema with cascade FK, order unique and checks', () => {
+      expect(PostMediaSchema.meta.tableName).toBe('post_media');
+      const props = PostMediaSchema.meta.properties;
+      expect(props.id.accessor).toBe(true);
+      expect(props.postId.kind).toBe('m:1');
+      expect(props.postId.mapToPk).toBe(true);
+      expect(props.postId.deleteRule).toBe('cascade');
+      expect(props.position.accessor).toBe(true);
+      expect(props.mediaKind.accessor).toBe(true);
+      expect(props.sourceUrl.accessor).toBe(true);
+      expect(props.storedPath.nullable).toBe(true);
+      expect(props.sha256.nullable).toBe(true);
+      expect(props.width.nullable).toBe(true);
+      expect(props.height.nullable).toBe(true);
+      expect(props.fetchStatus.accessor).toBe(true);
+
+      const uniqueSets = (PostMediaSchema.meta.uniques ?? []).map((unique) =>
+        Array.isArray(unique.properties)
+          ? unique.properties
+          : [unique.properties],
+      );
+      expect(
+        uniqueSets.some(
+          (set) => set.includes('postId') && set.includes('position'),
+        ),
+      ).toBe(true);
+
+      const checkNames = (PostMediaSchema.meta.checks ?? []).map(
+        (entry) => entry.name,
+      );
+      expect(checkNames).toEqual(
+        expect.arrayContaining([
+          'post_media_media_kind_check',
+          'post_media_fetch_status_check',
+          'post_media_position_non_negative',
+        ]),
+      );
     });
   });
 });

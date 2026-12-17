@@ -5,6 +5,7 @@ import { Channel } from '../../channel/entities/channel.entity';
 import { MusicSegment } from '../../channel/entities/segment.entity';
 import { Comment } from '../../content/entities/comment.entity';
 import { Post } from '../../content/entities/post.entity';
+import { PostMedia } from '../../content/entities/post-media.entity';
 import { RssFeed } from '../../content/entities/rss-feed.entity';
 import { Article } from '../../content/entities/article.entity';
 import { ArticleSource } from '../../content/entities/article-source.entity';
@@ -43,16 +44,47 @@ describe('Database mapping round trips', () => {
       score: 1,
       reddit_created_at: when,
       scraped_at: when,
+      author: 'alice',
+      url: 'https://www.reddit.com/r/x/comments/r1/title/',
+      kind: 'link',
+      link_url: 'https://example.com/story',
+      link_snapshot: {
+        status: 'ok',
+        canonicalUrl: 'https://example.com/story',
+        finalUrl: 'https://example.com/story',
+        title: 'Story',
+        siteName: 'Example',
+        author: null,
+        publishedAt: null,
+        text: 'Hello',
+        truncated: false,
+        images: [],
+        failureCode: null,
+        contentHash: 'hash',
+      },
     });
     const comment = fork().map(Comment, {
       id: '33333333-3333-3333-3333-333333333333',
       post_id: POST_ID,
       reddit_id: 'rc1',
+      author: 'bob',
       body: 'body',
       score: 1,
       parent_reddit_id: null,
       is_op: false,
       reddit_created_at: when,
+    });
+    const media = fork().map(PostMedia, {
+      id: '34343434-3434-3434-3434-343434343434',
+      post_id: POST_ID,
+      position: 0,
+      media_kind: 'image',
+      source_url: 'https://i.redd.it/a.jpeg',
+      stored_path: 'reddit/images/hash.jpeg',
+      sha256: 'a'.repeat(64),
+      width: 1080,
+      height: 720,
+      fetch_status: 'stored',
     });
     const segment = fork().map(MusicSegment, {
       id: '44444444-4444-4444-4444-444444444444',
@@ -78,7 +110,23 @@ describe('Database mapping round trips', () => {
     });
 
     expect(post.subredditId).toBe(SUBREDDIT_ID);
+    expect(post.author).toBe('alice');
+    expect(post.url).toBe('https://www.reddit.com/r/x/comments/r1/title/');
+    expect(post.kind).toBe('link');
+    expect(post.linkUrl).toBe('https://example.com/story');
+    expect(post.linkSnapshot?.title).toBe('Story');
     expect(comment.postId).toBe(POST_ID);
+    expect(comment.author).toBe('bob');
+    expect(media.id).toBe('34343434-3434-3434-3434-343434343434');
+    expect(media.postId).toBe(POST_ID);
+    expect(media.position).toBe(0);
+    expect(media.mediaKind).toBe('image');
+    expect(media.sourceUrl).toBe('https://i.redd.it/a.jpeg');
+    expect(media.storedPath).toBe('reddit/images/hash.jpeg');
+    expect(media.sha256).toBe('a'.repeat(64));
+    expect(media.width).toBe(1080);
+    expect(media.height).toBe(720);
+    expect(media.fetchStatus).toBe('stored');
     expect(segment.channelId).toBe(CHANNEL_ID);
     expect(channel.currentSegmentId).toBe(
       '44444444-4444-4444-4444-444444444444',

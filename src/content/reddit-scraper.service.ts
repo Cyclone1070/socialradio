@@ -12,6 +12,7 @@ import {
   DEFAULT_COMMENT_SORT,
   type CommentSort,
 } from './types/subreddit.types';
+import type { RedditPostKind } from './types/post.types';
 
 // Public data shapes produced by the reddit-fetcher container (mirrors
 // `reddit-fetcher/src/types.ts` — identity/UA/cookies live there now).
@@ -22,6 +23,10 @@ export interface RedditPostData {
   author: string;
   score: number;
   created_utc: number;
+  url?: string | null;
+  kind?: RedditPostKind | null;
+  link_url?: string | null;
+  image_urls?: string[] | null;
 }
 
 export interface RedditCommentData {

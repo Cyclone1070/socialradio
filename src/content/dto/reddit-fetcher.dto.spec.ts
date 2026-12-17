@@ -57,4 +57,73 @@ describe('reddit fetcher contract', () => {
       parseFetcherPayload(topPostsResponseSchema, renamed, '/top-posts/x'),
     ).toThrow(/posts\.0\.title/);
   });
+
+  it('accepts the material fields the fetcher emits, including null optional values', () => {
+    const materialPage = {
+      posts: [
+        {
+          ...page.posts[0],
+          url: 'https://www.reddit.com/r/x/comments/abc123/a_title/',
+          kind: 'gallery',
+          link_url: null,
+          image_urls: ['https://i.redd.it/a.jpeg', 'https://i.redd.it/b.jpeg'],
+        },
+        {
+          ...page.posts[0],
+          id: 'def456',
+          url: null,
+          kind: null,
+          link_url: 'https://example.com/story',
+          image_urls: null,
+        },
+        {
+          ...page.posts[0],
+          id: 'ghi789',
+        },
+      ],
+      after: null,
+      isInvalid: false,
+    };
+
+    const parsed = parseFetcherPayload(
+      topPostsResponseSchema,
+      materialPage,
+      '/top-posts/x',
+    );
+
+    expect(parsed.posts[0]).toMatchObject({
+      url: 'https://www.reddit.com/r/x/comments/abc123/a_title/',
+      kind: 'gallery',
+      link_url: null,
+      image_urls: ['https://i.redd.it/a.jpeg', 'https://i.redd.it/b.jpeg'],
+    });
+    expect(parsed.posts[1]).toMatchObject({
+      url: null,
+      kind: null,
+      link_url: 'https://example.com/story',
+      image_urls: null,
+    });
+    expect(parsed.posts[2]).toMatchObject({
+      id: 'ghi789',
+    });
+    expect(parsed.posts[2]).not.toHaveProperty('kind');
+  });
+
+  it('rejects a material field with the wrong shape', () => {
+    const badKind = {
+      ...page,
+      posts: [{ ...page.posts[0], kind: 'poll' }],
+    };
+    expect(() =>
+      parseFetcherPayload(topPostsResponseSchema, badKind, '/top-posts/x'),
+    ).toThrow(/posts\.0\.kind/);
+
+    const badImages = {
+      ...page,
+      posts: [{ ...page.posts[0], image_urls: 'https://i.redd.it/a.jpeg' }],
+    };
+    expect(() =>
+      parseFetcherPayload(topPostsResponseSchema, badImages, '/top-posts/x'),
+    ).toThrow(/posts\.0\.image_urls/);
+  });
 });

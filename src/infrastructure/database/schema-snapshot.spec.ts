@@ -76,6 +76,12 @@ describe('Migration schema snapshot', () => {
       expect(sql).toContain('"channel_id"');
       expect(sql).toContain('"subreddit_id"');
       expect(sql).toContain('"post_id"');
+      expect(sql).toContain('create table "post_media"');
+      expect(sql).toContain('"link_snapshot" jsonb');
+      expect(sql).toContain('"author" varchar(255) null');
+      expect(sql).toContain('"post_id" uuid not null');
+      expect(sql).toContain('"post_media_post_id_position_unique"');
+      expect(sql).toContain('on "post_media" ("post_id")');
     });
   });
 });
