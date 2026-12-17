@@ -23,6 +23,7 @@ const SLICE_EDGES: Record<string, string[]> = {
   channel: ['content', 'script', 'voice', 'media', 'user'],
   content: ['user'],
   script: ['content'],
+  story: ['content'],
   voice: ['script'],
 };
 
