@@ -29,6 +29,10 @@ import {
   toRssFeedResponse,
 } from './dto/rss-feed-response.dto';
 import { RssFeedService } from './rss-feed.service';
+import {
+  RssCollectorService,
+  type RssCollectionResult,
+} from './rss-collector.service';
 import { ContentContract } from './content.contract';
 import type { CommentSort } from './types/subreddit.types';
 
@@ -44,6 +48,7 @@ export class ContentController {
     @InjectRepository(PostSchema)
     private readonly postRepo: EntityRepository<PostEntity>,
     private readonly rssFeedService: RssFeedService,
+    private readonly rssCollectorService: RssCollectorService,
     private readonly contentContract: ContentContract,
   ) {}
 
@@ -141,5 +146,10 @@ export class ContentController {
   @Delete('rss/:id')
   async deleteRssFeed(@Param('id') id: string): Promise<void> {
     await this.rssFeedService.remove(id);
+  }
+
+  @Post('rss/:id/fetch')
+  async fetchRssFeed(@Param('id') id: string): Promise<RssCollectionResult> {
+    return this.rssCollectorService.collectFeed(id, { force: true });
   }
 }

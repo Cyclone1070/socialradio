@@ -9,6 +9,7 @@ import {
 } from '../infrastructure/database/schemas/content.schema';
 import { JwtAuthGuard, RolesGuard } from '../infrastructure/auth';
 import { RssFeedService } from './rss-feed.service';
+import { RssCollectorService } from './rss-collector.service';
 import { RssFeed } from './entities/rss-feed.entity';
 import { ContentContract } from './content.contract';
 
@@ -43,6 +44,10 @@ describe('ContentController', () => {
     listSources: jest.fn(),
   };
 
+  const mockRssCollectorService = {
+    collectFeed: jest.fn(),
+  };
+
   beforeEach(async () => {
     const mockGuard = {
       canActivate: jest.fn(() => true),
@@ -59,6 +64,7 @@ describe('ContentController', () => {
         },
         { provide: getRepositoryToken(PostSchema), useValue: mockPostRepo },
         { provide: RssFeedService, useValue: mockRssFeedService },
+        { provide: RssCollectorService, useValue: mockRssCollectorService },
         { provide: ContentContract, useValue: mockContentContract },
       ],
     })
@@ -292,6 +298,19 @@ describe('ContentController', () => {
 
       await expect(controller.deleteRssFeed('feed-1')).resolves.toBeUndefined();
       expect(mockRssFeedService.remove).toHaveBeenCalledWith('feed-1');
+    });
+  });
+
+  describe('fetchRssFeed', () => {
+    it('forces an immediate collection through the collector', async () => {
+      const result = { status: 'collected' as const, articlesStored: 2 };
+      mockRssCollectorService.collectFeed.mockResolvedValue(result);
+
+      await expect(controller.fetchRssFeed('feed-1')).resolves.toEqual(result);
+      expect(mockRssCollectorService.collectFeed).toHaveBeenCalledWith(
+        'feed-1',
+        { force: true },
+      );
     });
   });
 });

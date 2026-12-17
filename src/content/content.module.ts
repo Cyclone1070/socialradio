@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { PassportModule } from '@nestjs/passport';
+import { ConfigModule } from '@nestjs/config';
 import {
   SubredditSchema,
   PostSchema,
@@ -12,6 +13,8 @@ import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
 import { ContentService } from './content.service';
 import { RssFeedService } from './rss-feed.service';
+import { RssCollectorService } from './rss-collector.service';
+import { SafeHttpClient } from './safe-http.client';
 import { ContentController } from './content.controller';
 import { UserModule } from '../user/user.module';
 import { ContentContract } from './content.contract';
@@ -24,6 +27,7 @@ import { ContentContract } from './content.contract';
       CommentSchema,
       RssFeedSchema,
     ]),
+    ConfigModule,
     UserModule,
     PassportModule,
   ],
@@ -34,6 +38,11 @@ import { ContentContract } from './content.contract';
     ScrapeQueueService,
     ContentService,
     RssFeedService,
+    {
+      provide: SafeHttpClient,
+      useFactory: () => new SafeHttpClient(),
+    },
+    RssCollectorService,
     {
       provide: ContentContract,
       useClass: ContentService,
