@@ -109,6 +109,69 @@ describe('LlmService', () => {
     ).rejects.toThrow('No object generated');
   });
 
+  it('reads gate-prefixed settings without consulting the shared LLM keys', async () => {
+    const gateEnv: Record<string, string> = {
+      GATE_LLM_API_KEY: 'gate-key',
+      GATE_LLM_BASE_URL: 'https://gate.example/v1/',
+      GATE_LLM_MODEL: 'cheap-gate-model',
+    };
+    const scopedConfig = {
+      get: jest.fn((key: string) => gateEnv[key] ?? null),
+    };
+    mockStreamText.mockReturnValue({
+      textStream: (async function* generate() {
+        await Promise.resolve();
+        yield 'gate answer';
+      })(),
+    });
+    const scoped = new LlmService(
+      scopedConfig as unknown as ConfigService,
+      'GATE_LLM',
+      'LLM',
+    );
+
+    await expect(scoped.generateText('sys', 'user')).resolves.toBe(
+      'gate answer',
+    );
+
+    expect(scopedConfig.get).toHaveBeenCalledWith('GATE_LLM_API_KEY');
+    expect(scopedConfig.get).toHaveBeenCalledWith('GATE_LLM_BASE_URL');
+    expect(scopedConfig.get).toHaveBeenCalledWith('GATE_LLM_MODEL');
+    expect(scopedConfig.get).not.toHaveBeenCalledWith('LLM_API_KEY');
+    expect(scopedConfig.get).not.toHaveBeenCalledWith('LLM_BASE_URL');
+    expect(scopedConfig.get).not.toHaveBeenCalledWith('LLM_MODEL');
+  });
+
+  it('falls back to the shared LLM keys when gate settings are absent', async () => {
+    const sharedEnv: Record<string, string> = {
+      LLM_API_KEY: 'shared-key',
+      LLM_BASE_URL: 'https://shared.example/v1',
+      LLM_MODEL: 'shared-model',
+    };
+    const scopedConfig = {
+      get: jest.fn((key: string) => sharedEnv[key] ?? null),
+    };
+    mockStreamText.mockReturnValue({
+      textStream: (async function* generate() {
+        await Promise.resolve();
+        yield 'fallback answer';
+      })(),
+    });
+    const scoped = new LlmService(
+      scopedConfig as unknown as ConfigService,
+      'GATE_LLM',
+      'LLM',
+    );
+
+    await expect(scoped.generateText('sys', 'user')).resolves.toBe(
+      'fallback answer',
+    );
+
+    expect(scopedConfig.get).toHaveBeenCalledWith('GATE_LLM_API_KEY');
+    expect(scopedConfig.get).toHaveBeenCalledWith('LLM_API_KEY');
+    expect(scopedConfig.get).toHaveBeenCalledWith('LLM_MODEL');
+  });
+
   it('reports a rejected structured response with its text and reason', async () => {
     const rejection = new aiModule.NoObjectGeneratedError({
       message: 'Response did not match the schema',

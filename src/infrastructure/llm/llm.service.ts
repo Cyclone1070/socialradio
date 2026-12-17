@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   generateText,
@@ -23,25 +23,45 @@ export class StructuredGenerationError extends Error {
 
 @Injectable()
 export class LlmService {
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    @Optional() private readonly envPrefix: string = 'LLM',
+    @Optional() private readonly fallbackPrefix?: string,
+  ) {}
+
+  private setting(suffix: string): string | undefined {
+    const primary = this.configService.get<string>(
+      `${this.envPrefix}_${suffix}`,
+    );
+    if (primary) return primary;
+    if (!this.fallbackPrefix) return undefined;
+    return this.configService.get<string>(`${this.fallbackPrefix}_${suffix}`);
+  }
+
+  private missingSettingMessage(label: string, suffix: string): string {
+    const alternatives = this.fallbackPrefix
+      ? `${this.envPrefix}_${suffix} or ${this.fallbackPrefix}_${suffix}`
+      : `${this.envPrefix}_${suffix}`;
+    return `${label} is not configured (set ${alternatives})`;
+  }
 
   private getLanguageModel(): LanguageModel {
-    const apiKey = this.configService.get<string>('LLM_API_KEY');
+    const apiKey = this.setting('API_KEY');
     if (!apiKey) {
-      throw new Error('LLM API key is not configured (set LLM_API_KEY)');
+      throw new Error(this.missingSettingMessage('LLM API key', 'API_KEY'));
     }
 
-    const rawBaseUrl = this.configService.get<string>('LLM_BASE_URL');
+    const rawBaseUrl = this.setting('BASE_URL');
     if (!rawBaseUrl) {
-      throw new Error('LLM base URL is not configured (set LLM_BASE_URL)');
+      throw new Error(this.missingSettingMessage('LLM base URL', 'BASE_URL'));
     }
     const baseUrl = rawBaseUrl.endsWith('/')
       ? rawBaseUrl.slice(0, -1)
       : rawBaseUrl;
 
-    const modelName = this.configService.get<string>('LLM_MODEL');
+    const modelName = this.setting('MODEL');
     if (!modelName) {
-      throw new Error('LLM model name is not configured (set LLM_MODEL)');
+      throw new Error(this.missingSettingMessage('LLM model name', 'MODEL'));
     }
 
     const deepseek = createDeepSeek({
