@@ -22,6 +22,8 @@
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.28",
     "@aws-sdk/client-s3": "^3.1095.0",
+    "@earendil-works/pi-agent-core": "^1.10.0",
+    "@earendil-works/pi-ai": "^1.10.0",
     "@mikro-orm/cli": "^6.6.16",
     "@mikro-orm/core": "^6.6.16",
     "@mikro-orm/migrations": "^6.6.16",
@@ -99,11 +101,20 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^@earendil-works/pi-ai$": "<rootDir>/../node_modules/@earendil-works/pi-ai/dist/index.js",
+      "^@earendil-works/pi-ai/(.*)$": "<rootDir>/../node_modules/@earendil-works/pi-ai/dist/$1.js",
+      "^@earendil-works/pi-agent-core$": "<rootDir>/../node_modules/@earendil-works/pi-agent-core/dist/index.js",
+      "^@earendil-works/pi-schema$": "<rootDir>/../node_modules/@earendil-works/pi-schema/dist/index.js",
+      "^@earendil-works/pi-schema/formats$": "<rootDir>/../node_modules/@earendil-works/pi-schema/dist/formats/index.js",
+      "^@earendil-works/pi-telemetry$": "<rootDir>/../node_modules/@earendil-works/pi-telemetry/dist/index.js",
+      "^@earendil-works/pi-telemetry/(.*)$": "<rootDir>/../node_modules/@earendil-works/pi-telemetry/dist/$1.js"
+    },
     "setupFiles": [
       "../jest.logging-setup.js"
     ],
     "transformIgnorePatterns": [
-      "/node_modules/(?!(ai|@ai-sdk|@workflow|@mikro-orm)/)"
+      "/node_modules/(?!(ai|@ai-sdk|@workflow|@mikro-orm|@earendil-works)/)"
     ]
   },
   "mikro-orm": {
