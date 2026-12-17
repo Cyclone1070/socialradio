@@ -233,6 +233,30 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Content pipeline sweeps: collects due RSS feeds and enqueues Reddit scrapes
+  # for sources attached to line-up slots. Poll-only, same image as the app, no
+  # HTTP port and no fetcher connection of its own.
+  pipeline-worker:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile
+      target: runner
+    command: ["node", "dist/pipeline-worker.js"]
+    env_file: ../../.env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/socialradio
+    depends_on:
+      db:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   browserless:
     # Chrome runs inside this image; browserless spawns and controls it.
     # The deprecated Chrome-121 image is ~2x slower on Reddit than a current

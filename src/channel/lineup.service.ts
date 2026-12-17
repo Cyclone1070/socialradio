@@ -30,6 +30,7 @@ import {
   type LineupResponseDto,
   type LineupSlotWithSources,
 } from './dto/lineup-response.dto';
+import { createServiceLogger } from '../infrastructure/logging/logging.module';
 
 export type LineupRng = () => number;
 export const DEFAULT_LINEUP_RNG: LineupRng = Math.random;
@@ -72,6 +73,28 @@ interface NormalizedSlotInput {
 }
 
 const MAX_SHUFFLE_REROLLS = 32;
+
+function sourceRefKey(ref: SourceRef): string {
+  return `${ref.kind}:${ref.id}`;
+}
+
+function sourceRefFromSlotSource(source: SlotSource): SourceRef | null {
+  const id = source.redditSourceId ?? source.rssFeedId;
+  if (!id) return null;
+  return { kind: source.sourceKind, id };
+}
+
+function uniqueSourceRefs(sources: readonly SlotSource[]): SourceRef[] {
+  const byKey = new Map<string, SourceRef>();
+  for (const source of sources) {
+    const ref = sourceRefFromSlotSource(source);
+    if (ref && !byKey.has(sourceRefKey(ref))) byKey.set(sourceRefKey(ref), ref);
+  }
+  return [...byKey.values()].sort(
+    (left, right) =>
+      left.kind.localeCompare(right.kind) || left.id.localeCompare(right.id),
+  );
+}
 
 function fisherYates(positions: readonly number[], rng: LineupRng): number[] {
   const order = [...positions];
@@ -262,6 +285,8 @@ function normalizeSlotInput(
 
 @Injectable()
 export class LineupService {
+  private readonly logger = createServiceLogger(LineupService.name);
+
   constructor(
     @InjectRepository(ChannelSchema)
     private readonly channelRepo: EntityRepository<Channel>,
@@ -289,9 +314,10 @@ export class LineupService {
     input: LineupInput,
     actor: ChannelActor,
   ): Promise<LineupResponseDto> {
-    return this.em.transactional(async (tx) => {
+    const outcome = await this.em.transactional(async (tx) => {
       const channelRepo = tx.getRepository(ChannelSchema);
       const slotRepo = tx.getRepository(SlotSchema);
+      const slotSourceRepo = tx.getRepository(SlotSourceSchema);
       const channel = await channelRepo.findOne(
         { id: channelId },
         { lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -320,6 +346,12 @@ export class LineupService {
       }
 
       const existingSlots = await slotRepo.find({ channelId });
+      const previousSources =
+        existingSlots.length > 0
+          ? await slotSourceRepo.find({
+              slotId: { $in: existingSlots.map((slot) => slot.id) },
+            })
+          : [];
       const previousSequence = this.previousKindSequence(
         channel,
         existingSlots,
@@ -377,13 +409,52 @@ export class LineupService {
       channel.nextSlotPosition = nextSlotPosition;
       await tx.flush();
 
-      return toLineupResponse({
+      const response = toLineupResponse({
         channelId,
         slots: slotsWithSources,
         loopOrder,
         nextSlotPosition,
       });
+      const previousKeys = new Set(
+        previousSources.map((source) => {
+          const ref = sourceRefFromSlotSource(source);
+          return ref ? sourceRefKey(ref) : null;
+        }),
+      );
+      const attached = new Map<string, SourceRef>();
+      for (const slot of normalized) {
+        for (const ref of slot.sources) {
+          const key = sourceRefKey(ref);
+          if (!previousKeys.has(key) && !attached.has(key)) {
+            attached.set(key, ref);
+          }
+        }
+      }
+      const newlyAttached = [...attached.values()].sort(
+        (left, right) =>
+          left.kind.localeCompare(right.kind) ||
+          left.id.localeCompare(right.id),
+      );
+      return { response, newlyAttached };
     });
+
+    for (const ref of outcome.newlyAttached) {
+      try {
+        await this.contentContract.ensureCollected(ref);
+      } catch (err: unknown) {
+        this.logger.warn(
+          { channelId, ref, err },
+          'failed to trigger collection for newly attached source',
+        );
+      }
+    }
+
+    return outcome.response;
+  }
+
+  /** Every source referenced by any slot, deduplicated across channels. */
+  async listAttachedSources(): Promise<SourceRef[]> {
+    return uniqueSourceRefs(await this.slotSourceRepo.find({}));
   }
 
   async nextSlot(

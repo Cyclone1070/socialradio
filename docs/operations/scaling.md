@@ -1,6 +1,6 @@
 # Running more than one app instance
 
-Last verified: **2026-12-09** (first audited 2026-10-01). Verdict: several instances
+Last verified: **2026-12-17** (first audited 2026-10-01). Verdict: several instances
 can run without corrupting anything; the two places that did the same paid work
 twice are fixed. The only remaining deployment rule is the one-fetcher rule below.
 
@@ -14,6 +14,16 @@ twice are fixed. The only remaining deployment rule is the one-fetcher rule belo
   already aired. It is written after the work; the buffer claim closes the race.
 - **Scrape concurrency.** The claim on `subreddit` is atomic in Postgres, renewed by
   a heartbeat, expires after a staleness window, and a run that loses it stops.
+- **Content pipeline collection.** `subreddit` and `rss_feed` carry their own
+  claim, heartbeat and cooldown columns. The poll-only pipeline worker
+  (`src/channel/pipeline-worker.service.ts`) decides which attached sources are
+  due; `RssCollectorService` takes a per-feed claim before fetching, so a second
+  worker stands aside rather than duplicating the fetch. Reddit goes through the
+  existing durable `scrape_job` queue.
+- **Line-up writes.** `LineupService.replaceLineup` locks the channel row
+  (`LockMode.PESSIMISTIC_WRITE`), validates every source, and rewrites slots and
+  their source links in one transaction. `channel.loop_order` records the
+  shuffled positions used by every instance.
 - **Queue order.** `segment` is unique on `(channel_id, play_order)`; concurrent
   inserts retry by re-reading the latest order.
 - **No sticky sessions.** Auth is a stateless JWT; audio is plain HTTP from object
@@ -27,6 +37,15 @@ twice are fixed. The only remaining deployment rule is the one-fetcher rule belo
 There is no per-process buffer map in the current code. `bufferAhead` takes a
 `ClaimLease` on the channel row before it reads the runway, and every paid step
 checks that lease. The database claim is the only coordination point.
+
+RSS retry streaks are the one per-process exception:
+`RssCollectorService.failureStreaks` remembers how many consecutive failures a
+feed has seen so the next cooldown doubles. The cooldown itself is persisted in
+`rss_feed.fetch_cooldown_until` and gates every attempt, so a restart can shorten
+the next backoff but cannot bypass an active cooldown. Failure streaks are best
+run with one pipeline-worker process, matching the one-fetcher rule below; more
+workers are safe for data correctness but may retry a feed sooner after a
+restart.
 
 ## Fixed findings
 
@@ -79,6 +98,15 @@ doubles the rate the pacer exists to hold down.
   Measured real calls were 4.4–9.4 s, median ~6.5 s, including the pacer delay.
   A 60 s ceiling used to abort successful comment collections, so do not lower it
   without re-measuring. The walk keeps its own 30-minute cap.
+- **RSS fetch:** `RSS_FETCH_TIMEOUT_MS` defaults to **15000 ms** and
+  `RSS_MAX_BYTES` to **2,000,000** decompressed bytes. A feed's retry cooldown
+  starts at five minutes and doubles to a six-hour cap. `RSS_REFRESH_MINUTES`
+  (default **15**) is how long a successful fetch keeps the feed out of the due
+  list. Reddit sources are kept for up to the 7-day raw window before a
+  successful scrape is due again.
+- **Pipeline sweep:** `PIPELINE_SWEEP_MS` defaults to **15000 ms**. The worker
+  is poll-only (no `LISTEN` connection); an empty or slow sweep does not overlap
+  itself within one process.
 - **Model call:** 30 s to first chunk, 15 s between chunks, 5 minutes total.
 - **Speech client:** still has **no explicit timeout**. `voice-service` now returns
   real Edge TTS audio, but `src/voice/audio.service.ts` does not set a deadline on

@@ -34,7 +34,10 @@ describe('LineupService', () => {
     flush: jest.Mock;
     remove: jest.Mock;
   };
-  let contentContract: { validateSources: jest.Mock };
+  let contentContract: {
+    validateSources: jest.Mock;
+    ensureCollected: jest.Mock;
+  };
   let rng: jest.Mock;
   let persisted: unknown[];
   let slotSequence: number;
@@ -100,7 +103,7 @@ describe('LineupService', () => {
     slotSourceRepo = { find: jest.fn().mockResolvedValue([]) };
     txChannelRepo = { findOne: jest.fn() };
     txSlotRepo = { find: jest.fn().mockResolvedValue([]) };
-    txSlotSourceRepo = { find: jest.fn() };
+    txSlotSourceRepo = { find: jest.fn().mockResolvedValue([]) };
     persisted = [];
     slotSequence = 0;
     em = {
@@ -125,6 +128,7 @@ describe('LineupService', () => {
     };
     contentContract = {
       validateSources: jest.fn().mockResolvedValue(undefined),
+      ensureCollected: jest.fn().mockResolvedValue(undefined),
     };
     rng = jest.fn().mockReturnValue(0);
 
@@ -465,6 +469,54 @@ describe('LineupService', () => {
       expect(em.remove).not.toHaveBeenCalled();
     });
 
+    it('collects only newly attached sources and does so after the line-up commits', async () => {
+      const oldSlot = makeSlot('old-slot', 'call_in', 1);
+      const channel = makeChannel({ loopOrder: [1], nextSlotPosition: 1 });
+      txChannelRepo.findOne.mockResolvedValue(channel);
+      txSlotRepo.find.mockResolvedValue([oldSlot]);
+      txSlotSourceRepo.find.mockResolvedValue([
+        new SlotSource('old-slot', 'reddit', 'sub-1', 'ss-old'),
+      ]);
+      rng.mockReturnValue(0);
+
+      const result = await service.replaceLineup(
+        'chan-1',
+        { slots: [callInInput(), newsInput()] },
+        owner,
+      );
+
+      expect(txSlotSourceRepo.find).toHaveBeenCalledWith({
+        slotId: { $in: ['old-slot'] },
+      });
+      expect(contentContract.ensureCollected.mock.calls).toEqual([
+        [{ kind: 'rss', id: 'feed-1' }],
+        [{ kind: 'rss', id: 'feed-2' }],
+      ]);
+      expect(em.transactional.mock.invocationCallOrder[0]).toBeLessThan(
+        contentContract.ensureCollected.mock.invocationCallOrder[0],
+      );
+      expect(result.slots).toHaveLength(2);
+    });
+
+    it('still saves the line-up when triggering collection fails', async () => {
+      txChannelRepo.findOne.mockResolvedValue(makeChannel());
+      contentContract.ensureCollected.mockRejectedValue(
+        new Error('queue unavailable'),
+      );
+
+      const result = await service.replaceLineup(
+        'chan-1',
+        { slots: [callInInput()] },
+        owner,
+      );
+
+      expect(result.slots).toHaveLength(1);
+      expect(contentContract.ensureCollected).toHaveBeenCalledWith({
+        kind: 'reddit',
+        id: 'sub-1',
+      });
+    });
+
     it('enforces ownership and channel existence before validating or writing', async () => {
       txChannelRepo.findOne.mockResolvedValueOnce(makeChannel());
       await expect(
@@ -551,6 +603,24 @@ describe('LineupService', () => {
       expect(rng).toHaveBeenCalled();
       expect([...(result.loopOrder ?? [])].sort()).toEqual([1, 2, 3, 4]);
       expect(result.nextSlotPosition).toBe(result.loopOrder?.[0]);
+    });
+  });
+
+  describe('listAttachedSources', () => {
+    it('returns each attached source once, sorted by kind and id', async () => {
+      slotSourceRepo.find.mockResolvedValue([
+        new SlotSource('slot-1', 'reddit', 'sub-b', 'ss-1'),
+        new SlotSource('slot-1', 'reddit', 'sub-a', 'ss-2'),
+        new SlotSource('slot-2', 'rss', 'feed-1', 'ss-3'),
+        new SlotSource('slot-3', 'reddit', 'sub-a', 'ss-4'),
+      ]);
+
+      await expect(service.listAttachedSources()).resolves.toEqual([
+        { kind: 'reddit', id: 'sub-a' },
+        { kind: 'reddit', id: 'sub-b' },
+        { kind: 'rss', id: 'feed-1' },
+      ]);
+      expect(slotSourceRepo.find).toHaveBeenCalledWith({});
     });
   });
 
