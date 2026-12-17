@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { StorageService } from '../infrastructure/storage/storage.service';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { detectImageFormat } from './image-dimensions';
@@ -28,11 +29,28 @@ export interface CaptureImageOptions {
 @Injectable()
 export class PostMediaCaptureService {
   private readonly logger = createServiceLogger(PostMediaCaptureService.name);
+  private readonly fetchTimeoutMs: number;
+  private readonly maxFetchBytes: number;
+  private readonly maxRedirects: number;
 
   constructor(
     private readonly http: SafeHttpClient,
     private readonly storage: StorageService,
-  ) {}
+    @Optional() config?: ConfigService,
+  ) {
+    this.fetchTimeoutMs = this.number(
+      config?.get<string>('MEDIA_FETCH_TIMEOUT_MS'),
+      MEDIA_FETCH_TIMEOUT_MS,
+    );
+    this.maxFetchBytes = this.number(
+      config?.get<string>('MEDIA_MAX_BYTES'),
+      MEDIA_MAX_BYTES,
+    );
+    this.maxRedirects = this.number(
+      config?.get<string>('MEDIA_REDIRECT_LIMIT'),
+      MEDIA_REDIRECT_LIMIT,
+    );
+  }
 
   async captureImage(
     sourceUrl: string,
@@ -52,9 +70,9 @@ export class PostMediaCaptureService {
 
     try {
       const response = await this.http.get(sourceUrl, {
-        timeoutMs: MEDIA_FETCH_TIMEOUT_MS,
-        maxBytes: MEDIA_MAX_BYTES,
-        maxRedirects: MEDIA_REDIRECT_LIMIT,
+        timeoutMs: this.fetchTimeoutMs,
+        maxBytes: this.maxFetchBytes,
+        maxRedirects: this.maxRedirects,
         headers: { Accept: 'image/*' },
       });
       if (response.status !== 200) {
@@ -116,5 +134,10 @@ export class PostMediaCaptureService {
       height: null,
       fetchStatus: 'metadata_only',
     };
+  }
+
+  private number(raw: string | undefined, fallback: number): number {
+    const parsed = raw ? Number(raw) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
   }
 }

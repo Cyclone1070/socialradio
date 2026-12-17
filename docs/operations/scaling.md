@@ -47,6 +47,11 @@ run with one pipeline-worker process, matching the one-fetcher rule below; more
 workers are safe for data correctness but may retry a feed sooner after a
 restart.
 
+Link snapshot reuse is also process-local (`LinkSnapshotService`, bounded LRU
+keyed by canonical URL and content hash). It saves repeat extraction, but every
+worker can rebuild a snapshot from the same safe fetch; no correctness or
+delivery decision depends on the cache being shared.
+
 ## Fixed findings
 
 1. **Buffer batches are deduped per station, not per process.** The channel row
@@ -104,6 +109,12 @@ doubles the rate the pacer exists to hold down.
   (default **15**) is how long a successful fetch keeps the feed out of the due
   list. Reddit sources are kept for up to the 7-day raw window before a
   successful scrape is due again.
+- **Media and link fetch:** image downloads and link snapshots use the same
+  safe-fetch envelope. Defaults are **15000 ms**, **2,000,000** decompressed
+  bytes and **3** manual redirects, settable through `MEDIA_FETCH_TIMEOUT_MS`,
+  `MEDIA_MAX_BYTES`, `MEDIA_REDIRECT_LIMIT`, `LINK_FETCH_TIMEOUT_MS`,
+  `LINK_MAX_BYTES` and `LINK_MAX_REDIRECTS`. Image bytes are stored once per
+  SHA-256 under `reddit/images/`; video-kind posts store metadata only.
 - **Pipeline sweep:** `PIPELINE_SWEEP_MS` defaults to **15000 ms**. The worker
   is poll-only (no `LISTEN` connection); an empty or slow sweep does not overlap
   itself within one process.

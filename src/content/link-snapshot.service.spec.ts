@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
 import {
+  LINK_ACCEPT_HEADER,
   LINK_FETCH_TIMEOUT_MS,
   LINK_MAX_BYTES,
   LINK_MAX_REDIRECTS,
@@ -79,6 +81,31 @@ describe('LinkSnapshotService', () => {
       http as unknown as SafeHttpClient,
       media as unknown as PostMediaCaptureService,
     );
+  });
+
+  it('uses configured fetch bounds', async () => {
+    http.get.mockResolvedValue(htmlResponse('<html><body>tiny</body></html>'));
+    const configured = new LinkSnapshotService(
+      http as unknown as SafeHttpClient,
+      media as unknown as PostMediaCaptureService,
+      {
+        get: (key: string) => {
+          if (key === 'LINK_FETCH_TIMEOUT_MS') return '3000';
+          if (key === 'LINK_MAX_BYTES') return '8192';
+          if (key === 'LINK_MAX_REDIRECTS') return '1';
+          return null;
+        },
+      } as unknown as ConfigService,
+    );
+
+    await configured.capture('https://example.com/a');
+
+    expect(http.get).toHaveBeenCalledWith('https://example.com/a', {
+      timeoutMs: 3000,
+      maxBytes: 8192,
+      maxRedirects: 1,
+      headers: { Accept: LINK_ACCEPT_HEADER },
+    });
   });
 
   it('fetches within the safe envelope and builds a snapshot with stored media references', async () => {

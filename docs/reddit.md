@@ -61,6 +61,43 @@ The parser always emits these four fields (`parseTopPosts` in
 payload consumers. The fixture-backed contract tests live in
 `reddit-fetcher/src/posts.spec.ts`.
 
+## Stored post material
+
+The backend consumes those payload fields without asking Reddit for anything
+else. `ScraperService` stores `author`, `url`, `kind` and the canonical
+`link_url` on `post`, adds `author` to `comment`, and persists captured media in
+`post_media`. `ContentService` exposes the same fields through `PostData` and
+`CommentData`. The schema keeps `post.kind` to the fetcher enum and defaults a
+missing value to `unknown`; old rows need no backfill because the database is
+rebuilt from the baseline migration.
+
+`RedditMaterialService.prepareForPost` decides what leaves the fetcher payload:
+
+- `image`/`gallery` posts download each ordered `image_urls` entry through
+  `PostMediaCaptureService` and `SafeHttpClient`. Image bytes are content-addressed
+  as `reddit/images/<sha256>.<ext>` and stored through `StorageService`; each
+  `post_media` row records its ordered position, source URL, dimensions, SHA-256
+  and `fetch_status`. A failed download becomes a `failed` row instead of losing
+  the post.
+- `link` and `reddit_link` posts are fetched once into `post.link_snapshot` by
+  `LinkSnapshotService` and `extractLinkContent`. HTML is parsed offline with
+  `jsdom` (scripts and resources disabled) and `@mozilla/readability`, with a
+  `defuddle/node` fallback; PDFs use `unpdf`. The snapshot keeps status, final
+  URL, title, site/author/published time, compact text (20,000 characters,
+  paragraph-boundary truncation and a `truncated` flag), at most five stored
+  image references and failure code/content hash. Raw HTML is never stored.
+  Missing targets, auth walls, empty extractions and fetch failures are stored
+  as a failure snapshot and do not fail the scrape.
+- `video` posts keep only `metadata_only` media/anchor metadata and never download
+  video bytes. `text` and `unknown` posts add no media rows.
+
+Both downloads run under the same read-only safe-fetch envelope as RSS: public
+DNS validation with pinned addresses, manual redirects (at most 3), a 15-second
+timeout and a 2 MB decompressed body cap. The bounds are exported from
+`src/content/post-media-capture.service.ts` and
+`src/content/link-snapshot.service.ts`; `MEDIA_*` and `LINK_*` environment
+variables override them. Snapshot reuse is an in-process bounded cache.
+
 ## Deleted and removed posts
 
 The scrapers fail closed on post content Reddit marks deleted or removed.

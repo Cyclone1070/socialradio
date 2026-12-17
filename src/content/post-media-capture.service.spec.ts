@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { StorageService } from '../infrastructure/storage/storage.service';
 import { SafeFetchError, SafeHttpClient } from './safe-http.client';
@@ -81,6 +82,33 @@ describe('PostMediaCaptureService', () => {
       width: 1080,
       height: 720,
       fetchStatus: 'stored',
+    });
+  });
+
+  it('uses configured fetch bounds', async () => {
+    const configured = new PostMediaCaptureService(
+      http as unknown as SafeHttpClient,
+      storage as unknown as StorageService,
+      {
+        get: (key: string) => {
+          if (key === 'MEDIA_FETCH_TIMEOUT_MS') return '2500';
+          if (key === 'MEDIA_MAX_BYTES') return '4096';
+          if (key === 'MEDIA_REDIRECT_LIMIT') return '2';
+          return null;
+        },
+      } as unknown as ConfigService,
+    );
+
+    await configured.captureImage('https://i.redd.it/a.png', {
+      position: 0,
+      mediaKind: 'image',
+    });
+
+    expect(http.get).toHaveBeenCalledWith('https://i.redd.it/a.png', {
+      timeoutMs: 2500,
+      maxBytes: 4096,
+      maxRedirects: 2,
+      headers: { Accept: 'image/*' },
     });
   });
 

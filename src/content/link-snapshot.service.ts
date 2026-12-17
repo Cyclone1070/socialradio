@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   MAX_LINK_TEXT_CHARS,
   extractLinkContent,
@@ -65,11 +66,28 @@ function failedMediaRow(
 export class LinkSnapshotService {
   private readonly byUrl = new Map<string, CacheEntry>();
   private readonly byHash = new Map<string, CacheEntry>();
+  private readonly fetchTimeoutMs: number;
+  private readonly maxFetchBytes: number;
+  private readonly maxRedirects: number;
 
   constructor(
     private readonly http: SafeHttpClient,
     private readonly media: PostMediaCaptureService,
-  ) {}
+    @Optional() config?: ConfigService,
+  ) {
+    this.fetchTimeoutMs = this.number(
+      config?.get<string>('LINK_FETCH_TIMEOUT_MS'),
+      LINK_FETCH_TIMEOUT_MS,
+    );
+    this.maxFetchBytes = this.number(
+      config?.get<string>('LINK_MAX_BYTES'),
+      LINK_MAX_BYTES,
+    );
+    this.maxRedirects = this.number(
+      config?.get<string>('LINK_MAX_REDIRECTS'),
+      LINK_MAX_REDIRECTS,
+    );
+  }
 
   async capture(rawUrl: string): Promise<LinkSnapshotResult> {
     let canonical: string;
@@ -88,9 +106,9 @@ export class LinkSnapshotService {
     let response;
     try {
       response = await this.http.get(canonical, {
-        timeoutMs: LINK_FETCH_TIMEOUT_MS,
-        maxBytes: LINK_MAX_BYTES,
-        maxRedirects: LINK_MAX_REDIRECTS,
+        timeoutMs: this.fetchTimeoutMs,
+        maxBytes: this.maxFetchBytes,
+        maxRedirects: this.maxRedirects,
         headers: { Accept: LINK_ACCEPT_HEADER },
       });
     } catch (err: unknown) {
@@ -269,5 +287,10 @@ export class LinkSnapshotService {
       snapshot: cloneSnapshot(entry.snapshot),
       media: entry.media.map((item) => ({ ...item })),
     };
+  }
+
+  private number(raw: string | undefined, fallback: number): number {
+    const parsed = raw ? Number(raw) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
   }
 }
