@@ -100,20 +100,21 @@ h1 em{font-style:italic;color:var(--accent)}
     <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>SocialRadio <span class="brand-sep">/</span> Docs</a>
     <div class="navlinks">
       <a href="index.html" aria-current="page">Home</a>
+      <a href="content-pipeline-decisions.md">Decisions</a>
       <a href="content-pipeline.html">Content pipeline</a>
     </div>
   </nav>
   <header class="hero">
     <span class="eyebrow">SocialRadio · Documentation</span>
     <h1>How the station <em>works.</em></h1>
-    <p class="lede">Design notes and operating docs for SocialRadio. Start with the content pipeline: how a story goes from a raw post or article to a finished segment, with the detail tucked inside each step.</p>
+    <p class="lede">Design notes and operating docs for SocialRadio. Start with the locked content-pipeline decisions, then open the interactive guide to see how a story goes from raw material to a finished segment.</p>
   </header>
   <main>
     <a class="feature" href="content-pipeline.html">
       <span class="feature-copy">
-        <span class="feature-kicker">Interactive guide</span>
+        <span class="feature-kicker">Interactive guide · locked design</span>
         <h2>Content pipeline</h2>
-        <p>Slots are generated on demand: the next slot on the line-up is filled only when the show needs more content. Every slot follows the same path: gather raw material, group it into stories, check each story once, choose what fits, then write and voice it. Click any step to read the full explanation in place.</p>
+        <p>Slots are generated on demand: the next slot on the line-up is filled only when the show needs more content. Every slot follows the same path: gather raw material, group exact repeats and near-copies into stories without an embedding stage or LLM judge, check each story once, choose what fits, then write, review and voice it. Click any step to read the full explanation in place.</p>
         <span class="tag-row">
           <span class="tag">Call-in</span>
           <span class="tag">News roundup</span>
@@ -126,11 +127,11 @@ h1 em{font-style:italic;color:var(--accent)}
         <span class="pv-arrow"></span>
         <span class="pv-node pv-auto">Group into stories</span>
         <span class="pv-arrow"></span>
-        <span class="pv-node pv-ai">Judge once — AI</span>
+        <span class="pv-node pv-ai">Judge once — Jev</span>
         <span class="pv-arrow"></span>
         <span class="pv-node pv-pool">Approved stories</span>
         <span class="pv-arrow"></span>
-        <span class="pv-node pv-ai">Write the script — AI</span>
+        <span class="pv-node pv-ai">Write + review — AI</span>
         <span class="pv-arrow"></span>
         <span class="pv-node pv-auto">Make the audio</span>
       </span>
@@ -139,9 +140,21 @@ h1 em{font-style:italic;color:var(--accent)}
       <div class="shelf-head">
         <span class="section-label">Reference shelf</span>
         <h2 id="shelf-title">The working docs.</h2>
-        <p>The markdown docs go deeper into how things are built: the app’s layout, the script rules and how the voice system is run.</p>
+        <p>The markdown docs go deeper into what was decided and how things are built: the pipeline decisions, the build plan, the app’s layout, the script rules and how the voice system is run.</p>
       </div>
       <div class="ref-grid">
+        <a class="ref-card" href="content-pipeline-decisions.md">
+          <span class="ref-kicker">Agreed</span>
+          <h3>Pipeline decisions</h3>
+          <p>What is locked for grouping, media, the quality gate, the writer–reviewer loop and what stays out of v1, plus the deferred grouping research notes.</p>
+          <span class="ref-arrow">Open content-pipeline-decisions.md →</span>
+        </a>
+        <a class="ref-card" href="content-pipeline-low-level-design.md">
+          <span class="ref-kicker">Build plan</span>
+          <h3>Pipeline low-level design</h3>
+          <p>The slices, schema, adapters, APIs and tests for when implementation starts.</p>
+          <span class="ref-arrow">Open content-pipeline-low-level-design.md →</span>
+        </a>
         <a class="ref-card" href="README.md">
           <span class="ref-kicker">Map</span>
           <h3>Docs map</h3>
@@ -184,7 +197,7 @@ h1 em{font-style:italic;color:var(--accent)}
   </main>
   <footer class="footer">
     <span>SocialRadio Docs</span>
-    <span><a href="README.md">Markdown reference map</a> · 15 Dec 2026</span>
+    <span><a href="README.md">Markdown reference map</a> · 17 Dec 2026</span>
   </footer>
 </div>
 </body>

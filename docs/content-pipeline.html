@@ -174,6 +174,7 @@ h1 em{font-style:italic;color:var(--accent)}
     <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>SocialRadio <span class="brand-sep">/</span> Docs</a>
     <div class="navlinks">
       <a href="index.html">Home</a>
+      <a href="content-pipeline-decisions.md">Decisions</a>
       <a href="content-pipeline.html" aria-current="page">Content pipeline</a>
     </div>
   </nav>
@@ -181,10 +182,10 @@ h1 em{font-style:italic;color:var(--accent)}
   <header class="hero">
     <div class="topline">
       <span class="eyebrow">Docs · Content pipeline</span>
-      <span class="status">Design proposal · not built yet</span>
+      <span class="status">Locked design · not built yet</span>
     </div>
     <h1>How a story gets to <em>air.</em></h1>
-    <p class="lede">Content is generated on demand, not pre-built around the clock or tied to a timetable. When the show needs more, it fills the next slot on the line-up: gather raw posts and articles, group similar items into stories by one shared rule, check each story once, choose what fits, then write and voice it. Version 1 has two kinds of slot: a call-in (Reddit only) and a news roundup (RSS feeds only). Click any box to read the fuller explanation in place.</p>
+    <p class="lede">Content is generated on demand, not pre-built around the clock or tied to a timetable. When the show needs more, it fills the next slot on the line-up: gather posts, comments, images, links and articles, group exact repeats and near-copies into stories by one shared pipeline, check each ready story once, choose what fits, then write, review and voice it. Grouping uses exact identity, near-duplicate fingerprints and image matching; there is no embedding stage or LLM judge in v1, and uncertain pairs stay separate. Version 1 has two kinds of slot: a call-in (Reddit only) and a news roundup (RSS feeds only). Click any box to read the fuller explanation in place.</p>
     <dl class="terms" aria-label="Key terms">
       <div><dt>Slot</dt><dd>One entry on the line-up: a piece of content to generate when the show needs it — e.g., a call-in.</dd></div>
       <div><dt>Kind</dt><dd>Call-in or news roundup — the two kinds of slot in version 1.</dd></div>
@@ -198,7 +199,7 @@ h1 em{font-style:italic;color:var(--accent)}
       <span class="chip"><span class="dot" style="--c:#b6bdc4"></span>Automatic</span>
       <span class="chip"><span class="dot" style="--c:#58d6b0"></span>Ready stories</span>
       <span class="chip"><span class="dot" style="--c:#ff8f87"></span>Set aside</span>
-      <span class="note">Only the three orange boxes use AI.</span>
+      <span class="note">Two orange boxes: the Jev gate and the writer–reviewer loop. Grouping uses exact/duplicate matching and image checks, with no embedding model, judge model or human review in v1.</span>
     </div>
   </header>
   <main>
@@ -240,7 +241,7 @@ h1 em{font-style:italic;color:var(--accent)}
                 <span class="node-copy">
                   <span class="node-kicker">Runs automatically</span>
                   <span class="node-title">Collect and tidy</span>
-                  <span class="node-sub">Fetch new posts and articles, and turn them into one clean list.</span>
+                  <span class="node-sub">Fetch posts, comments, articles, images and link snapshots; one clean list.</span>
                 </span>
                 <span class="node-plus" aria-hidden="true"></span>
               </button>
@@ -251,7 +252,7 @@ h1 em{font-style:italic;color:var(--accent)}
                 <span class="node-copy">
                   <span class="node-kicker">Runs automatically</span>
                   <span class="node-title">Group items into stories</span>
-                  <span class="node-sub">Repeats and related items get bundled by one shared rule.</span>
+                  <span class="node-sub">Repeats, near-copies and image copies get bundled by one shared pipeline.</span>
                 </span>
                 <span class="node-plus" aria-hidden="true"></span>
               </button>
@@ -260,24 +261,13 @@ h1 em{font-style:italic;color:var(--accent)}
             <article class="node node--ai" data-step="gate" style="grid-column:1;grid-row:5">
               <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-gate">
                 <span class="node-copy">
-                  <span class="node-kicker">AI step · once per story</span>
+                  <span class="node-kicker">AI step · Jev decision, once per story</span>
                   <span class="node-title">Judge each ready story</span>
-                  <span class="node-sub">Is it good enough for this slot? One AI answer, saved.</span>
+                  <span class="node-sub">Is it good enough for this slot? One typed answer, saved.</span>
                 </span>
                 <span class="node-plus" aria-hidden="true"></span>
               </button>
               <div class="node-detail" id="panel-gate" aria-hidden="true"><div class="node-detail-inner"></div></div>
-            </article>
-            <article class="node node--ai" data-step="ai-match" style="grid-column:2;grid-row:5">
-              <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-ai-match">
-                <span class="node-copy">
-                  <span class="node-kicker">AI step · only close calls</span>
-                  <span class="node-title">AI settles close calls</span>
-                  <span class="node-sub">Same story or not? Asked only when simple rules can’t tell.</span>
-                </span>
-                <span class="node-plus" aria-hidden="true"></span>
-              </button>
-              <div class="node-detail" id="panel-ai-match" aria-hidden="true"><div class="node-detail-inner"></div></div>
             </article>
             <article class="node node--pool" data-step="pool" style="grid-column:1;grid-row:6">
               <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-pool">
@@ -315,9 +305,9 @@ h1 em{font-style:italic;color:var(--accent)}
             <article class="node node--ai" data-step="write" style="grid-column:1;grid-row:8">
               <button type="button" class="node-toggle" aria-expanded="false" aria-controls="panel-write">
                 <span class="node-copy">
-                  <span class="node-kicker">AI step · writes the script</span>
-                  <span class="node-title">Write the script</span>
-                  <span class="node-sub">Turns the chosen stories into a script for the hosts.</span>
+                  <span class="node-kicker">AI step · Pi writer + reviewer</span>
+                  <span class="node-title">Write and review the script</span>
+                  <span class="node-sub">Pi writer drafts, a separate reviewer checks; code runs the loop.</span>
                 </span>
                 <span class="node-plus" aria-hidden="true"></span>
               </button>
@@ -348,7 +338,7 @@ h1 em{font-style:italic;color:var(--accent)}
         </div>
       </div>
       <div class="graph-foot">
-        <span><strong>No AI in the everyday work.</strong> Collecting, grouping, choosing and making audio follow fixed rules. Filling a slot never re-checks a story, and a story goes out only once — even when slots share a source.</span>
+        <span><strong>Generative AI appears only at the gate and in the script/review loop.</strong> Collecting, grouping, choosing and making audio follow code-owned rules and pinned similarity features. Filling a slot never re-judges a story, and a story goes out only once — even when slots share a source.</span>
         <span>Click a box again to close it. A few things aren’t drawn: what happens if a script or audio fails, the waiting period before a topic can be reused, and keeping the record of what has already gone out up to date.</span>
       </div>
     </section>
@@ -356,7 +346,7 @@ h1 em{font-style:italic;color:var(--accent)}
       <div class="slots-head">
         <span class="section-label">Kinds of slot</span>
         <h2 id="slots-title">Same flow, different job.</h2>
-        <p>Every slot has a kind. Version 1 has two fixed kinds: a call-in and a news roundup. The kind decides where material comes from, what counts as a good story, how many stories the picking step takes, and what the writer is asked to produce. It does not change how items are grouped: one shared rule groups similar items for both. A field-reporter piece is an optional extra inside a news roundup, not a third kind of slot.</p>
+        <p>Every slot has a kind. Version 1 has two fixed kinds: a call-in and a news roundup. The kind decides where material comes from, what counts as a good story, how many stories the picking step takes, and what the writer is asked to produce. It does not change how items are grouped: one shared pipeline groups similar items for both. A field-reporter piece is an optional extra inside a news roundup, not a third kind of slot.</p>
       </div>
       <div class="slot-grid">
         <article class="slot-card">
@@ -411,7 +401,7 @@ h1 em{font-style:italic;color:var(--accent)}
   </main>
   <footer class="footer">
     <span>SocialRadio Docs · Content pipeline</span>
-<span><a href="index.html">← All docs</a> · <a href="content-pipeline-low-level-design.md">Build plan</a> · Proposed design · 16 Dec 2026 · not built into the app yet</span>
+<span><a href="index.html">← All docs</a> · <a href="content-pipeline-decisions.md">Locked decisions</a> · <a href="content-pipeline-low-level-design.md">Build plan</a> · Locked design · 17 Dec 2026 · not built into the app yet</span>
   </footer>
 </div>
 <template id="detail-lineup">
@@ -455,55 +445,47 @@ h1 em{font-style:italic;color:var(--accent)}
 <template id="detail-collect">
   <p class="detail-kicker kicker--auto">Automatic · no AI</p>
   <h2>Collect and tidy</h2>
-  <p class="detail-lede">This step fetches the raw material from every source you chose and turns it into one clean, consistent list. It makes no judgements about what is good.</p>
+  <p class="detail-lede">This step fetches the raw material from every source you chose — text, comments, images and link snapshots — and turns it into one clean, consistent list. It makes no judgements about what is good.</p>
   <h3>How it works</h3>
   <ul class="how-list">
-<li>It pulls new posts and their comment threads from the Reddit communities chosen for call-ins, and new articles from the RSS feeds chosen for news roundups. Each Reddit community has a comment order — Top by default, or Controversial for a community where the argument is the point — and threads are opened in that order, so the comments that fit the source are read first. Collection stops at 3,000 words of comments — roughly 15 minutes of speech. A comment-count safety ceiling and time budgets stop huge, low-word threads from dragging on. Comments are kept in full once collected — exact text and which comment each one replies to. Nothing is sampled, summarised or trimmed. For a call-in, the argument in the comments is part of the story.</li>
-    <li>Every item is recorded in the same way: where it came from, who wrote it, when it was published, its title, text and link, and how much attention it has received. News articles also keep the publication’s name, headline, summary, publish time and link.</li>
+<li>It pulls new posts and their comment threads from the Reddit communities chosen for call-ins, and new articles from the RSS feeds chosen for news roundups. Each Reddit community has a comment order — Top by default, or Controversial for a community where the argument is the point — and threads are opened in that order, so the comments that fit the source are read first. Collection stops at 3,000 words of comments — roughly 15 minutes of speech. A comment-count safety ceiling and time budgets stop huge, low-word threads from dragging on. Comments are kept in full once collected — exact text and which comment each one replies to. Nothing is sampled, summarised or trimmed.</li>
+    <li>Images and galleries are kept in order with source URLs, bytes and hashes. External link posts and Reddit-thread links are fetched and snapshotted once here by backend code under timeout and URL-safety limits; readable text and relevant images join the item, and a failed fetch is marked unavailable. Removed or deleted post content is rejected; a post by a deleted author still counts. Video-only posts and links stay out in version 1.</li>
+    <li>Every item is recorded in the same way: where it came from, who wrote it, when it was published, its title, text, link snapshot and media, and how much attention it has received. News articles also keep the publication’s name, headline, summary, publish time and link.</li>
     <li>Each source is collected once for the whole show, even if several slots watch it, so sharing a source never fetches the same material twice.</li>
     <li>Exact duplicates are removed — the same post seen twice, the same link shared again, or the same article arriving through two sources. All of this runs in the background, without AI.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
-<div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Posts and the comment threads collected for them. A post with one short answer is weaker material than a real argument with several people taking part.</p></div>
-    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>RSS news articles. The publication, headline, summary, publish time and link are kept so stories can be grouped, chosen and credited later.</p></div>
+<div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Posts, their comment threads and any attached images or link snapshots. A post with one short answer is weaker material than a real argument with several people taking part.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>RSS news articles. The publication, headline, summary, publish time and link are kept so stories can be grouped, chosen and credited later; RSS article pages are not scraped in version 1.</p></div>
   </div>
   <p class="leaves"><strong>What it hands on:</strong> a clean list of new items, each labelled with where it came from.</p>
 </template>
+
 <template id="detail-group">
-  <p class="detail-kicker kicker--auto">Automatic · AI only for close calls</p>
+  <p class="detail-kicker kicker--auto">Automatic · exact, near-duplicate and image matching</p>
   <h2>Group items into stories</h2>
-  <p class="detail-lede">A single post or article is rarely the whole story. This step bundles repeats and related items together, so the writer receives the full picture and the same story doesn’t run twice.</p>
+  <p class="detail-lede">A single post or article is rarely the whole story. This step bundles exact repeats, near-copies, links and image copies into stories with one shared pipeline, so the same story does not run twice and the writer receives all its material.</p>
   <h3>How it works</h3>
   <ul class="how-list">
-    <li>Obvious copies are caught first: the same post, link or article — including copies shared into another community. Then the system compares meaning with a simple rule that scores how alike two items are, not AI, to see whether new items belong with an existing story.</li>
-    <li>One rule handles every item, with no separate version per slot kind. Reddit posts group only with Reddit posts for call-ins, and RSS articles group only with RSS articles for news roundups, so a story never mixes the two materials. Similar items — about the same story or situation — join the same story.</li>
-    <li>Stories grow as new items arrive. Clear matches join automatically; genuinely unclear pairs go to the AI check on close calls, and everything else moves on to the quality check. Once a story has enough material, it goes to that quality check too.</li>
-    <li>Anything that has already gone out in any slot is remembered, so a fresh post about a story we have already covered is held back instead of being treated as new.</li>
+    <li><strong>Exact identity first.</strong> The same canonical URL, Reddit post or crosspost target, normalized full text, or exact image/gallery hash joins the same story; two posts sharing a link join through that link. Reddit posts only compare with Reddit posts, and RSS articles only with RSS articles.</li>
+    <li><strong>Copies and minor edits.</strong> Word and character shingles feed MinHash/LSH and SimHash Hamming distance, which catch copied text, small edits and reordered passages.</li>
+    <li><strong>Images and galleries.</strong> Exact hashes come first; perceptual hashes catch resized or recompressed copies, OCR catches screenshot text, and local features verify crops or rotations. Galleries compare ordered image sets, not one concatenated blob.</li>
+    <li><strong>Reworded stories stay separate (deferred).</strong> Semantic embeddings, rerankers and any extra match-decision model or LLM close-call judge are deferred out of v1: reworded same-story posts, including same-author updates and cross-community coverage, stay separate unless lexical or image matching catches them. The <a href="content-pipeline-decisions.md">decision record</a> holds the tested evidence, costs and revisit triggers.</li>
+    <li><strong>Uncertain pairs stay separate.</strong> Only the best high-confidence verified match joins. There is no semantic embedding stage, reranker, extra match-decision model, LLM close-call judge, human review or chaining through weak matches. Thresholds are calibrated; the design does not claim complete same-event coverage.</li>
+    <li><strong>Already covered.</strong> The same stack checks new items against stories that aired inside the 72-hour cooldown and holds matches back. After cooldown, fresh material may form a new story.</li>
   </ul>
-  <p class="leaves"><strong>What it hands on:</strong> one group per story, with its Reddit posts and comments or its RSS articles and the context around them, ready for the quality check.</p>
-</template>
-<template id="detail-ai-match">
-  <p class="detail-kicker kicker--ai">AI step · close calls only</p>
-  <h2>AI settles close calls</h2>
-  <p class="detail-lede">This is the only place AI helps with grouping, and it only gets involved when the simple rules are unsure whether two items are about the same story.</p>
-  <h3>How it works</h3>
-  <ul class="how-list">
-    <li>Most items never reach this step. A quick rule that scores how alike two items are settles clear matches and clear non-matches; only genuinely unclear pairs are set aside for AI.</li>
-    <li>AI receives short summaries — title, where the item came from, time and a couple of lines — not full threads or articles. It answers one question: are these the same story? The same question is used for Reddit posts and RSS articles.</li>
-    <li>The answer is used to join the items or keep them apart, then saved so the same pair is never asked about again. The number of checks is limited, and a small sample is reviewed by a person so a wrong match can be caught.</li>
-  </ul>
-  <p class="leaves"><strong>What it hands on:</strong> a settled answer — one combined story, or two separate ones — ready for the quality check.</p>
+  <p class="leaves"><strong>What it hands on:</strong> one story per group, with its full posts or articles, comments, link snapshots and media references, ready for the quality check.</p>
 </template>
 <template id="detail-gate">
-  <p class="detail-kicker kicker--ai">AI step · once per story, then remembered</p>
+  <p class="detail-kicker kicker--ai">AI step · Jev decision, once per story version</p>
   <h2>Judge each ready story</h2>
-  <p class="detail-lede">When a story has enough material to stand on its own, AI judges it once: is this good enough for the slot it is meant for? The answer is saved, so the story is never judged again just because a slot needs filling.</p>
+  <p class="detail-lede">When a story has enough material to stand on its own, the Jev decision model judges it once for the current material version: is this good enough for the kind of slot it belongs to? The typed answer is saved, so filling a slot never calls AI to re-judge it.</p>
   <h3>How it works</h3>
   <ul class="how-list">
-    <li>Quick, simple checks come first: is it safe and genuine, not spam, and substantial enough? Only stories that pass those checks reach the AI judge.</li>
-    <li>For each ready story, AI reads the full post or article and every collected comment — no excerpt, selected top comments or AI summary — then applies the standard for that kind of slot and gives a simple answer — good enough or not — plus a score and a short reason. That judgement is the heart of the check: is it interesting, useful, clear and right for this slot?</li>
-    <li>The answer is saved with the story. A story that is still growing waits until it is ready; the answer is only revisited if the story changes in a meaningful way or becomes too old.</li>
+    <li>Quick, deterministic checks come first: a usable link, fresh enough, substantial enough and the right item kinds. Only stories that pass reach Jev.</li>
+    <li>The gate receives the full stored post or article text, every collected comment and stored images where its model accepts image input — never an excerpt, a top-comments subset or an AI-written digest. It returns a typed verdict, score, reason codes with a short reason and, for news, reporter suitability under the kind’s rubric.</li>
+    <li>One answer is stored per material version. A story that grows is judged again only when it changes meaningfully or its answer is missing. A failed story is set aside with its reason; a provider or format outage backs off and retries without guessing.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
@@ -512,6 +494,7 @@ h1 em{font-style:italic;color:var(--accent)}
   </div>
   <p class="leaves"><strong>What it hands on:</strong> a story that passed, with its score and reason, into the pool — or a clear reason to set it aside.</p>
 </template>
+
 <template id="detail-pool">
   <p class="detail-kicker kicker--pool">Ready stories · checked and scored</p>
   <h2>Approved stories</h2>
@@ -566,14 +549,16 @@ h1 em{font-style:italic;color:var(--accent)}
   <p class="leaves"><strong>What it hands on:</strong> the chosen stories, held for this slot, on their way to the writer.</p>
 </template>
 <template id="detail-write">
-  <p class="detail-kicker kicker--ai">AI step · writes the script</p>
-  <h2>Write the script</h2>
-  <p class="detail-lede">The writer turns the chosen stories into a script for the hosts. It sees the instructions for this slot, a little context from the previous segment, and the chosen material — never the stories that were rejected or left behind.</p>
+  <p class="detail-kicker kicker--ai">AI step · Pi writer + separate reviewer</p>
+  <h2>Write and review the script</h2>
+  <p class="detail-lede">A Pi writer agent turns the chosen stories into a script for the hosts inside the backend. A separate Pi reviewer then checks the full draft, and code owns validation and the rewrite loop before any audio is made.</p>
   <h3>How it works</h3>
   <ul class="how-list">
     <li><strong>Call-in:</strong> the whole group becomes one believable caller and a natural back-and-forth. The caller’s situation is drawn from the whole group, not just the first post. Both hosts get a distinct angle, and the caller can push back.</li>
-    <li><strong>News roundup:</strong> the host introduces the selected stories and says clearly where each one came from. If a field reporter was picked, the host introduces them, they deliver a short piece, and the host picks the thread back up afterwards.</li>
-    <li>Only three things go in: the slot’s instructions (kind, voices, length, focus), the full text of the chosen stories (post/article text plus every collected comment), and the previous segment for context. The result is checked for structure, voices, length and a smooth handover from the previous segment; if it fails, the writer tries again. No excerpts, selected top comments or AI summaries are passed in, and no rejected stories are ever shown to it.</li>
+    <li><strong>News roundup:</strong> the host introduces the selected stories and clearly says where each one came from. If a field reporter was picked, the host introduces them, they deliver a short piece, and the host picks the thread back up afterwards.</li>
+    <li><strong>Inputs stay whole.</strong> The writer gets the slot brief (kind, voices, length, focus), the continuity directive and the picked stories’ full stored text, every collected comment, link-snapshot text and image references; images reach a writer model that accepts them. It never sees rejected stories, excerpts, a selected top-comments subset or an AI-written summary. The agents have no tools, web, filesystem or database access, and no link is fetched live during writing.</li>
+    <li><strong>Review and rewrite.</strong> A hard validator checks structure, voices, length and handover first. The separate reviewer sees the slot brief, the same full material, the full script and its own earlier reviews, but not the writer’s hidden reasoning or outline. It returns a structured verdict, score and severity-tagged issues. Code sends blocking issues back to the writer, then validates and re-reviews.</li>
+    <li><strong>Stop rules.</strong> The loop stops when the reviewer is satisfied and validation passes, when progress stalls, or when the emergency budget is hit. A provider outage is retried as an outage; a script that ends without a satisfied review is rejected and never reaches audio. Two script rejections set the story aside without re-judging it.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
@@ -582,6 +567,7 @@ h1 em{font-style:italic;color:var(--accent)}
   </div>
   <p class="leaves"><strong>What it hands on:</strong> a finished, checked script with its voices and timing, plus the stories it was written from.</p>
 </template>
+
 <template id="detail-voice">
   <p class="detail-kicker kicker--auto">Automatic · speech and sound</p>
   <h2>Make the audio</h2>
@@ -622,9 +608,7 @@ h1 em{font-style:italic;color:var(--accent)}
     { from: "lineup", to: "sources" },
     { from: "sources", to: "collect" },
     { from: "collect", to: "group" },
-    { from: "group", to: "gate", label: "CLEAR", labelDx: 14, labelDy: 0, anchor: "start" },
-    { from: "group", to: "ai-match", label: "NOT SURE", labelDx: 10, labelDy: -10, anchor: "start" },
-    { from: "ai-match", to: "gate", mode: "side" },
+    { from: "group", to: "gate" },
     { from: "gate", to: "pool", label: "PASSES", labelDx: 14, labelDy: 0, anchor: "start" },
     { from: "gate", to: "parked", label: "FAILS", labelDx: 12, labelDy: 8, anchor: "start" },
     { from: "pool", to: "pick" },

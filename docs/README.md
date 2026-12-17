@@ -1,8 +1,8 @@
 # SocialRadio docs
 
-**Main docs:** open [index.html](index.html) for the docs home and the interactive content-pipeline design. The build plan for that design is [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
+**Main docs:** open [index.html](index.html) for the docs home. The locked content-pipeline decisions are in [content-pipeline-decisions.md](content-pipeline-decisions.md), the explainer in [content-pipeline.html](content-pipeline.html), and the build plan in [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
 
-Last verified against the repository: **2026-12-15**; Reddit docs, the content-pipeline design and its build plan re-checked **2026-12-16**.
+Last verified against the repository: **2026-12-15**; Reddit docs re-checked **2026-12-16**; the content-pipeline decisions, design and build plan re-checked **2026-12-17**.
 
 ## Current decisions
 
@@ -11,7 +11,8 @@ Last verified against the repository: **2026-12-15**; Reddit docs, the content-p
 | Runtime architecture | Nest app, fetcher and voice sidecars, durable scrape worker | [architecture.md](architecture.md) |
 | Script format | Three voices: Dave, Sarah, Caller; four-stage outline; 5-turn minimum | [script-format.md](script-format.md) |
 | Reddit ingestion | Rendered browser DOM by default; per-source Top/Controversial comment order; experimental embed behind a flag | [reddit.md](reddit.md) |
-| Content pipeline (proposed) | One grouping rule for all items; call-in sources are Reddit only, news sources are RSS feeds only; news needs no stockpile | [content-pipeline.html](content-pipeline.html) |
+| Content pipeline decisions | Locked: exact identity → MinHash/LSH + SimHash → image matching; no embeddings, rerankers or LLM close-call judge in v1 (deferred research recorded); Pi writer/reviewer; media and video policy | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
+| Content pipeline design | One shared grouping pipeline for all items (same-kind comparison only); call-in sources are Reddit only, news sources are RSS feeds only; news needs no stockpile | [content-pipeline.html](content-pipeline.html) |
 | Production TTS | `voice-service` still runs `msedge-tts`; this is a placeholder, not the locked engine | [tts/README.md](tts/README.md) |
 | TTS pipeline | **Locked:** Libra-TTS base voices + OpenVoice V2 derived voices | [tts/pipeline.md](tts/pipeline.md) |
 | TTS cast | Hosts **Nina + Sam** (talk show), **Bob** (news); derived guest/caller pool from the 8 Libra base voices | [tts/cast.md](tts/cast.md) |
@@ -23,7 +24,8 @@ Last verified against the repository: **2026-12-15**; Reddit docs, the content-p
 | If you are... | Read |
 |---|---|
 | New to the repo | [../README.md](../README.md), then [architecture.md](architecture.md) |
-| Reviewing the proposed content flow and slot kinds | [index.html](index.html) (interactive content pipeline) |
+| Reviewing what was decided for the content pipeline | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
+| Understanding the content flow and slot kinds | [content-pipeline.html](content-pipeline.html) (interactive) |
 | Planning or building the content pipeline | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
 | Changing a feature slice or adding a file | [architecture.md](architecture.md) |
 | Touching the script prompts or validation | [script-format.md](script-format.md) |
@@ -51,7 +53,8 @@ Last verified against the repository: **2026-12-15**; Reddit docs, the content-p
 | [architecture.md](architecture.md) | `src/architecture.spec.ts`, `src/channel/*`, `deployment/docker/docker-compose.yml` |
 | [script-format.md](script-format.md) | `src/script/script.service.ts`, `src/script/opening.ts`, `src/script/*.spec.ts` |
 | [reddit.md](reddit.md) | `reddit-fetcher/src/*`, `reddit-fetcher/README.md`, `src/content/content.controller.ts`, compose env |
-| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/script/*`, `src/infrastructure/database/*`; proposed plan |
+| [content-pipeline-decisions.md](content-pipeline-decisions.md) | Locked design record; implementation mapping lives in the build plan |
+| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/script/*`, `src/infrastructure/database/*`; locked design, build plan not implemented |
 | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md) | `tts/base-voices/manifest.json`; `voice-service/src/voices.ts` (still msedge) |
 | [tts/pipeline.md](tts/pipeline.md) | `tts/pipeline/libra_base_voices.py`, `tts/pipeline/openvoice_runner.py`; measured run 2026-12-15 |
 | [tts/quality-gates.md](tts/quality-gates.md) | `tts/quality/check_clip.py`, `tts/quality/gate/config.json`, `tts/quality/gate/validation.json`, `tts/quality/libra_terminal_gate.py`, `tts/base-voices/terminal-gate.json` |
@@ -66,4 +69,4 @@ sh deployment/tests/run-docker-test.sh all    # full stack against mocks
 sh deployment/tests/run-contract-tests.sh     # real-boundary probes
 ```
 
-For docs-only changes, at minimum verify every referenced path still exists and every code symbol still exists. TTS gates are separate from `npm run gate`; see [tts/quality-gates.md](tts/quality-gates.md). The current docs were checked against the code on 2026-12-15; Reddit ingestion, the content-pipeline design and its low-level build plan were re-checked on 2026-12-16.
+For docs-only changes, at minimum verify every referenced path still exists and every code symbol still exists. TTS gates are separate from `npm run gate`; see [tts/quality-gates.md](tts/quality-gates.md). The current docs were checked against the code on 2026-12-15; Reddit ingestion was re-checked on 2026-12-16; the content-pipeline decisions, design and low-level build plan were re-checked on 2026-12-17.
