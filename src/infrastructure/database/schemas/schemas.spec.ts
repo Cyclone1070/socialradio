@@ -6,6 +6,7 @@ import {
   BreakLinerSegmentSchema,
 } from './channel.schema';
 import { MusicTrackSchema, JingleSchema } from './media.schema';
+import { StoryItemSchema, StoryMatchSchema, StorySchema } from './story.schema';
 import {
   ArticleSchema,
   ArticleSourceSchema,
@@ -450,6 +451,303 @@ describe('EntitySchema Database Constraint Specifications', () => {
           'post_media_position_non_negative',
         ]),
       );
+    });
+  });
+
+  describe('Story schemas', () => {
+    function uniqueSets(schema: { meta: { uniques?: unknown[] } }): string[][] {
+      return (schema.meta.uniques ?? []).map((unique) => {
+        const properties = (unique as { properties: string | string[] })
+          .properties;
+        return Array.isArray(properties) ? properties : [properties];
+      });
+    }
+
+    function indexSets(schema: { meta: { indexes?: unknown[] } }): string[][] {
+      return (schema.meta.indexes ?? []).map((index) => {
+        const properties = (index as { properties: string | string[] })
+          .properties;
+        return Array.isArray(properties) ? properties : [properties];
+      });
+    }
+
+    function checkByName(
+      schema: {
+        meta: { checks?: readonly { name?: string; expression?: unknown }[] };
+      },
+      name: string,
+    ): { name?: string; expression?: unknown } | undefined {
+      return (schema.meta.checks ?? []).find((check) => check.name === name);
+    }
+
+    it('exports Story, StoryItem and StoryMatch from the schema index', () => {
+      expect(allSchemas.StorySchema).toBe(StorySchema);
+      expect(allSchemas.StoryItemSchema).toBe(StoryItemSchema);
+      expect(allSchemas.StoryMatchSchema).toBe(StoryMatchSchema);
+    });
+
+    it('maps story columns, defaults, cascade and set-null foreign keys', () => {
+      expect(StorySchema.meta.tableName).toBe('story');
+      const props = StorySchema.meta.properties;
+      expect(props.id.primary).toBe(true);
+      expect(props.id.defaultRaw).toBe('gen_random_uuid()');
+      expect(props.channelId.kind).toBe('m:1');
+      expect(props.channelId.mapToPk).toBe(true);
+      expect(props.channelId.deleteRule).toBe('cascade');
+      expect(props.heldBySlotId.kind).toBe('m:1');
+      expect(props.heldBySlotId.mapToPk).toBe(true);
+      expect(props.heldBySlotId.nullable).toBe(true);
+      expect(props.heldBySlotId.deleteRule).toBe('set null');
+      expect(props.airedSegmentId.kind).toBe('m:1');
+      expect(props.airedSegmentId.mapToPk).toBe(true);
+      expect(props.airedSegmentId.nullable).toBe(true);
+      expect(props.airedSegmentId.deleteRule).toBe('set null');
+      expect(props.materialVersion.default).toBe(1);
+      expect(props.gatedVersion.default).toBe(0);
+      expect(props.gateAttempts.default).toBe(0);
+      expect(props.reporterSuitable.default).toBe(false);
+      expect(props.reporterPiece.default).toBe(false);
+      expect(props.scriptRejectionCount.default).toBe(0);
+      expect(props.qualityScore.nullable).toBe(true);
+      expect(props.qualityVerdict.nullable).toBe(true);
+      expect(props.qualityReason.nullable).toBe(true);
+      expect(props.qualityReasonCodes.type).toBe('json');
+      expect(props.qualityReasonCodes.nullable).toBe(true);
+      expect(props.qualityReasonCodes.accessor).toBe(true);
+      expect(props.useByAt.nullable).not.toBe(true);
+      expect(props.useByAt.accessor).toBe(true);
+      expect(props.createdAt.defaultRaw).toBe('now()');
+      expect(props.updatedAt.defaultRaw).toBe('now()');
+      for (const name of [
+        'kind',
+        'status',
+        'title',
+        'materialVersion',
+        'gatedVersion',
+        'gateAttempts',
+        'qualityScore',
+        'qualityVerdict',
+        'qualityReason',
+        'reporterSuitable',
+        'gatePromptVersion',
+        'gatedAt',
+        'parkedReason',
+        'heldByClaimId',
+        'heldAt',
+        'reporterPiece',
+        'airedAt',
+        'cooldownUntil',
+        'scriptRejectionCount',
+        'createdAt',
+        'updatedAt',
+      ]) {
+        expect(
+          (props as Record<string, { accessor?: boolean }>)[name].accessor,
+        ).toBe(true);
+      }
+    });
+
+    it('declares the story lookup and trace indexes', () => {
+      const indexes = indexSets(StorySchema);
+      expect(
+        indexes.some(
+          (set) =>
+            set.includes('channelId') &&
+            set.includes('status') &&
+            set.includes('kind'),
+        ),
+      ).toBe(true);
+      expect(indexes.some((set) => set.includes('useByAt'))).toBe(true);
+      expect(indexes.some((set) => set.includes('cooldownUntil'))).toBe(true);
+      expect(indexes.some((set) => set.includes('airedSegmentId'))).toBe(true);
+    });
+
+    it('checks story enums, versions, quality, approval and airing invariants', () => {
+      const checkNames = (StorySchema.meta.checks ?? []).map(
+        (check) => check.name,
+      );
+      expect(checkNames).toEqual(
+        expect.arrayContaining([
+          'story_kind_check',
+          'story_status_check',
+          'story_material_version_positive',
+          'story_gated_version_bounds',
+          'story_quality_score_bounds',
+          'story_quality_verdict_check',
+          'story_parked_reason_check',
+          'story_approved_requires_gated_version',
+          'story_aired_requires_aired_at',
+        ]),
+      );
+      expect(checkByName(StorySchema, 'story_kind_check')?.expression).toBe(
+        "kind in ('call_in', 'news_roundup')",
+      );
+      expect(checkByName(StorySchema, 'story_status_check')?.expression).toBe(
+        "status in ('open', 'approved', 'parked', 'held', 'aired')",
+      );
+      expect(
+        checkByName(StorySchema, 'story_material_version_positive')?.expression,
+      ).toBe('material_version >= 1');
+      expect(
+        checkByName(StorySchema, 'story_gated_version_bounds')?.expression,
+      ).toBe('gated_version >= 0 and gated_version <= material_version');
+      expect(
+        checkByName(StorySchema, 'story_quality_score_bounds')?.expression,
+      ).toBe(
+        'quality_score is null or (quality_score >= 0 and quality_score <= 100)',
+      );
+      expect(
+        checkByName(StorySchema, 'story_quality_verdict_check')?.expression,
+      ).toBe("quality_verdict is null or quality_verdict in ('good', 'bad')");
+      expect(
+        checkByName(StorySchema, 'story_parked_reason_check')?.expression,
+      ).toBe(
+        "parked_reason is null or parked_reason in ('precheck_failed', 'gate_failed', 'stale', 'duplicate', 'writer_rejected')",
+      );
+      expect(
+        checkByName(StorySchema, 'story_approved_requires_gated_version')
+          ?.expression,
+      ).toBe("status != 'approved' or gated_version = material_version");
+      expect(
+        checkByName(StorySchema, 'story_aired_requires_aired_at')?.expression,
+      ).toBe("status != 'aired' or aired_at is not null");
+    });
+
+    it('does not tie trace foreign keys, hold fields or claim ids to status checks', () => {
+      const expressions = (StorySchema.meta.checks ?? [])
+        .map((check) => check.expression ?? '')
+        .join(' ');
+      expect(expressions).not.toContain('aired_segment_id');
+      expect(expressions).not.toContain('held_by_slot_id');
+      expect(expressions).not.toContain('held_by_claim_id');
+    });
+
+    it('maps story_item with cascade parent FKs, payload, uniqueness and lookup index', () => {
+      expect(StoryItemSchema.meta.tableName).toBe('story_item');
+      const props = StoryItemSchema.meta.properties;
+      expect(props.id.primary).toBe(true);
+      expect(props.channelId.kind).toBe('m:1');
+      expect(props.channelId.mapToPk).toBe(true);
+      expect(props.channelId.deleteRule).toBe('cascade');
+      expect(props.storyId.kind).toBe('m:1');
+      expect(props.storyId.mapToPk).toBe(true);
+      expect(props.storyId.deleteRule).toBe('cascade');
+      expect(props.payload.type).toBe('json');
+      expect(props.payload.nullable).not.toBe(true);
+      expect(props.payload.accessor).toBe(true);
+      expect(props.suppressed.default).toBe(false);
+      for (const name of [
+        'itemKind',
+        'itemId',
+        'sourceKind',
+        'sourceId',
+        'sourceName',
+        'title',
+        'url',
+        'author',
+        'score',
+        'publishedAt',
+        'suppressed',
+        'position',
+        'addedAt',
+      ]) {
+        expect(
+          (props as Record<string, { accessor?: boolean }>)[name].accessor,
+        ).toBe(true);
+      }
+      expect(props.author.nullable).toBe(true);
+      expect(props.score.nullable).toBe(true);
+      expect(props.addedAt.defaultRaw).toBe('now()');
+
+      const unique = uniqueSets(StoryItemSchema);
+      expect(
+        unique.some(
+          (set) =>
+            set.includes('channelId') &&
+            set.includes('itemKind') &&
+            set.includes('itemId'),
+        ),
+      ).toBe(true);
+      expect(
+        unique.some(
+          (set) =>
+            set.includes('storyId') &&
+            set.includes('itemKind') &&
+            set.includes('itemId'),
+        ),
+      ).toBe(true);
+      expect(
+        indexSets(StoryItemSchema).some(
+          (set) => set.includes('channelId') && set.includes('suppressed'),
+        ),
+      ).toBe(true);
+
+      const checkNames = (StoryItemSchema.meta.checks ?? []).map(
+        (check) => check.name,
+      );
+      expect(checkNames).toEqual(
+        expect.arrayContaining([
+          'story_item_kind_check',
+          'story_item_source_kind_check',
+          'story_item_position_non_negative',
+        ]),
+      );
+      expect(
+        checkByName(StoryItemSchema, 'story_item_kind_check')?.expression,
+      ).toBe("item_kind in ('reddit_post', 'rss_article')");
+      expect(
+        checkByName(StoryItemSchema, 'story_item_source_kind_check')
+          ?.expression,
+      ).toBe("source_kind in ('reddit', 'rss')");
+    });
+
+    it('maps story_match evidence only, with method/kind checks and the pair unique', () => {
+      expect(StoryMatchSchema.meta.tableName).toBe('story_match');
+      const props = StoryMatchSchema.meta.properties;
+      expect(Object.keys(props).sort()).toEqual(
+        [
+          'id',
+          'pairKey',
+          'leftKind',
+          'leftItemId',
+          'rightKind',
+          'rightItemId',
+          'method',
+          'score',
+          'sameStory',
+          'methodVersion',
+          'createdAt',
+        ].sort(),
+      );
+      expect(props.score.type).toBe('double');
+      expect(props.score.nullable).toBe(true);
+      expect(props.createdAt.defaultRaw).toBe('now()');
+      for (const name of Object.keys(props)) {
+        expect(
+          (props as Record<string, { accessor?: boolean }>)[name].accessor,
+        ).toBe(true);
+      }
+      expect(
+        uniqueSets(StoryMatchSchema).some(
+          (set) =>
+            set.includes('pairKey') &&
+            set.includes('method') &&
+            set.includes('methodVersion'),
+        ),
+      ).toBe(true);
+      const checkNames = (StoryMatchSchema.meta.checks ?? []).map(
+        (check) => check.name,
+      );
+      expect(checkNames).toEqual(
+        expect.arrayContaining([
+          'story_match_method_check',
+          'story_match_left_kind_check',
+          'story_match_right_kind_check',
+        ]),
+      );
+      expect(
+        checkByName(StoryMatchSchema, 'story_match_method_check')?.expression,
+      ).toBe("method in ('exact', 'minhash', 'simhash', 'image')");
     });
   });
 });

@@ -12,6 +12,9 @@ import { ArticleSource } from '../../content/entities/article-source.entity';
 import { MusicTrack } from '../../media/entities/music-track.entity';
 import { Slot } from '../../channel/entities/slot.entity';
 import { SlotSource } from '../../channel/entities/slot-source.entity';
+import { Story } from '../../story/entities/story.entity';
+import { StoryItem } from '../../story/entities/story-item.entity';
+import { StoryMatch } from '../../story/entities/story-match.entity';
 
 const when = new Date('2026-01-01T00:00:00.000Z');
 const CHANNEL_ID = '55555555-5555-5555-5555-555555555555';
@@ -20,6 +23,9 @@ const POST_ID = '11111111-1111-1111-1111-111111111111';
 const OTHER_SUBREDDIT_ID = '99999999-9999-9999-9999-999999999999';
 const OTHER_POST_ID = '88888888-8888-8888-8888-888888888888';
 const OTHER_CHANNEL_ID = '77777777-7777-7777-7777-777777777777';
+const STORY_ID = 'abababab-abab-abab-abab-abababababab';
+const SLOT_ID = '12121212-1212-1212-1212-121212121212';
+const SEGMENT_ID = 'cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd';
 
 describe('Database mapping round trips', () => {
   let orm: MikroORM;
@@ -206,6 +212,203 @@ describe('Database mapping round trips', () => {
     expect(payload(post)).toContain(OTHER_SUBREDDIT_ID);
     expect(payload(comment)).toContain(OTHER_POST_ID);
     expect(payload(segment)).toContain(OTHER_CHANNEL_ID);
+  });
+
+  it('maps story rows with scalar trace keys, gate state and reason codes', () => {
+    const slotId = SLOT_ID;
+    const segmentId = SEGMENT_ID;
+    const story = fork().map(Story, {
+      id: STORY_ID,
+      channel_id: CHANNEL_ID,
+      kind: 'call_in',
+      status: 'aired',
+      title: 'A concrete dilemma',
+      material_version: 2,
+      gated_version: 2,
+      gate_attempts: 1,
+      quality_score: 82,
+      quality_verdict: 'good',
+      quality_reason: 'Clear stakes and concrete details',
+      quality_reason_codes: ['clear_stakes', 'concrete_details'],
+      reporter_suitable: true,
+      gate_prompt_version: 'gate-v1',
+      gated_at: when,
+      use_by_at: when,
+      parked_reason: null,
+      held_by_slot_id: slotId,
+      held_by_claim_id: 'claim-1',
+      held_at: when,
+      reporter_piece: true,
+      aired_segment_id: segmentId,
+      aired_at: when,
+      cooldown_until: when,
+      script_rejection_count: 1,
+      created_at: when,
+      updated_at: when,
+    });
+
+    expect(story.id).toBe(STORY_ID);
+    expect(story.channelId).toBe(CHANNEL_ID);
+    expect(story.kind).toBe('call_in');
+    expect(story.status).toBe('aired');
+    expect(story.materialVersion).toBe(2);
+    expect(story.gatedVersion).toBe(2);
+    expect(story.qualityScore).toBe(82);
+    expect(story.qualityVerdict).toBe('good');
+    expect(story.qualityReason).toBe('Clear stakes and concrete details');
+    expect(story.qualityReasonCodes).toEqual([
+      'clear_stakes',
+      'concrete_details',
+    ]);
+    expect(story.reporterSuitable).toBe(true);
+    expect(story.gatePromptVersion).toBe('gate-v1');
+    expect(story.gatedAt).toEqual(when);
+    expect(story.useByAt).toEqual(when);
+    expect(story.parkedReason).toBeNull();
+    expect(story.heldBySlotId).toBe(slotId);
+    expect(story.heldByClaimId).toBe('claim-1');
+    expect(story.heldAt).toEqual(when);
+    expect(story.reporterPiece).toBe(true);
+    expect(story.airedSegmentId).toBe(segmentId);
+    expect(story.airedAt).toEqual(when);
+    expect(story.cooldownUntil).toEqual(when);
+    expect(story.scriptRejectionCount).toBe(1);
+    expect(story.createdAt).toEqual(when);
+    expect(story.updatedAt).toEqual(when);
+  });
+
+  it('maps story_item rows and their jsonb payload snapshot', () => {
+    const payload = {
+      postKind: 'text',
+      body: 'The whole post body',
+      comments: [
+        {
+          id: 'comment-1',
+          redditId: 'rc1',
+          author: 'bob',
+          body: 'A kept comment',
+          score: 2,
+          publishedAt: '2026-12-16T01:00:00.000Z',
+          parentRedditId: null,
+          isOp: false,
+        },
+      ],
+      linkSnapshot: null,
+      media: [],
+    };
+    const item = fork().map(StoryItem, {
+      id: 'efefefef-efef-efef-efef-efefefefefef',
+      channel_id: CHANNEL_ID,
+      story_id: STORY_ID,
+      item_kind: 'reddit_post',
+      item_id: POST_ID,
+      source_kind: 'reddit',
+      source_id: SUBREDDIT_ID,
+      source_name: 'AskReddit',
+      title: 'Post title',
+      url: 'https://www.reddit.com/r/AskReddit/comments/r1/title/',
+      author: 'alice',
+      score: 42,
+      published_at: when,
+      payload,
+      suppressed: true,
+      position: 0,
+      added_at: when,
+    });
+
+    expect(item.channelId).toBe(CHANNEL_ID);
+    expect(item.storyId).toBe(STORY_ID);
+    expect(item.itemKind).toBe('reddit_post');
+    expect(item.itemId).toBe(POST_ID);
+    expect(item.sourceKind).toBe('reddit');
+    expect(item.sourceId).toBe(SUBREDDIT_ID);
+    expect(item.sourceName).toBe('AskReddit');
+    expect(item.title).toBe('Post title');
+    expect(item.url).toBe(
+      'https://www.reddit.com/r/AskReddit/comments/r1/title/',
+    );
+    expect(item.author).toBe('alice');
+    expect(item.score).toBe(42);
+    expect(item.publishedAt).toEqual(when);
+    expect(item.payload).toEqual(payload);
+    expect(item.suppressed).toBe(true);
+    expect(item.position).toBe(0);
+    expect(item.addedAt).toEqual(when);
+  });
+
+  it('maps story_match evidence rows with score, method and pair key', () => {
+    const match = fork().map(StoryMatch, {
+      id: 'fefefefe-fefe-fefe-fefe-fefefefefefe',
+      pair_key: 'reddit_post:a|reddit_post:b',
+      left_kind: 'reddit_post',
+      left_item_id: POST_ID,
+      right_kind: 'reddit_post',
+      right_item_id: OTHER_POST_ID,
+      method: 'minhash',
+      score: 0.91,
+      same_story: true,
+      method_version: 'v1',
+      created_at: when,
+    });
+
+    expect(match.id).toBe('fefefefe-fefe-fefe-fefe-fefefefefefe');
+    expect(match.pairKey).toBe('reddit_post:a|reddit_post:b');
+    expect(match.leftKind).toBe('reddit_post');
+    expect(match.leftItemId).toBe(POST_ID);
+    expect(match.rightKind).toBe('reddit_post');
+    expect(match.rightItemId).toBe(OTHER_POST_ID);
+    expect(match.method).toBe('minhash');
+    expect(match.score).toBe(0.91);
+    expect(match.sameStory).toBe(true);
+    expect(match.methodVersion).toBe('v1');
+    expect(match.createdAt).toEqual(when);
+  });
+
+  it('saves story parent and trace keys for newly created entities', () => {
+    const story = new Story(OTHER_CHANNEL_ID, 'call_in', 'open', 'Title', when);
+    story.heldBySlotId = SLOT_ID;
+    story.airedSegmentId = SEGMENT_ID;
+    const item = new StoryItem(
+      OTHER_CHANNEL_ID,
+      STORY_ID,
+      'reddit_post',
+      OTHER_POST_ID,
+      'reddit',
+      OTHER_SUBREDDIT_ID,
+      'AskReddit',
+      'Title',
+      'https://example.com',
+      when,
+      {
+        postKind: 'text',
+        body: 'Body',
+        comments: [],
+        linkSnapshot: null,
+        media: [],
+      },
+      0,
+    );
+    const match = new StoryMatch(
+      'reddit_post:a|reddit_post:b',
+      'reddit_post',
+      POST_ID,
+      'reddit_post',
+      OTHER_POST_ID,
+      'exact',
+      null,
+      true,
+      'v1',
+      when,
+    );
+    const payload = (entity: object) =>
+      JSON.stringify(fork().getComparator().prepareEntity(entity));
+
+    expect(payload(story)).toContain(OTHER_CHANNEL_ID);
+    expect(payload(story)).toContain(SLOT_ID);
+    expect(payload(story)).toContain(SEGMENT_ID);
+    expect(payload(item)).toContain(OTHER_CHANNEL_ID);
+    expect(payload(item)).toContain(STORY_ID);
+    expect(payload(match)).toContain('reddit_post:a|reddit_post:b');
   });
 
   it('maps the channel line-up state, slots and slot sources', () => {

@@ -82,6 +82,22 @@ describe('Migration schema snapshot', () => {
       expect(sql).toContain('"post_id" uuid not null');
       expect(sql).toContain('"post_media_post_id_position_unique"');
       expect(sql).toContain('on "post_media" ("post_id")');
+      expect(sql).toContain('create table "story"');
+      expect(sql).toContain('create table "story_item"');
+      expect(sql).toContain('create table "story_match"');
+      expect(sql).toContain('"quality_reason_codes" jsonb null');
+      expect(sql).toContain('"payload" jsonb not null');
+      expect(sql).toContain('"use_by_at" timestamptz not null');
+      expect(sql).toContain('story_approved_requires_gated_version');
+      expect(sql).toContain('story_item_channel_id_item_kind_item_id_unique');
+      expect(sql).toContain('story_item_story_id_item_kind_item_id_unique');
+      expect(sql).toContain(
+        'story_match_pair_key_method_method_version_unique',
+      );
+      expect(sql).toContain('on "story_item" ("channel_id", "suppressed")');
+      expect(sql).toContain('on "story" ("channel_id", "status", "kind")');
+      expect(sql).toContain('story_held_by_slot_id_foreign');
+      expect(sql).toContain('story_aired_segment_id_foreign');
     });
   });
 });

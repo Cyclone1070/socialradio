@@ -1,6 +1,6 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261217114750_baseline extends Migration {
+export class Migration20261217122333_baseline extends Migration {
   override async up(): Promise<void> {
     this.addSql(
       `create table "article" ("id" uuid not null default gen_random_uuid(), "canonical_url" text not null, "title" text not null, "summary" text not null, "content" text null, "publication_name" varchar(255) not null, "author" varchar(255) null, "published_at" timestamptz not null, "first_seen_at" timestamptz not null default now(), constraint "article_pkey" primary key ("id"));`,
@@ -67,6 +67,13 @@ export class Migration20261217114750_baseline extends Migration {
     );
     this.addSql(
       `create index "scrape_job_leased_until_index" on "scrape_job" ("leased_until");`,
+    );
+
+    this.addSql(
+      `create table "story_match" ("id" uuid not null default gen_random_uuid(), "pair_key" varchar(255) not null, "left_kind" varchar(32) not null, "left_item_id" uuid not null, "right_kind" varchar(32) not null, "right_item_id" uuid not null, "method" varchar(32) not null, "score" double precision null, "same_story" boolean not null, "method_version" varchar(255) not null, "created_at" timestamptz not null default now(), constraint "story_match_pkey" primary key ("id"), constraint story_match_method_check check (method in ('exact', 'minhash', 'simhash', 'image')), constraint story_match_left_kind_check check (left_kind in ('reddit_post', 'rss_article')), constraint story_match_right_kind_check check (right_kind in ('reddit_post', 'rss_article')));`,
+    );
+    this.addSql(
+      `alter table "story_match" add constraint "story_match_pair_key_method_method_version_unique" unique ("pair_key", "method", "method_version");`,
     );
 
     this.addSql(
@@ -158,6 +165,35 @@ export class Migration20261217114750_baseline extends Migration {
     );
 
     this.addSql(
+      `create table "story" ("id" uuid not null default gen_random_uuid(), "channel_id" uuid not null, "kind" varchar(32) not null, "status" varchar(32) not null, "title" text not null, "material_version" int not null default 1, "gated_version" int not null default 0, "gate_attempts" int not null default 0, "quality_score" int null, "quality_verdict" varchar(16) null, "quality_reason" text null, "quality_reason_codes" jsonb null, "reporter_suitable" boolean not null default false, "gate_prompt_version" varchar(255) null, "gated_at" timestamptz null, "use_by_at" timestamptz not null, "parked_reason" varchar(32) null, "held_by_slot_id" uuid null, "held_by_claim_id" varchar(255) null, "held_at" timestamptz null, "reporter_piece" boolean not null default false, "aired_segment_id" uuid null, "aired_at" timestamptz null, "cooldown_until" timestamptz null, "script_rejection_count" int not null default 0, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), constraint "story_pkey" primary key ("id"), constraint story_kind_check check (kind in ('call_in', 'news_roundup')), constraint story_status_check check (status in ('open', 'approved', 'parked', 'held', 'aired')), constraint story_material_version_positive check (material_version >= 1), constraint story_gated_version_bounds check (gated_version >= 0 and gated_version <= material_version), constraint story_gate_attempts_non_negative check (gate_attempts >= 0), constraint story_quality_score_bounds check (quality_score is null or (quality_score >= 0 and quality_score <= 100)), constraint story_quality_verdict_check check (quality_verdict is null or quality_verdict in ('good', 'bad')), constraint story_parked_reason_check check (parked_reason is null or parked_reason in ('precheck_failed', 'gate_failed', 'stale', 'duplicate', 'writer_rejected')), constraint story_approved_requires_gated_version check (status != 'approved' or gated_version = material_version), constraint story_aired_requires_aired_at check (status != 'aired' or aired_at is not null), constraint story_script_rejection_count_non_negative check (script_rejection_count >= 0));`,
+    );
+    this.addSql(
+      `create index "story_channel_id_status_kind_index" on "story" ("channel_id", "status", "kind");`,
+    );
+    this.addSql(
+      `create index "story_use_by_at_index" on "story" ("use_by_at");`,
+    );
+    this.addSql(
+      `create index "story_cooldown_until_index" on "story" ("cooldown_until");`,
+    );
+    this.addSql(
+      `create index "story_aired_segment_id_index" on "story" ("aired_segment_id");`,
+    );
+
+    this.addSql(
+      `create table "story_item" ("id" uuid not null default gen_random_uuid(), "channel_id" uuid not null, "story_id" uuid not null, "item_kind" varchar(32) not null, "item_id" uuid not null, "source_kind" varchar(16) not null, "source_id" uuid not null, "source_name" varchar(255) not null, "title" text not null, "url" text not null, "author" varchar(255) null, "score" int null, "published_at" timestamptz not null, "payload" jsonb not null, "suppressed" boolean not null default false, "position" int not null, "added_at" timestamptz not null default now(), constraint "story_item_pkey" primary key ("id"), constraint story_item_kind_check check (item_kind in ('reddit_post', 'rss_article')), constraint story_item_source_kind_check check (source_kind in ('reddit', 'rss')), constraint story_item_position_non_negative check (position >= 0));`,
+    );
+    this.addSql(
+      `create index "story_item_channel_id_suppressed_index" on "story_item" ("channel_id", "suppressed");`,
+    );
+    this.addSql(
+      `alter table "story_item" add constraint "story_item_channel_id_item_kind_item_id_unique" unique ("channel_id", "item_kind", "item_id");`,
+    );
+    this.addSql(
+      `alter table "story_item" add constraint "story_item_story_id_item_kind_item_id_unique" unique ("story_id", "item_kind", "item_id");`,
+    );
+
+    this.addSql(
       `create table "channel_subreddit" ("channel_id" uuid not null, "subreddit_id" uuid not null, constraint "channel_subreddit_pkey" primary key ("channel_id", "subreddit_id"));`,
     );
 
@@ -207,6 +243,23 @@ export class Migration20261217114750_baseline extends Migration {
 
     this.addSql(
       `alter table "segment" add constraint "segment_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
+    );
+
+    this.addSql(
+      `alter table "story" add constraint "story_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "story" add constraint "story_held_by_slot_id_foreign" foreign key ("held_by_slot_id") references "slot" ("id") on update cascade on delete set null;`,
+    );
+    this.addSql(
+      `alter table "story" add constraint "story_aired_segment_id_foreign" foreign key ("aired_segment_id") references "segment" ("id") on update cascade on delete set null;`,
+    );
+
+    this.addSql(
+      `alter table "story_item" add constraint "story_item_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "story_item" add constraint "story_item_story_id_foreign" foreign key ("story_id") references "story" ("id") on update cascade on delete cascade;`,
     );
 
     this.addSql(
