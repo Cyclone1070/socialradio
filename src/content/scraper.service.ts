@@ -445,6 +445,7 @@ export class ScraperService {
           media.perceptualHash = item.perceptualHash ?? null;
           media.ocrText = item.ocrText ?? null;
           media.ocrConfidence = item.ocrConfidence ?? null;
+          media.localFeatures = item.localFeatures ?? null;
           return media;
         });
         if (mediaEntities.length > 0) {

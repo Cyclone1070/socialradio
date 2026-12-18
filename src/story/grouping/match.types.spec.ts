@@ -21,12 +21,13 @@ describe('match types', () => {
     expect(GROUPING_METHOD_VERSION).toBe(GROUPING_CONSTANTS.version);
   });
 
-  it('marks exact, gallery-order, perceptual and OCR text evidence implemented', () => {
+  it('marks exact, gallery-order, perceptual, OCR text and local-feature evidence implemented', () => {
     expect(IMPLEMENTED_IMAGE_EVIDENCE_KINDS).toEqual([
       'exact-sha256',
       'gallery-order',
       'perceptual-hash',
       'ocr-text',
+      'local-features',
     ]);
     expect(IMAGE_EVIDENCE_KINDS).toEqual([
       'exact-sha256',
@@ -37,10 +38,10 @@ describe('match types', () => {
     ]);
   });
 
-  it('keeps local-feature evidence typed as deferred', () => {
-    const deferred: readonly DeferredImageEvidenceKind[] = ['local-features'];
+  it('keeps no image evidence kinds deferred now that local features are implemented', () => {
+    const deferred: readonly DeferredImageEvidenceKind[] = [];
     const justDeferred = deferred satisfies readonly ImageEvidenceKind[];
-    expect(justDeferred).toHaveLength(1);
+    expect(justDeferred).toHaveLength(0);
   });
 
   it('exposes a typed stage contract future image matchers can implement', () => {

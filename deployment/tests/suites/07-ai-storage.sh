@@ -79,7 +79,7 @@ CALL_SLOT_A=$(echo "$BODY" | jq -r '.slots[0].id')
 CALL_SLOT_B=$(echo "$BODY" | jq -r '.slots[1].id')
 [ "$CALL_SLOT_A" != "$CALL_SLOT_B" ] || fail "line-up did not create two distinct call-in slots"
 
-NEGATIVE_EVIDENCE_BEFORE=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_match WHERE method_version = 'v3' AND same_story = false;")
+NEGATIVE_EVIDENCE_BEFORE=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_match WHERE method_version = 'v4' AND same_story = false;")
 assert_status POST "$BASE_URL/admin/channels/$CALL_CHAN_ID/stories/prepare" 202 \
   -H "Authorization: Bearer $TOKEN"
 i=0
@@ -91,7 +91,7 @@ while [ "$i" -lt 60 ]; do
   sleep 1
 done
 [ "$APPROVED" = "4" ] || fail "expected 4 approved call-in stories, got $APPROVED"
-NEGATIVE_EVIDENCE=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_match WHERE method_version = 'v3' AND same_story = false;")
+NEGATIVE_EVIDENCE=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_match WHERE method_version = 'v4' AND same_story = false;")
 NEW_NEGATIVE_EVIDENCE=$((NEGATIVE_EVIDENCE - NEGATIVE_EVIDENCE_BEFORE))
 [ "$NEW_NEGATIVE_EVIDENCE" -ge 24 ] || fail "expected at least 24 fresh negative grouping rows for the six compared call-in pairs, got $NEW_NEGATIVE_EVIDENCE"
 echo "  ✓ 4 call-in stories were prepared and gated approved; this prep stored $NEW_NEGATIVE_EVIDENCE negative method rows ($NEGATIVE_EVIDENCE total)"

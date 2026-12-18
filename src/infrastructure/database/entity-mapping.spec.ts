@@ -18,6 +18,7 @@ import { SlotSource } from '../../channel/entities/slot-source.entity';
 import { Story } from '../../story/entities/story.entity';
 import { StoryItem } from '../../story/entities/story-item.entity';
 import { StoryMatch } from '../../story/entities/story-match.entity';
+import { serializeLocalFeatures } from '../../content/local-features';
 
 const when = new Date('2026-01-01T00:00:00.000Z');
 const CHANNEL_ID = '55555555-5555-5555-5555-555555555555';
@@ -29,6 +30,15 @@ const OTHER_CHANNEL_ID = '77777777-7777-7777-7777-777777777777';
 const STORY_ID = 'abababab-abab-abab-abab-abababababab';
 const SLOT_ID = '12121212-1212-1212-1212-121212121212';
 const SEGMENT_ID = 'cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd';
+const LOCAL_FEATURES = serializeLocalFeatures({
+  width: 120,
+  height: 90,
+  keypoints: [
+    [10, 20],
+    [30, 40],
+  ],
+  descriptors: new Uint8Array(64).fill(0x5a),
+});
 
 describe('Database mapping round trips', () => {
   let orm: MikroORM;
@@ -97,6 +107,7 @@ describe('Database mapping round trips', () => {
       perceptual_hash: 'dhash64-v1:00000000000003ff',
       ocr_text: 'city council approves new light rail line',
       ocr_confidence: 0.94,
+      local_features: LOCAL_FEATURES,
     });
     const segment = fork().map(MusicSegment, {
       id: '44444444-4444-4444-4444-444444444444',
@@ -142,6 +153,7 @@ describe('Database mapping round trips', () => {
     expect(media.perceptualHash).toBe('dhash64-v1:00000000000003ff');
     expect(media.ocrText).toBe('city council approves new light rail line');
     expect(media.ocrConfidence).toBe(0.94);
+    expect(media.localFeatures).toBe(LOCAL_FEATURES);
     expect(segment.channelId).toBe(CHANNEL_ID);
     expect(channel.currentSegmentId).toBe(
       '44444444-4444-4444-4444-444444444444',

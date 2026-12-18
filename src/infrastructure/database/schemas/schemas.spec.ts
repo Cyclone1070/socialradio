@@ -462,6 +462,9 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(props.ocrText.accessor).toBe(true);
       expect(props.ocrConfidence.nullable).toBe(true);
       expect(props.ocrConfidence.accessor).toBe(true);
+      expect(props.localFeatures.nullable).toBe(true);
+      expect(props.localFeatures.accessor).toBe(true);
+      expect(props.localFeatures.type).toBe('text');
       expect(props.width.nullable).toBe(true);
       expect(props.height.nullable).toBe(true);
       expect(props.fetchStatus.accessor).toBe(true);
@@ -487,6 +490,7 @@ describe('EntitySchema Database Constraint Specifications', () => {
           'post_media_position_non_negative',
           'post_media_ocr_confidence_range',
           'post_media_ocr_text_length',
+          'post_media_local_features_length',
         ]),
       );
     });

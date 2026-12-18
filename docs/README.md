@@ -12,7 +12,7 @@ Last verified against the repository: **2026-12-18**.
 | Script format | Pi writer/reviewer loop; call-in cast Nina/Sam/Caller, news cast Bob/Reporter when a reporter story is allowed; 5-turn minimum and duration word budget | [script-format.md](script-format.md) |
 | Reddit ingestion | Rendered browser DOM by default; per-source Top/Controversial comment order; experimental embed behind a flag | [reddit.md](reddit.md) |
 | Content pipeline decisions | Locked: exact identity → MinHash/LSH + SimHash → image matching; no embeddings, rerankers or LLM close-call judge in v1 (deferred research recorded); Pi writer/reviewer; media and video policy | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
-| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate, Pi writer/reviewer loop and `story_match` evidence cache implemented (slices 0–3); Tier 1 suites and mocks migrated to those contracts; exact, perceptual-hash and local OCR-text image matching implemented (OCR needs `tesseract` runtime); local-feature image matching and locked TTS remain open | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
+| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate, Pi writer/reviewer loop and `story_match` evidence cache implemented (slices 0–3); Tier 1 suites and mocks migrated to those contracts; exact, perceptual-hash, local OCR-text and local-feature (ORB/OpenCV.js WASM) image matching implemented (OCR needs `tesseract` runtime); locked TTS remains open | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
 | Production TTS | `voice-service` uses an `msedge-tts` placeholder mapping for Nina/Sam/Bob/Caller/Reporter/Station; the locked Libra/OpenVoice engine is not integrated | [tts/README.md](tts/README.md) |
 | TTS pipeline | **Locked:** Libra-TTS base voices + OpenVoice V2 derived voices | [tts/pipeline.md](tts/pipeline.md) |
 | TTS cast | Hosts **Nina + Sam** (talk show), **Bob** (news); derived guest/caller pool from the 8 Libra base voices | [tts/cast.md](tts/cast.md) |
@@ -54,7 +54,7 @@ Last verified against the repository: **2026-12-18**.
 | [script-format.md](script-format.md) | `src/script/script-validator.ts`, `src/script/script-writing.orchestrator.ts`, `src/script/writers/writer-prompts.ts`, `src/script/reviewer/*`, `src/script/script-parser.ts`, `src/script/pi-model-config.ts`, `src/story/types/story.types.ts` |
 | [reddit.md](reddit.md) | `reddit-fetcher/src/*`, `reddit-fetcher/README.md`, `src/content/content.controller.ts`, compose env |
 | [content-pipeline-decisions.md](content-pipeline-decisions.md) | Locked design record, with implementation status and gaps noted against `src/story/*`, `src/script/*`, `src/channel/*` |
-| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`, `deployment/mocks/*`; implemented in code (exact/perceptual/OCR image matching implemented; local-feature matching and TTS open; OCR runtime prerequisites noted) |
+| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`, `deployment/mocks/*`; implemented in code (exact/perceptual/OCR/local-feature image matching implemented; TTS open; OCR/OpenCV.js runtime and local-feature limits noted) |
 | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md) | `tts/base-voices/manifest.json`; `voice-service/src/voices.ts` (placeholder msedge role mapping); app-side reporter continuity in `src/channel/slot-filler.service.ts` and `src/voice/audio.service.ts` |
 | [tts/pipeline.md](tts/pipeline.md) | `tts/pipeline/libra_base_voices.py`, `tts/pipeline/openvoice_runner.py`; measured run 2026-12-15 |
 | [tts/quality-gates.md](tts/quality-gates.md) | `tts/quality/check_clip.py`, `tts/quality/gate/config.json`, `tts/quality/gate/validation.json`, `tts/quality/libra_terminal_gate.py`, `tts/base-voices/terminal-gate.json` |
@@ -63,13 +63,14 @@ Last verified against the repository: **2026-12-18**.
 
 **Known validation gaps (2026-12-18):**
 
-- `npm run gate` is green (121 suites / 1,214 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (124 suites / 1,251 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate/Pi models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
-  fidelity, Reddit reachability, real TTS quality or the open local-feature image matching and TTS
-  gaps below. Tier 1 passed in the updated runtime with `tesseract-ocr` + `tesseract-ocr-data-eng` in the
-  runner image, the regenerated baseline migration and grouping cache `v3`.
+  fidelity, Reddit reachability or real TTS quality. Tier 1 passed with the regenerated baseline
+  migration, grouping cache `v4`, runner `tesseract-ocr` + `tesseract-ocr-data-eng` and the
+  embedded OpenCV.js WASM dependency. Local-feature behaviour itself is covered by the unit gate
+  with real rotated/cropped raster fixtures rather than a dedicated Tier 1 assertion.
 - The Tier 2 script-generation probes were removed with their APIs:
   `deployment/tests/contracts/llm-contract.ts` and
   `deployment/tests/tools/record-llm-fixtures.ts` no longer exist. `run-contract-tests.sh` runs
@@ -92,14 +93,33 @@ Last verified against the repository: **2026-12-18**.
   and the gallery overlap threshold, after exact/perceptual evidence. Missing engine/language
   data, timeouts, low confidence, noise, GIF/WebP, corrupt or legacy/null rows safely produce no
   OCR evidence (no backfill); short/generic OCR strings are rejected by the minimum length/word
-  count. Limitation: OCR is English (`eng`) only and cannot verify crops/rotations or semantic
-  equivalence; repeated boilerplate above the minimum can still match. The local-feature image
-  stage is not implemented.
+  count. Limitation: OCR is English (`eng`) only and cannot verify unreadable crops/rotations or
+  semantic equivalence; repeated boilerplate above the minimum can still match. Local-feature
+  matching is the final image stage (`src/content/local-features.ts`,
+  `src/content/local-feature-matching.ts`, `src/story/grouping/local-feature-evidence.ts`):
+  capture runs OpenCV.js ORB (npm `@techstark/opencv-js@5.0.0-release.1`, local WASM, no network)
+  over stored PNG/JPEG bytes with bounded input bytes (4 MB), pixels (8 MP), 500 stored features,
+  65,536-char payload, 32-byte descriptors and a 5 s one-time WASM-init timeout; derived payloads
+  are versioned `orb256-v1:<json>`, stored in nullable `post_media.local_features` (no pixels),
+  and GIF/WebP, blank/low-texture, corrupt, missing-module, timeout or legacy rows safely produce
+  no evidence without failing capture. Grouping aligns ordered unique stored gallery entries,
+  ratio-tests nearest neighbours from both sides at 0.75 inclusive, enforces one-to-one candidates,
+  verifies a deterministic similarity transform (rotation, uniform scale, translation) at 3 px
+  tolerance and requires at least 12 verified inliers, then applies the gallery overlap threshold
+  (0.6). Limitations: orientation-preserving similarity only (no reflection or perspective),
+  texture-poor/very small image regions may have too few keypoints, extraction is synchronous and
+  bounded by pixel/feature caps rather than preemptible, and rows stored before this field stay
+  null (no backfill). TTS remains open.
 - OCR production runtime prerequisites: the runner image installs `tesseract-ocr` and
   `tesseract-ocr-data-eng` at build time (Alpine, no request-time network); host/unit tests need a
   local `tesseract` binary on `PATH` or `OCR_TESSERACT_PATH`, with bundled English traineddata in
   `src/content/__fixtures__/ocr/tessdata` (Apache-2.0). Optional env: `OCR_TESSERACT_PATH`,
   `OCR_TESSDATA_DIR`, `OCR_LANGUAGE`, `OCR_TIMEOUT_MS`. OCR failures never fail capture.
+- Local-feature runtime prerequisite: the npm dependency `@techstark/opencv-js` (pinned
+  `5.0.0-release.1`, Apache-2.0, embedded WASM) installs with the app and needs no native build,
+  network or external binary; verified loading/ORB under Node 20. Optional env:
+  `LOCAL_FEATURES_TIMEOUT_MS` bounds one-time WASM initialization (default 5000). Extraction
+  failures never fail capture.
 - Model image input is implemented. `storyImagePaths` keeps ordered unique stored raster references
   from included material; `ModelImageLoader` reads those objects, validates PNG/JPEG/GIF/WebP bytes,
   and skips unreadable objects without hiding the text material. The Pi writer and reviewer send
@@ -112,8 +132,8 @@ Last verified against the repository: **2026-12-18**.
   its transaction; it reuses a cached positive winner or a complete refusal by `exact`, `image`,
   `minhash` and `simhash`, and recomputes missing, partial or other-version rows. Fresh
   non-matches persist a false row for each matcher, fresh matches persist the winning positive row,
-  and a different method version ignores older rows. Unit tests cover reuse and partial-cache
-  fallback; Tier 1 asserts that fresh call-in comparisons store negative rows in PostgreSQL.
+  and a different method version ignores older rows (grouping version is `v4`). Unit tests cover
+  reuse, partial-cache fallback and `v3` invalidation; the Tier 1 SQL assertion targets `v4`.
 - The story claim-abort path is implemented through `StoryClaimOwnershipGuard` checkpoints in
   preparation, gating and the pipeline worker.
 

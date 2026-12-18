@@ -35,6 +35,7 @@ import { simhashNearDuplicate } from './grouping/simhash';
 import { matchExactIdentity } from './grouping/exact-identity';
 import { matchPerceptualImageEvidence } from './grouping/perceptual-evidence';
 import { matchOcrImageEvidence } from './grouping/ocr-evidence';
+import { matchLocalFeatureImageEvidence } from './grouping/local-feature-evidence';
 import { GROUPING_CONSTANTS } from './grouping/constants';
 import {
   GROUPING_METHOD_VERSION,
@@ -241,7 +242,9 @@ function pairMatchEvidence(
   if (nearDuplicate !== null) return nearDuplicate;
   const perceptual = matchPerceptualImageEvidence(left.item, right.item);
   if (perceptual !== null) return perceptual;
-  return matchOcrImageEvidence(left.item, right.item);
+  const ocr = matchOcrImageEvidence(left.item, right.item);
+  if (ocr !== null) return ocr;
+  return matchLocalFeatureImageEvidence(left.item, right.item);
 }
 
 function compareCandidateMatches(

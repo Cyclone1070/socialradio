@@ -105,6 +105,7 @@ export class ContentService implements ContentContract {
       perceptualHash: media.perceptualHash,
       ocrText: media.ocrText,
       ocrConfidence: media.ocrConfidence,
+      localFeatures: media.localFeatures,
       width: media.width,
       height: media.height,
       fetchStatus: media.fetchStatus,

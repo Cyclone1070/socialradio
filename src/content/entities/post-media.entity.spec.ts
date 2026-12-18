@@ -1,4 +1,17 @@
 import { PostMedia } from './post-media.entity';
+import { serializeLocalFeatures } from '../local-features';
+
+function localFeaturesPayload(): string {
+  return serializeLocalFeatures({
+    width: 120,
+    height: 90,
+    keypoints: [
+      [10, 20],
+      [30, 40],
+    ],
+    descriptors: new Uint8Array(64).fill(0x5a),
+  });
+}
 
 describe('PostMedia', () => {
   it('encapsulates gallery and link-preview media metadata', () => {
@@ -33,6 +46,7 @@ describe('PostMedia', () => {
     expect(media.sha256).toBeNull();
     expect(media.width).toBeNull();
     expect(media.height).toBeNull();
+    expect(media.localFeatures).toBeNull();
 
     media.postId = '  post-1  ';
     media.position = 2;
@@ -115,6 +129,31 @@ describe('PostMedia', () => {
     }).toThrow('PostMedia ocrText');
     media.ocrText = 'x'.repeat(2000);
     expect(media.ocrText).toHaveLength(2000);
+  });
+
+  it('normalizes and validates local feature payloads', () => {
+    const media = new PostMedia();
+    const payload = localFeaturesPayload();
+
+    media.localFeatures = `  ${payload}  `;
+    expect(media.localFeatures).toBe(payload);
+    media.localFeatures = '   ';
+    expect(media.localFeatures).toBeNull();
+    media.localFeatures = null;
+    expect(media.localFeatures).toBeNull();
+
+    for (const invalid of [
+      'dhash64-v1:707373ba98f17124',
+      'orb256-v1:',
+      'orb256-v1:{"width":120}',
+      'orb256-v0:{}',
+      'not-features',
+      `orb256-v1:${'x'.repeat(70_000)}`,
+    ]) {
+      expect(() => {
+        media.localFeatures = invalid;
+      }).toThrow('PostMedia localFeatures');
+    }
   });
 
   it('rejects invalid kinds, statuses, positions and required text', () => {

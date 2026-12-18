@@ -11,6 +11,17 @@ import { ArticleSource } from './entities/article-source.entity';
 import { ScraperService } from './scraper.service';
 import { ScrapeQueueService } from './scrape-queue.service';
 import { RssCollectorService } from './rss-collector.service';
+import { serializeLocalFeatures } from './local-features';
+
+const LOCAL_FEATURES = serializeLocalFeatures({
+  width: 120,
+  height: 90,
+  keypoints: [
+    [10, 20],
+    [30, 40],
+  ],
+  descriptors: new Uint8Array(64).fill(0x5a),
+});
 
 describe('ContentService', () => {
   const subredditRepo = {
@@ -249,6 +260,7 @@ describe('ContentService', () => {
       media.perceptualHash = 'dhash64-v1:abcdef0123456789';
       media.ocrText = 'city council approves new light rail line';
       media.ocrConfidence = 0.96;
+      media.localFeatures = LOCAL_FEATURES;
       Object.defineProperty(post, 'media', {
         value: { getItems: () => [media] },
       });
@@ -287,6 +299,7 @@ describe('ContentService', () => {
             perceptualHash: 'dhash64-v1:abcdef0123456789',
             ocrText: 'city council approves new light rail line',
             ocrConfidence: 0.96,
+            localFeatures: LOCAL_FEATURES,
           },
         ],
       });
@@ -513,6 +526,7 @@ describe('ContentService', () => {
                 perceptualHash: null,
                 ocrText: null,
                 ocrConfidence: null,
+                localFeatures: null,
               },
             ],
           },

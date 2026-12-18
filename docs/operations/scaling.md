@@ -134,7 +134,7 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-18): 121 suites / 1,214 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-18): 124 suites / 1,251 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
   reuse and negative persistence, stored image extraction/loading, Pi and gate
@@ -151,14 +151,17 @@ doubles the rate the pacer exists to hold down.
   seeds a stored PNG and asserts gate/writer/reviewer requests carry image parts;
   `GATE_LLM_IMAGE_INPUT=true` confirms mock gate support and Pi capability comes
   from builtin catalog metadata. Acceptance is against deterministic mocks only:
-  voice replays a placeholder recording; local-feature image matching and the
-  locked TTS wiring remain unimplemented (exact, perceptual-hash and local OCR
-  text matching are implemented and unit-tested, and null fingerprints/OCR text
-  safely give no match). The OCR slice adds `tesseract-ocr` and
-  `tesseract-ocr-data-eng` to the runner image and regenerates the baseline
-  migration (Tier 1 grouping-version assertion `v3`), so Tier 1 must be re-run in
-  that runtime; a green run is not evidence for local features, TTS quality or
-  real-provider behaviour.
+  voice replays a placeholder recording; the locked TTS wiring remains
+  unimplemented. Exact, perceptual-hash, local OCR text and local-feature
+  (OpenCV.js ORB WASM, nullable `post_media.local_features`, 0.75 both-direction
+  ratio test, deterministic similarity verification, 12-inlier floor) matching
+  are implemented and unit-tested; null/malformed/legacy feature payloads safely
+  give no match, and extraction failures never fail capture. The runner image
+  keeps `tesseract-ocr` and `tesseract-ocr-data-eng`; the local-feature slice
+  regenerated the baseline migration with MikroORM and updated the Tier 1
+  grouping-version assertion to `v4`; the full Tier 1 stack is green with that
+  baseline and the OpenCV.js WASM package. A green run is not evidence for TTS
+  quality or real-provider behaviour.
 
 ## Deadlines and configuration
 

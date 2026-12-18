@@ -2045,6 +2045,22 @@
           "enumItems": [],
           "mappedType": "double"
         },
+        "local_features": {
+          "name": "local_features",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "width": {
           "name": "width",
           "type": "int",
@@ -2154,6 +2170,11 @@
           "name": "post_media_ocr_text_length",
           "expression": "ocr_text is null or char_length(ocr_text) <= 2000",
           "definition": "check ((ocr_text is null or char_length(ocr_text) <= 2000))"
+        },
+        {
+          "name": "post_media_local_features_length",
+          "expression": "local_features is null or char_length(local_features) <= 65536",
+          "definition": "check ((local_features is null or char_length(local_features) <= 65536))"
         }
       ],
       "foreignKeys": {

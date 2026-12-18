@@ -10,6 +10,10 @@ import {
   recognizeImageText,
   type OcrOptions,
 } from './ocr';
+import {
+  computeLocalFeatures,
+  LOCAL_FEATURE_INIT_TIMEOUT_MS,
+} from './local-features';
 import { SafeHttpClient } from './safe-http.client';
 import type {
   CapturedPostMedia,
@@ -39,6 +43,7 @@ export class PostMediaCaptureService {
   private readonly maxFetchBytes: number;
   private readonly maxRedirects: number;
   private readonly ocrOptions: OcrOptions;
+  private readonly localFeaturesTimeoutMs: number;
 
   constructor(
     private readonly http: SafeHttpClient,
@@ -69,6 +74,10 @@ export class PostMediaCaptureService {
         OCR_DEFAULT_TIMEOUT_MS,
       ),
     };
+    this.localFeaturesTimeoutMs = this.number(
+      config?.get<string>('LOCAL_FEATURES_TIMEOUT_MS'),
+      LOCAL_FEATURE_INIT_TIMEOUT_MS,
+    );
   }
 
   async captureImage(
@@ -88,6 +97,7 @@ export class PostMediaCaptureService {
       perceptualHash: null,
       ocrText: null,
       ocrConfidence: null,
+      localFeatures: null,
     });
 
     try {
@@ -115,6 +125,14 @@ export class PostMediaCaptureService {
       const sha256 = createHash('sha256').update(response.body).digest('hex');
       const perceptualHash = computePerceptualHash(response.body);
       const ocr = await recognizeImageText(response.body, this.ocrOptions);
+      let localFeatures: string | null = null;
+      try {
+        localFeatures = await computeLocalFeatures(response.body, {
+          timeoutMs: this.localFeaturesTimeoutMs,
+        });
+      } catch {
+        localFeatures = null;
+      }
       const key = `${MEDIA_STORAGE_PREFIX}/${sha256}.${format.extension}`;
       if (!(await this.storage.exists(key))) {
         await this.storage.write({
@@ -135,6 +153,7 @@ export class PostMediaCaptureService {
         perceptualHash,
         ocrText: ocr?.text ?? null,
         ocrConfidence: ocr?.confidence ?? null,
+        localFeatures,
       };
     } catch (err: unknown) {
       this.logger.warn(
@@ -163,6 +182,7 @@ export class PostMediaCaptureService {
       perceptualHash: null,
       ocrText: null,
       ocrConfidence: null,
+      localFeatures: null,
     };
   }
 

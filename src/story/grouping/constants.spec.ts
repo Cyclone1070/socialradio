@@ -33,6 +33,14 @@ describe('grouping constants', () => {
     );
   });
 
+  it('pins the calibrated local-feature ratio and inlier thresholds', () => {
+    expect(GROUPING_CONSTANTS.version).toBe('v4');
+    expect(image.featureRatioTest).toBe(0.75);
+    expect(image.featureMinInliers).toBe(12);
+    expect(image.featureReprojectionThresholdPx).toBeGreaterThan(0);
+    expect(Number.isFinite(image.featureReprojectionThresholdPx)).toBe(true);
+  });
+
   it('keeps the perceptual-hash cutoff inside its bit width', () => {
     expect(image.perceptualHashMaxHammingDistance).toBeGreaterThan(0);
     expect(image.perceptualHashMaxHammingDistance).toBeLessThanOrEqual(

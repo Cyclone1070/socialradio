@@ -21,6 +21,17 @@ import {
   PostSchema,
   CommentSchema,
 } from '../infrastructure/database/schemas/content.schema';
+import { serializeLocalFeatures } from './local-features';
+
+const LOCAL_FEATURES = serializeLocalFeatures({
+  width: 120,
+  height: 90,
+  keypoints: [
+    [10, 20],
+    [30, 40],
+  ],
+  descriptors: new Uint8Array(64).fill(0x5a),
+});
 
 function isUnknownArray(value: unknown): value is unknown[] {
   return Array.isArray(value);
@@ -1474,6 +1485,7 @@ describe('ScraperService', () => {
             perceptualHash: 'dhash64-v1:00000000000003ff',
             ocrText: 'city council approves new light rail line',
             ocrConfidence: 0.94,
+            localFeatures: LOCAL_FEATURES,
           },
           {
             position: 1,
@@ -1533,6 +1545,7 @@ describe('ScraperService', () => {
           perceptualHash: item.perceptualHash,
           ocrText: item.ocrText,
           ocrConfidence: item.ocrConfidence,
+          localFeatures: item.localFeatures,
         })),
       ).toEqual([
         {
@@ -1545,6 +1558,7 @@ describe('ScraperService', () => {
           perceptualHash: 'dhash64-v1:00000000000003ff',
           ocrText: 'city council approves new light rail line',
           ocrConfidence: 0.94,
+          localFeatures: LOCAL_FEATURES,
         },
         {
           postId: 'post-uuid',
@@ -1556,6 +1570,7 @@ describe('ScraperService', () => {
           perceptualHash: null,
           ocrText: null,
           ocrConfidence: null,
+          localFeatures: null,
         },
       ]);
       const upsertedComments = mockEntityManager.upsertMany.mock.calls[0][1];

@@ -5,7 +5,7 @@
  */
 export const GROUPING_CONSTANTS = {
   // Scope for story_match evidence; bump when matcher inputs or logic change.
-  version: 'v3',
+  version: 'v4',
   text: {
     shingleSize: 5,
     minhash: {
@@ -28,6 +28,7 @@ export const GROUPING_CONSTANTS = {
     ocrJaccardThreshold: 0.6,
     featureRatioTest: 0.75,
     featureMinInliers: 12,
+    featureReprojectionThresholdPx: 3,
     galleryOverlapThreshold: 0.6,
   },
 } as const;

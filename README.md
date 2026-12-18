@@ -120,7 +120,7 @@ sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mo
 sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-`npm run gate` is green today: **121 suites / 1,214 tests** plus **CLI 7 suites / 43 tests**.
+`npm run gate` is green today: **124 suites / 1,251 tests** plus **CLI 7 suites / 43 tests**.
 It covers the content pipeline, story lifecycle, grouping, typed gate, Pi writer/reviewer loop,
 line-up and slot filling, script validation, voice casting contract and architecture guardrails.
 
@@ -135,18 +135,24 @@ capture, story prep/gate/claims, Pi writing/reviewing, audio storage, broadcasti
 refusal. Image bytes are passed to models that declare image input: Pi writer/reviewer models
 use their catalog capability, and the typed gate takes stored images when
 `GATE_LLM_IMAGE_INPUT=true` confirms the chosen model accepts them. The committed voice fixture is
-**not** output from the locked TTS engine, and the open local-feature image matching and TTS gaps
-below are still not accepted by Tier 1. Exact, perceptual-hash and local OCR-text image matching
-are implemented in grouping and covered by the unit gate (OCR runs local `tesseract` during capture;
-the runner image installs `tesseract-ocr` and `tesseract-ocr-data-eng`, and tests bundle English
-language data and rendered fixtures for offline use). Local-feature matching and TTS remain open.
-The full Tier 1 stack passed with the OCR-enabled runner image and regenerated baseline
-migration. Grouping's
+**not** output from the locked TTS engine, and the open TTS gap below is still not accepted by
+Tier 1. Exact, perceptual-hash, local OCR-text and local-feature (ORB via the npm
+`@techstark/opencv-js` WASM build) image matching are implemented in grouping and covered by the
+unit gate (OCR runs local `tesseract` during capture; the runner image installs `tesseract-ocr` and
+`tesseract-ocr-data-eng`, and tests bundle English language data and rendered fixtures for offline
+use). Local features use real stored PNG/JPEG bytes with pixel/input-byte/feature/payload caps,
+a nullable `post_media.local_features` field, both-direction 0.75 ratio testing, deterministic
+similarity verification (rotation, uniform scale, translation) at a 3 px tolerance and a 12-inlier
+floor; GIF/WebP, blank/low-texture, corrupt, missing-module and timeout cases safely yield no
+evidence. Limitations: no reflection or perspective model, very small or texture-poor crops can
+fall below the floor, and invalid/legacy rows are not backfilled. Locked TTS remains open. The
+baseline migration was regenerated and the Tier 1 grouping-version assertion updated to `v4`;
+the full Tier 1 stack passed with that migration and assertion. Grouping's
 `story_match` evidence cache is implemented: preparation reuses current-version positive and
 complete negative pair outcomes, records fresh positive and negative outcomes, and falls back to
-recompute for missing, partial or other-version rows. Tier 1 verifies that fresh negative evidence
-reaches the database. See [docs/README.md](docs/README.md) for the exact verification status and
-known gaps.
+recompute for missing, partial or other-version rows; the Tier 1 assertion checks fresh negative
+evidence in PostgreSQL under the current version. See [docs/README.md](docs/README.md) for the
+exact verification status and known gaps.
 
 **Tier 2 runs only the reddit and voice probes.** The legacy script-generation probes
 (`deployment/tests/contracts/llm-contract.ts` and

@@ -7,6 +7,7 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import { ContentContract } from '../content/content.contract';
 import { computePerceptualHash } from '../content/perceptual-hash';
 import { recognizeImageText } from '../content/ocr';
+import { computeLocalFeatures } from '../content/local-features';
 import type {
   ContentItem,
   RedditContentItem,
@@ -55,16 +56,40 @@ function fixtureFingerprint(name: string): string {
   if (hash === null) throw new Error(`fixture ${name} did not fingerprint`);
   return hash;
 }
-async function fixtureOcr(name: string) {
-  const result = await recognizeImageText(
+type OcrFixture = NonNullable<Awaited<ReturnType<typeof recognizeImageText>>>;
+const ocrFixtureCache = new Map<string, Promise<OcrFixture>>();
+function fixtureOcr(name: string): Promise<OcrFixture> {
+  const cached = ocrFixtureCache.get(name);
+  if (cached !== undefined) return cached;
+  const pending = recognizeImageText(
     readFileSync(join(__dirname, '../content/__fixtures__/ocr', name)),
     {
       tessdataDir: join(__dirname, '../content/__fixtures__/ocr/tessdata'),
       timeoutMs: 15_000,
     },
-  );
-  if (result === null) throw new Error(`fixture ${name} was not recognized`);
-  return result;
+  ).then((result) => {
+    if (result === null) throw new Error(`fixture ${name} was not recognized`);
+    return result;
+  });
+  ocrFixtureCache.set(name, pending);
+  return pending;
+}
+const localFeatureFixtureCache = new Map<string, Promise<string>>();
+function fixtureLocalFeatures(name: string): Promise<string> {
+  const cached = localFeatureFixtureCache.get(name);
+  if (cached !== undefined) return cached;
+  const pending = computeLocalFeatures(
+    readFileSync(
+      join(__dirname, '../content/__fixtures__/local-features', name),
+    ),
+  ).then((result) => {
+    if (result === null) {
+      throw new Error(`fixture ${name} had no local features`);
+    }
+    return result;
+  });
+  localFeatureFixtureCache.set(name, pending);
+  return pending;
 }
 const EMPTY_RESULT = {
   itemsScanned: 0,
@@ -1135,6 +1160,330 @@ describe('StoryPrepService', () => {
     expect(stored?.payload).toMatchObject({
       media: [{ ocrText: other.text, ocrConfidence: other.confidence }],
     });
+  });
+
+  it('joins on verified local-feature evidence for a sharply rotated cropped copy and ignores v3 cache rows', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-local-features',
+      title: 'Local feature story',
+    });
+    const scene = await fixtureLocalFeatures('scene.png');
+    const croppedRotated = await fixtureLocalFeatures(
+      'scene-cropped-rotated.jpg',
+    );
+    const existingItem = redditItem({
+      itemId: 'seed-local',
+      title: 'Original market illustration post',
+      body: 'Original caption words with no overlap.',
+      media: [
+        makeMedia({
+          id: 'seed-local-media',
+          sha256: '7'.repeat(64),
+          storedPath: 'reddit/images/local-scene.png',
+          sourceUrl: 'https://i.redd.it/local-scene.png',
+          perceptualHash: null,
+          ocrText: null,
+          ocrConfidence: null,
+          localFeatures: scene,
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, existingItem);
+    const incoming = redditItem({
+      itemId: 'incoming-local',
+      title: 'Market picture shared with a different headline',
+      body: 'Different caption wording entirely.',
+      media: [
+        makeMedia({
+          id: 'incoming-local-media',
+          sha256: '8'.repeat(64),
+          storedPath: 'reddit/images/local-crop-rotated.jpg',
+          sourceUrl: 'https://i.redd.it/local-crop-rotated.jpg',
+          perceptualHash: null,
+          ocrText: null,
+          ocrConfidence: null,
+          localFeatures: croppedRotated,
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    harness.match.listForVersion.mockResolvedValue(
+      (['exact', 'image', 'minhash', 'simhash'] as const).map(
+        (method) =>
+          new StoryMatch(
+            pairKey(
+              { kind: 'reddit_post', itemId: 'incoming-local' },
+              { kind: 'reddit_post', itemId: 'seed-local' },
+            ),
+            'reddit_post',
+            'incoming-local',
+            'reddit_post',
+            'seed-local',
+            method,
+            null,
+            false,
+            'v3',
+            NOW,
+            `v3-negative-${method}`,
+          ),
+      ),
+    );
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(0);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(1);
+    expect(result.negativeComparisonsRecorded).toBe(0);
+    expect(result.cachedComparisonsReused).toBe(0);
+    expect(harness.store.stories).toHaveLength(1);
+    expect(story.materialVersion).toBe(2);
+    expect(harness.match.listForVersion).toHaveBeenCalledWith(
+      'v4',
+      expect.objectContaining({ em: harness.transactions[0] }),
+    );
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(1);
+    const calls = harness.match.recordEvidence.mock.calls as unknown[][];
+    const recorded = calls[0][0] as Record<string, unknown>;
+    expect(recorded).toMatchObject({
+      leftItemId: 'incoming-local',
+      rightItemId: 'seed-local',
+      method: 'image',
+      methodVersion: 'v4',
+      sameStory: true,
+    });
+    expect(typeof recorded.score).toBe('number');
+    expect(Number(recorded.score)).toBeGreaterThan(0);
+    expect(Number(recorded.score)).toBeLessThanOrEqual(1);
+    const stored = harness.store.storyItems.find(
+      (item) => item.itemId === 'incoming-local',
+    );
+    expect(stored?.payload).toMatchObject({
+      media: [{ localFeatures: croppedRotated }],
+    });
+  });
+
+  it('keeps unrelated local-feature images in separate stories with v4 negative evidence', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-local-unrelated',
+      title: 'Local feature unrelated story',
+    });
+    const scene = await fixtureLocalFeatures('scene.png');
+    const unrelated = await fixtureLocalFeatures('unrelated.png');
+    const existingItem = redditItem({
+      itemId: 'seed-local-other',
+      title: 'Original market illustration post',
+      body: 'Original caption words with no overlap.',
+      media: [
+        makeMedia({
+          id: 'seed-local-other-media',
+          sha256: '9'.repeat(64),
+          storedPath: 'reddit/images/local-other-scene.png',
+          sourceUrl: 'https://i.redd.it/local-other-scene.png',
+          perceptualHash: null,
+          ocrText: null,
+          ocrConfidence: null,
+          localFeatures: scene,
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, existingItem);
+    const incoming = redditItem({
+      itemId: 'incoming-local-other',
+      title: 'Museum gallery opening announcement',
+      body: 'Different caption wording entirely.',
+      media: [
+        makeMedia({
+          id: 'incoming-local-other-media',
+          sha256: '0'.repeat(64),
+          storedPath: 'reddit/images/local-unrelated.png',
+          sourceUrl: 'https://i.redd.it/local-unrelated.png',
+          perceptualHash: null,
+          ocrText: null,
+          ocrConfidence: null,
+          localFeatures: unrelated,
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(1);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(0);
+    expect(result.negativeComparisonsRecorded).toBe(1);
+    expect(result.cachedComparisonsReused).toBe(0);
+    expect(harness.store.stories).toHaveLength(2);
+    expect(story.materialVersion).toBe(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(4);
+    for (const call of harness.match.recordEvidence.mock.calls as unknown[][]) {
+      expect(call[0]).toMatchObject({
+        leftItemId: 'incoming-local-other',
+        rightItemId: 'seed-local-other',
+        methodVersion: 'v4',
+        score: null,
+        sameStory: false,
+      });
+    }
+    const incomingStory = harness.store.stories.find((entry) =>
+      harness.store.storyItems.some(
+        (item) =>
+          item.storyId === entry.id && item.itemId === 'incoming-local-other',
+      ),
+    );
+    expect(incomingStory?.id).not.toBe(story.id);
+    const stored = harness.store.storyItems.find(
+      (item) => item.itemId === 'incoming-local-other',
+    );
+    expect(stored?.payload).toMatchObject({
+      media: [{ localFeatures: unrelated }],
+    });
+  });
+
+  it('records OCR text evidence ahead of local-feature evidence for the same pair', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-local-ocr-priority',
+      title: 'Local OCR priority story',
+    });
+    const scene = await fixtureLocalFeatures('scene.png');
+    const rotated = await fixtureLocalFeatures('scene-rotated.png');
+    const light = await fixtureOcr('headline-light.png');
+    const existingItem = redditItem({
+      itemId: 'seed-local-ocr-priority',
+      title: 'Original market illustration post',
+      body: 'Original caption words with no overlap.',
+      media: [
+        makeMedia({
+          id: 'seed-local-ocr-priority-media',
+          sha256: '1'.repeat(64),
+          storedPath: 'reddit/images/local-ocr-priority-seed.png',
+          sourceUrl: 'https://i.redd.it/local-ocr-priority-seed.png',
+          perceptualHash: null,
+          ocrText: light.text,
+          ocrConfidence: light.confidence,
+          localFeatures: scene,
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, existingItem);
+    const incoming = redditItem({
+      itemId: 'incoming-local-ocr-priority',
+      title: 'Different headline about mountains',
+      body: 'Totally unrelated wording from another person.',
+      media: [
+        makeMedia({
+          id: 'incoming-local-ocr-priority-media',
+          sha256: '2'.repeat(64),
+          storedPath: 'reddit/images/local-ocr-priority-rotated.png',
+          sourceUrl: 'https://i.redd.it/local-ocr-priority-rotated.png',
+          perceptualHash: null,
+          ocrText: light.text,
+          ocrConfidence: light.confidence,
+          localFeatures: rotated,
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(0);
+    expect(result.matchesRecorded).toBe(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leftItemId: 'incoming-local-ocr-priority',
+        rightItemId: 'seed-local-ocr-priority',
+        method: 'image',
+        methodVersion: 'v4',
+        score: 1,
+        sameStory: true,
+      }),
+      { em: harness.transactions[0], now: NOW },
+    );
+  });
+
+  it('records perceptual-hash evidence ahead of local-feature evidence for the same pair', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-local-perceptual-priority',
+      title: 'Local perceptual priority story',
+    });
+    const scene = await fixtureLocalFeatures('scene.png');
+    const rotated = await fixtureLocalFeatures('scene-rotated.png');
+    const existingItem = redditItem({
+      itemId: 'seed-local-perceptual-priority',
+      title: 'Original market illustration post',
+      body: 'Original caption words with no overlap.',
+      media: [
+        makeMedia({
+          id: 'seed-local-perceptual-priority-media',
+          sha256: '3'.repeat(64),
+          storedPath: 'reddit/images/local-perceptual-priority-seed.png',
+          sourceUrl: 'https://i.redd.it/local-perceptual-priority-seed.png',
+          perceptualHash: fixtureFingerprint('landscape.png'),
+          ocrText: null,
+          ocrConfidence: null,
+          localFeatures: scene,
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, existingItem);
+    const incoming = redditItem({
+      itemId: 'incoming-local-perceptual-priority',
+      title: 'Different headline about mountains',
+      body: 'Totally unrelated wording from another person.',
+      media: [
+        makeMedia({
+          id: 'incoming-local-perceptual-priority-media',
+          sha256: '4'.repeat(64),
+          storedPath: 'reddit/images/local-perceptual-priority-rotated.png',
+          sourceUrl: 'https://i.redd.it/local-perceptual-priority-rotated.png',
+          perceptualHash: fixtureFingerprint('landscape-resized.jpg'),
+          ocrText: null,
+          ocrConfidence: null,
+          localFeatures: rotated,
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(0);
+    expect(result.matchesRecorded).toBe(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leftItemId: 'incoming-local-perceptual-priority',
+        rightItemId: 'seed-local-perceptual-priority',
+        method: 'image',
+        methodVersion: 'v4',
+        score: 0.921875,
+        sameStory: true,
+      }),
+      { em: harness.transactions[0], now: NOW },
+    );
   });
 
   it('records perceptual evidence ahead of higher-scoring OCR text for the same pair', async () => {

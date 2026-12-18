@@ -6,6 +6,7 @@ import {
 } from '../types/post-media.types';
 import { isValidPerceptualHash } from '../perceptual-hash';
 import { OCR_MAX_TEXT_CHARS } from '../ocr';
+import { isValidLocalFeatures } from '../local-features';
 
 export class PostMedia {
   private _id!: string;
@@ -18,6 +19,7 @@ export class PostMedia {
   private _perceptualHash: string | null = null;
   private _ocrText: string | null = null;
   private _ocrConfidence: number | null = null;
+  private _localFeatures: string | null = null;
   private _width: number | null = null;
   private _height: number | null = null;
   private _fetchStatus: PostMediaFetchStatus = 'stored';
@@ -181,6 +183,26 @@ export class PostMedia {
       throw new Error('PostMedia ocrConfidence must be between 0 and 1');
     }
     this._ocrConfidence = value;
+  }
+
+  get localFeatures(): string | null {
+    return this._localFeatures;
+  }
+
+  set localFeatures(value: string | null) {
+    if (value === null || value === undefined) {
+      this._localFeatures = null;
+      return;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+      this._localFeatures = null;
+      return;
+    }
+    if (!isValidLocalFeatures(trimmed)) {
+      throw new Error('PostMedia localFeatures is invalid');
+    }
+    this._localFeatures = trimmed;
   }
 
   get width(): number | null {

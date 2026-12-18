@@ -10,6 +10,7 @@ import {
   MEDIA_MAX_BYTES,
   PostMediaCaptureService,
 } from './post-media-capture.service';
+import { computeLocalFeatures, parseLocalFeatures } from './local-features';
 
 function png(width = 10, height = 20): Buffer {
   const buffer = Buffer.alloc(24);
@@ -105,11 +106,13 @@ describe('PostMediaCaptureService', () => {
       perceptualHash: null,
       ocrText: null,
       ocrConfidence: null,
+      localFeatures: null,
     });
   });
 
   it('stores the perceptual fingerprint computed from real PNG bytes', async () => {
     const body = fixture('landscape.png');
+    const localFeatures = await computeLocalFeatures(body);
     const sha = createHash('sha256').update(body).digest('hex');
     http.get.mockResolvedValue(response(body));
 
@@ -135,7 +138,69 @@ describe('PostMediaCaptureService', () => {
       perceptualHash: 'dhash64-v1:707373ba98f17124',
       ocrText: null,
       ocrConfidence: null,
+      localFeatures,
     });
+  });
+
+  it('extracts deterministic local features from real PNG bytes without changing stored bytes', async () => {
+    const body = readFileSync(
+      join(__dirname, '__fixtures__', 'local-features', 'scene.png'),
+    );
+    const expected = await computeLocalFeatures(body);
+    expect(expected).not.toBeNull();
+    http.get.mockResolvedValue(response(body));
+    const configured = new PostMediaCaptureService(
+      http as unknown as SafeHttpClient,
+      storage as unknown as StorageService,
+      {
+        get: (key: string) =>
+          key === 'OCR_TESSERACT_PATH' ? '/definitely/missing/tesseract' : null,
+      } as unknown as ConfigService,
+    );
+
+    const first = await configured.captureImage('https://i.redd.it/scene.png', {
+      position: 0,
+      mediaKind: 'image',
+    });
+    const second = await configured.captureImage(
+      'https://i.redd.it/scene.png',
+      {
+        position: 0,
+        mediaKind: 'image',
+      },
+    );
+
+    expect(first.fetchStatus).toBe('stored');
+    expect(first.localFeatures).toBe(expected);
+    expect(second.localFeatures).toBe(expected);
+    expect(parseLocalFeatures(first.localFeatures)).not.toBeNull();
+    const sha = createHash('sha256').update(body).digest('hex');
+    expect(storage.write).toHaveBeenCalledWith({
+      key: `reddit/images/${sha}.png`,
+      content: body,
+      contentType: 'image/png',
+    });
+  });
+
+  it('stores GIF, WebP and corrupt PNG bytes with null local features and OCR', async () => {
+    const gif = fixture('unsupported.gif');
+    const webp = fixture('unsupported.webp');
+    const corruptPng = readFileSync(
+      join(__dirname, '__fixtures__', 'local-features', 'scene.png'),
+    ).subarray(0, 120);
+    for (const [index, body] of [gif, webp, corruptPng].entries()) {
+      http.get.mockResolvedValue(response(body));
+      const result = await service.captureImage(
+        `https://i.redd.it/unsupported-${index}`,
+        { position: index, mediaKind: 'image' },
+      );
+      expect(result.fetchStatus).toBe('stored');
+      expect(result.localFeatures).toBeNull();
+      expect(result.perceptualHash).toBeNull();
+      expect(result.ocrText).toBeNull();
+      expect(result.ocrConfidence).toBeNull();
+    }
+    expect(storage.write).toHaveBeenCalledTimes(3);
   });
 
   it('uses configured fetch bounds', async () => {
@@ -256,6 +321,7 @@ describe('PostMediaCaptureService', () => {
       perceptualHash: null,
       ocrText: null,
       ocrConfidence: null,
+      localFeatures: null,
     });
   });
 
@@ -324,6 +390,7 @@ describe('PostMediaCaptureService', () => {
       perceptualHash: null,
       ocrText: null,
       ocrConfidence: null,
+      localFeatures: null,
     });
     expect(http.get).not.toHaveBeenCalled();
     expect(storage.write).not.toHaveBeenCalled();

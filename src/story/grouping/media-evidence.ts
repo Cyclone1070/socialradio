@@ -1,6 +1,7 @@
 import type { ContentItem } from '../../content/types/content-item.types';
 import { isValidPerceptualHash } from '../../content/perceptual-hash';
 import { normalizeOcrText } from '../../content/ocr';
+import { isValidLocalFeatures } from '../../content/local-features';
 import { GROUPING_CONSTANTS } from './constants';
 import { GROUPING_METHOD_VERSION, type MatchEvidence } from './match.types';
 
@@ -11,6 +12,7 @@ interface StoredImageRow {
   perceptualHash?: string | null;
   ocrText?: string | null;
   ocrConfidence?: number | null;
+  localFeatures?: string | null;
 }
 
 export interface StoredImageEntry {
@@ -20,6 +22,7 @@ export interface StoredImageEntry {
   perceptualHash: string | null;
   ocrText: string | null;
   ocrConfidence: number | null;
+  localFeatures: string | null;
 }
 
 function storedImageIdentity(row: StoredImageRow): string | null {
@@ -50,6 +53,12 @@ function storedOcrConfidence(row: StoredImageRow): number | null {
     : null;
 }
 
+function storedLocalFeatures(row: StoredImageRow): string | null {
+  if (typeof row.localFeatures !== 'string') return null;
+  const trimmed = row.localFeatures.trim();
+  return trimmed && isValidLocalFeatures(trimmed) ? trimmed : null;
+}
+
 /**
  * Ordered unique stored image entries. SHA-256 is the preferred identity, with
  * storedPath as the stored fallback. Failed, metadata-only and video rows are
@@ -68,6 +77,7 @@ export function storedImageEntries(item: ContentItem): StoredImageEntry[] {
     perceptualHash: string | null,
     ocrText: string | null,
     ocrConfidence: number | null,
+    localFeatures: string | null,
   ): void => {
     if (identity === null) return;
     entries.push({
@@ -77,6 +87,7 @@ export function storedImageEntries(item: ContentItem): StoredImageEntry[] {
       perceptualHash,
       ocrText,
       ocrConfidence,
+      localFeatures,
     });
     order += 1;
   };
@@ -88,10 +99,11 @@ export function storedImageEntries(item: ContentItem): StoredImageEntry[] {
       storedPerceptualHash(media),
       storedOcrText(media),
       storedOcrConfidence(media),
+      storedLocalFeatures(media),
     );
   }
   for (const image of item.material.linkSnapshot?.images ?? []) {
-    add(image.position, storedImageIdentity(image), null, null, null);
+    add(image.position, storedImageIdentity(image), null, null, null, null);
   }
 
   entries.sort(
@@ -112,6 +124,9 @@ export function storedImageEntries(item: ContentItem): StoredImageEntry[] {
       ) {
         existing.ocrText = entry.ocrText;
         existing.ocrConfidence = entry.ocrConfidence;
+      }
+      if (existing.localFeatures === null && entry.localFeatures !== null) {
+        existing.localFeatures = entry.localFeatures;
       }
       continue;
     }

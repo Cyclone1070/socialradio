@@ -20,9 +20,8 @@ export const GROUPING_METHOD_VERSION = GROUPING_CONSTANTS.version;
 
 /**
  * Image evidence kinds in the locked grouping pipeline. Exact stored SHA-256
- * identity, gallery order, perceptual hashes and local OCR text are
- * implemented. Local-feature matching remains a typed extension point for a
- * later calibrated stage; OCR text is not local-feature evidence.
+ * identity, gallery order, perceptual hashes, local OCR text and verified
+ * local features are implemented; OCR text is not local-feature evidence.
  */
 export const IMAGE_EVIDENCE_KINDS = [
   'exact-sha256',
@@ -38,17 +37,18 @@ export const IMPLEMENTED_IMAGE_EVIDENCE_KINDS = [
   'gallery-order',
   'perceptual-hash',
   'ocr-text',
+  'local-features',
 ] as const satisfies readonly ImageEvidenceKind[];
 export type ImplementedImageEvidenceKind =
   (typeof IMPLEMENTED_IMAGE_EVIDENCE_KINDS)[number];
 
-/** Image stages reserved for later work, deliberately not implemented yet. */
+/** Image stages deliberately not implemented yet (none remain). */
 export type DeferredImageEvidenceKind = Exclude<
   ImageEvidenceKind,
   ImplementedImageEvidenceKind
 >;
 
-/** Extension point for future perceptual, OCR or local-feature matchers. */
+/** Typed stage contract shared by image matchers. */
 export interface ImageEvidenceStage<TItem> {
   readonly kind: ImageEvidenceKind;
   readonly methodVersion: string;

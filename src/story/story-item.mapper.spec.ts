@@ -10,6 +10,17 @@ import {
   contentItemFromStoryItem,
   storyItemPayloadFromContentItem,
 } from './story-item.mapper';
+import { serializeLocalFeatures } from '../content/local-features';
+
+const LOCAL_FEATURES = serializeLocalFeatures({
+  width: 120,
+  height: 90,
+  keypoints: [
+    [10, 20],
+    [30, 40],
+  ],
+  descriptors: new Uint8Array(64).fill(0x5a),
+});
 
 const published = new Date('2026-12-17T09:00:00.000Z');
 const added = new Date('2026-12-17T12:00:00.000Z');
@@ -67,6 +78,7 @@ function mediaList(): PostMediaData[] {
       perceptualHash: 'dhash64-v1:707373ba98f17124',
       ocrText: 'city council approves new light rail line',
       ocrConfidence: 0.96,
+      localFeatures: LOCAL_FEATURES,
     },
     {
       id: 'media-1',
@@ -265,6 +277,7 @@ describe('story-item mapper', () => {
       'city council approves new light rail line',
     );
     expect(reconstructed.material.media[0].ocrConfidence).toBe(0.96);
+    expect(reconstructed.material.media[0].localFeatures).toBe(LOCAL_FEATURES);
   });
 
   it('reconstructs an RSS ContentItem from a stored story item', () => {

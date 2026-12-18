@@ -148,7 +148,7 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (121 suites / 1,214 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (124 suites / 1,251 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and Pi writer/reviewer,
 `deployment/mocks/content-server.mts` serves RSS and media, and
@@ -168,19 +168,19 @@ The legacy Tier 2 script-generation probes
 `deployment/tests/tools/record-llm-fixtures.ts`) were removed with their APIs;
 `run-contract-tests.sh` runs only the reddit and voice probes.
 
-- **Still not accepted by Tier 1:** provider fidelity, real TTS quality and
-  local-feature image matching. Exact, perceptual-hash and OCR-text image
-  matching are implemented and covered by unit tests. The full Tier 1 stack is
-  green with `tesseract-ocr` + `tesseract-ocr-data-eng` in the runner image, the
-  regenerated baseline migration and grouping-version assertion `v3`; Tier 1
-  verifies that runtime and stack, not OCR behaviour (covered by real-engine
-  fixtures in the unit gate). The voice mock replays a fixed placeholder
+- **Still not accepted by Tier 1:** provider fidelity and real TTS quality.
+  Exact, perceptual-hash, OCR-text and local-feature image matching are
+  implemented and covered by unit tests. The full Tier 1 stack is green with
+  runner `tesseract-ocr` + `tesseract-ocr-data-eng`, the regenerated baseline
+  migration, grouping assertion `v4` and the OpenCV.js WASM dependency. Tier 1
+  verifies runtime and integration, not OCR or local-feature behaviour (covered
+  by real-fixture unit tests). The voice mock replays a fixed placeholder
   recording and model vision is the deterministic mock; a green run is not
-  evidence for those gaps or local-feature matching.
+  evidence for those gaps.
 - **Done means (remaining):** real-provider Tier 2 contract coverage where it is
-  worth the cost, and closing the engine and image gaps tracked in 2.9 and §3.
+  worth the cost, and closing the locked TTS engine gap tracked in 2.9 and §3.
 
-### 2.9 OCR and local-feature image matching (perceptual-hash and OCR stages done)
+### 2.9 OCR and local-feature image matching (perceptual-hash, OCR and local-feature stages implemented)
 
 The locked grouping design has perceptual-hash, OCR and local-feature image
 matching. The perceptual-hash stage is implemented: capture decodes stored
@@ -195,24 +195,38 @@ noise and legacy/null rows store/produce no OCR evidence and never fail capture.
 Grouping compares OCR token sets for same-kind items in ordered unique gallery
 order after exact/perceptual evidence, requiring confidence >= 0.6, >= 20
 normalized chars, >= 3 tokens, token-set Jaccard >= 0.6 and the gallery overlap
-threshold under grouping version `v3`. Limits: English `eng` only; rotated or
-heavily cropped screenshots with unreadable text do not match; no semantic
-equivalence and repeated boilerplate above the minimum can still match.
+threshold. Limits: English `eng` only; rotated or heavily cropped screenshots
+with unreadable text do not match through OCR; no semantic equivalence and
+repeated boilerplate above the minimum can still match.
 Production runner prerequisites: Alpine `tesseract-ocr` and
 `tesseract-ocr-data-eng` installed at image build time (no request-time
 network); unit tests bundle deterministic rendered fixtures and Apache-2.0
 English traineddata but still need a local `tesseract` binary. The
-local-feature stage is not written. Stored image bytes are passed to
-gate/writer/reviewer models that accept image input (see 2.8).
+local-feature stage is implemented: capture runs OpenCV.js ORB (npm
+`@techstark/opencv-js@5.0.0-release.1`, local WASM, no runtime network/native
+build) over stored PNG/JPEG bytes with 4 MB input, 8 MP, 500 stored features,
+32-byte descriptors, 65,536-char payload and 5 s WASM-init caps; the canonical
+`orb256-v1:<json>` payload holds coordinates plus base64 descriptors (no pixels)
+in nullable `post_media.local_features`, while GIF/WebP, blank/low-texture,
+corrupt, missing-module, timeout or legacy rows stay null without failing
+capture. Grouping aligns ordered unique gallery entries, ratio-tests both
+directions at 0.75 inclusive, keeps one-to-one candidates, verifies a
+deterministic orientation-preserving similarity transform (rotation, uniform
+scale, translation) at 3 px tolerance and requires at least 12 inliers, then
+applies the gallery overlap threshold under current grouping version `v4`
+(`v3` rows invalidate). Limits: no reflection or perspective model, texture-poor
+or very small regions can miss the inlier floor, extraction is synchronous and
+bounded by caps rather than preemptible, and there is no backfill. Stored image
+bytes are passed to gate/writer/reviewer models that accept image input (see
+2.8).
 
-- **Blocks:** verifying crops or rotations with local features (OCR can join
-  screenshots with readable overlapping text, but cannot recover unreadable or
-  rotated text); perceptual hashes tolerate recompression, resizing and small
-  border crops only.
-- **Done means:** local-feature matching with calibrated fixtures and updated
-  tests. The OCR runner packages and migration are verified by the green Tier 1
-  stack; OCR match behaviour is covered by unit fixtures. No OCR/local-feature
-  backfill is required because databases are rebuilt from the generated
+- **Blocks:** the locked Libra/OpenVoice TTS engine remains open; image matching
+  is now implemented through all four stages; the regenerated v4 baseline and
+  runner OCR packages are accepted by the green Tier 1 stack.
+- **Done means:** image matching is complete with calibrated fixtures and
+  updated tests. OCR and local-feature behaviour is covered by real-fixture
+  unit tests while the full Tier 1 stack verifies runtime and integration. No
+  image backfill is required because databases are rebuilt from the generated
   baseline.
 
 ## 3. External dependencies with lead time

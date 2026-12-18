@@ -33,6 +33,13 @@ export interface PostMediaData {
   ocrText?: string | null;
   /** Character-weighted mean tesseract word confidence in [0, 1], or null. */
   ocrConfidence?: number | null;
+  /**
+   * Versioned local-feature payload (`orb256-v1:<json>`) extracted from stored
+   * PNG/JPEG bytes by OpenCV.js ORB, capped in pixels/features/payload, or
+   * null when extraction was unavailable, unsupported or failed. Optional so
+   * previously stored snapshots without the field remain readable.
+   */
+  localFeatures?: string | null;
 }
 
 /** Captured media metadata ready to be persisted against a post. */
