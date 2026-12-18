@@ -8,6 +8,7 @@ import type {
 } from '../infrastructure/pi/pi-agent-runtime';
 import type { StoryMaterial } from '../story/types/story.types';
 import type { ScriptRequest, ScriptTurn } from './types/script.types';
+import type { ModelImageInput } from '../infrastructure/llm/model-image-input';
 import {
   ScriptWritingOrchestrator,
   SCRIPT_LOOP_LIMITS,
@@ -27,6 +28,9 @@ interface HarnessOptions {
     | ((role: 'writer' | 'reviewer', input: string, text: string) => number);
   advanceMs?: number | ((role: 'writer' | 'reviewer', input: string) => number);
   config?: Record<string, string | undefined>;
+  writerSupportsImages?: boolean;
+  reviewerSupportsImages?: boolean;
+  imageLoader?: { load: jest.Mock };
 }
 
 function makeReply(text: string, totalTokens: number): PiAgentReply {
@@ -49,6 +53,8 @@ function harness(options: HarnessOptions = {}) {
   const reviewerQueue = [...(options.reviewer ?? [])];
   const writerPrompts: string[] = [];
   const reviewerPrompts: string[] = [];
+  const writerImages: unknown[] = [];
+  const reviewerImages: unknown[] = [];
   let now = 0;
   const clock = { now: () => now };
   const configValues: Record<string, string | undefined> = {
@@ -65,36 +71,53 @@ function harness(options: HarnessOptions = {}) {
     const isReviewer = sessionOptions.systemPrompt === REVIEWER_SYSTEM_PROMPT;
     const role = isReviewer ? 'reviewer' : 'writer';
     const queue = isReviewer ? reviewerQueue : writerQueue;
-    const prompt = jest.fn(async (input: string) => {
-      if (isReviewer) reviewerPrompts.push(input);
-      else writerPrompts.push(input);
-      const step = queue.shift();
-      if (step === undefined) {
-        throw new Error(`Unexpected ${role} prompt: ${input.slice(0, 120)}`);
-      }
-      const outcome = typeof step === 'function' ? await step(input) : step;
-      if (outcome instanceof Error) throw outcome;
-      const tokens =
-        typeof options.usage === 'function'
-          ? options.usage(role, input, outcome)
-          : (options.usage ?? 10);
-      if (typeof options.advanceMs === 'function') {
-        now += options.advanceMs(role, input);
-      } else if (typeof options.advanceMs === 'number') {
-        now += options.advanceMs;
-      }
-      return makeReply(outcome, tokens);
-    });
-    const session: PiAgentSession = { prompt };
+    const prompt = jest.fn(
+      async (input: string, images?: readonly ModelImageInput[]) => {
+        if (isReviewer) {
+          reviewerPrompts.push(input);
+          if (images) reviewerImages.push(images);
+        } else {
+          writerPrompts.push(input);
+          if (images) writerImages.push(images);
+        }
+        const step = queue.shift();
+        if (step === undefined) {
+          throw new Error(`Unexpected ${role} prompt: ${input.slice(0, 120)}`);
+        }
+        const outcome = typeof step === 'function' ? await step(input) : step;
+        if (outcome instanceof Error) throw outcome;
+        const tokens =
+          typeof options.usage === 'function'
+            ? options.usage(role, input, outcome)
+            : (options.usage ?? 10);
+        if (typeof options.advanceMs === 'function') {
+          now += options.advanceMs(role, input);
+        } else if (typeof options.advanceMs === 'number') {
+          now += options.advanceMs;
+        }
+        return makeReply(outcome, tokens);
+      },
+    );
+    const supportsImages = isReviewer
+      ? options.reviewerSupportsImages === true
+      : options.writerSupportsImages === true;
+    const session: PiAgentSession = { supportsImages, prompt };
     return session;
   });
   const runtime = { openSession } as unknown as PiAgentRuntime;
-  const orchestrator = new ScriptWritingOrchestrator(runtime, config, clock);
+  const orchestrator = new ScriptWritingOrchestrator(
+    runtime,
+    config,
+    clock,
+    options.imageLoader as never,
+  );
   return {
     orchestrator,
     openSession,
     writerPrompts,
     reviewerPrompts,
+    writerImages,
+    reviewerImages,
     getNow: () => now,
     setNow: (value: number) => {
       now = value;
@@ -316,6 +339,76 @@ describe('ScriptWritingOrchestrator', () => {
     expect(h.reviewerPrompts[0]).toContain('Nina: Welcome to the show tonight');
     expect(h.reviewerPrompts[0]).not.toContain('OUTLINE_SECRET_MARKER');
     expect(h.openSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends stored story images only to image-capable writer and reviewer models', async () => {
+    const image = { mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' };
+    const imageLoader = { load: jest.fn().mockResolvedValue([image]) };
+    const story = callInStory();
+    story.items[0].payload.media = [
+      {
+        id: 'media-photo',
+        position: 0,
+        mediaKind: 'image',
+        sourceUrl: 'https://cdn.example.com/photo.png',
+        storedPath: 'reddit/images/photo.png',
+        sha256: 'a'.repeat(64),
+        width: 10,
+        height: 10,
+        fetchStatus: 'stored',
+      },
+    ];
+    const h = harness({
+      writer: [OUTLINE, scriptJson(callInTurns())],
+      reviewer: [SATISFIED],
+      writerSupportsImages: true,
+      reviewerSupportsImages: false,
+      imageLoader,
+    });
+
+    const outcome = await h.orchestrator.writeScript(
+      callInRequest({ stories: [story] }),
+    );
+
+    expect(outcome.kind).toBe('ready');
+    expect(imageLoader.load).toHaveBeenCalledTimes(1);
+    expect(imageLoader.load).toHaveBeenCalledWith(['reddit/images/photo.png']);
+    expect(h.writerImages).toEqual([[image], [image]]);
+    expect(h.reviewerImages).toEqual([]);
+    expect(h.writerPrompts[0]).not.toContain(image.dataBase64);
+    expect(h.reviewerPrompts[0]).not.toContain(image.dataBase64);
+  });
+
+  it('does not read stored images for text-only writer and reviewer models', async () => {
+    const imageLoader = { load: jest.fn() };
+    const story = callInStory();
+    story.items[0].payload.media = [
+      {
+        id: 'media-photo',
+        position: 0,
+        mediaKind: 'image',
+        sourceUrl: 'https://cdn.example.com/photo.png',
+        storedPath: 'reddit/images/photo.png',
+        sha256: 'a'.repeat(64),
+        width: 10,
+        height: 10,
+        fetchStatus: 'stored',
+      },
+    ];
+    const h = harness({
+      writer: [OUTLINE, scriptJson(callInTurns())],
+      reviewer: [SATISFIED],
+      imageLoader,
+    });
+
+    const outcome = await h.orchestrator.writeScript(
+      callInRequest({ stories: [story] }),
+    );
+
+    expect(outcome.kind).toBe('ready');
+    expect(imageLoader.load).not.toHaveBeenCalled();
+    expect(h.writerImages).toEqual([]);
+    expect(h.reviewerImages).toEqual([]);
   });
 
   it('runs news as one writer pass with reporter context and returns reporterStoryId', async () => {

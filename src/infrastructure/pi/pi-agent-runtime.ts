@@ -9,6 +9,7 @@ import type {
   Usage,
 } from '@earendil-works/pi-ai';
 import { PI_AGENT_CLASS, PI_MODELS } from './pi.tokens';
+import type { ModelImageInput } from '../llm/model-image-input';
 
 export type PiAgentClass = typeof Agent;
 
@@ -41,7 +42,11 @@ export interface PiAgentReply {
 }
 
 export interface PiAgentSession {
-  prompt(input: string): Promise<PiAgentReply>;
+  readonly supportsImages: boolean;
+  prompt(
+    input: string,
+    images?: readonly ModelImageInput[],
+  ): Promise<PiAgentReply>;
 }
 
 function lastAssistantMessage(
@@ -100,9 +105,27 @@ export class PiAgentRuntime {
       streamFn: this.models.streamSimple.bind(this.models),
     });
 
+    const supportsImages = model.input.includes('image');
     return {
-      prompt: async (input) => {
-        await agent.prompt(input);
+      supportsImages,
+      prompt: async (input, images = []) => {
+        if (images.length > 0 && !supportsImages) {
+          throw new PiAgentError(
+            `Pi model does not accept image input: ${options.provider}/${options.model}`,
+          );
+        }
+        if (images.length > 0) {
+          await agent.prompt(
+            input,
+            images.map((image) => ({
+              type: 'image' as const,
+              data: image.dataBase64,
+              mimeType: image.mediaType,
+            })),
+          );
+        } else {
+          await agent.prompt(input);
+        }
         const message = lastAssistantMessage(agent.state.messages);
         if (!message) {
           throw new PiAgentError('Pi agent returned no assistant message');

@@ -22,7 +22,10 @@ describe('PiScriptReviewer', () => {
       stopReason: 'stop',
     } as unknown as PiAgentReply;
     const promptMock = jest.fn().mockResolvedValue(reply);
-    const session: PiAgentSession = { prompt: promptMock };
+    const session: PiAgentSession = {
+      supportsImages: false,
+      prompt: promptMock,
+    };
     const runtime = { openSession: jest.fn().mockReturnValue(session) };
     const reviewer = new PiScriptReviewer(
       runtime as unknown as PiAgentRuntime,
@@ -44,6 +47,37 @@ describe('PiScriptReviewer', () => {
     expect(agent.promptVersion).toBe(REVIEWER_PROMPT_VERSION);
     await expect(agent.prompt('review it')).resolves.toBe(reply);
     expect(promptMock).toHaveBeenCalledWith('review it');
+  });
+
+  it('forwards image inputs with the review prompt for a vision model', async () => {
+    const reply = {
+      text: '{}',
+      usage: { input: 1, output: 1, totalTokens: 2 },
+      stopReason: 'stop',
+    } as unknown as PiAgentReply;
+    const promptMock = jest.fn().mockResolvedValue(reply);
+    const session: PiAgentSession = {
+      supportsImages: true,
+      prompt: promptMock,
+    };
+    const runtime = { openSession: jest.fn().mockReturnValue(session) };
+    const reviewer = new PiScriptReviewer(
+      runtime as unknown as PiAgentRuntime,
+      configWith({
+        PI_REVIEWER_PROVIDER: 'openrouter',
+        PI_REVIEWER_MODEL: 'amazon/nova-lite-v1',
+      }),
+    );
+    const images = [{ mediaType: 'image/jpeg', dataBase64: '/9j/2Q==' }];
+
+    const agent = reviewer.open();
+    await agent.prompt('review it against the photo', images);
+
+    expect(agent.supportsImages).toBe(true);
+    expect(promptMock).toHaveBeenCalledWith(
+      'review it against the photo',
+      images,
+    );
   });
 
   it('fails clearly when reviewer configuration is missing', () => {

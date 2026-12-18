@@ -38,7 +38,10 @@ describe('PiScriptWriter', () => {
 
   it('opens one Pi session with the fixed call-in prompt and configured model', async () => {
     const promptMock = jest.fn().mockResolvedValue(reply);
-    const session: PiAgentSession = { prompt: promptMock };
+    const session: PiAgentSession = {
+      supportsImages: false,
+      prompt: promptMock,
+    };
     const runtime = { openSession: jest.fn().mockReturnValue(session) };
     const writer = new PiScriptWriter(
       runtime as unknown as PiAgentRuntime,
@@ -60,6 +63,29 @@ describe('PiScriptWriter', () => {
     expect(agent.promptVersion).toBe(CALL_IN_WRITER_PROMPT_VERSION);
     await expect(agent.prompt('write it')).resolves.toBe(reply);
     expect(promptMock).toHaveBeenCalledWith('write it');
+  });
+
+  it('exposes model image capability and forwards image inputs to a vision session', async () => {
+    const promptMock = jest.fn().mockResolvedValue(reply);
+    const session: PiAgentSession = {
+      supportsImages: true,
+      prompt: promptMock,
+    };
+    const runtime = { openSession: jest.fn().mockReturnValue(session) };
+    const writer = new PiScriptWriter(
+      runtime as unknown as PiAgentRuntime,
+      configWith({
+        PI_WRITER_PROVIDER: 'openrouter',
+        PI_WRITER_MODEL: 'amazon/nova-lite-v1',
+      }),
+    );
+    const images = [{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }];
+
+    const agent = writer.open(request('call_in'));
+    await agent.prompt('write it from the photo', images);
+
+    expect(agent.supportsImages).toBe(true);
+    expect(promptMock).toHaveBeenCalledWith('write it from the photo', images);
   });
 
   it('uses the fixed news prompt for news slots', () => {

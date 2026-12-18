@@ -83,10 +83,15 @@ continuity directive. For each picked story it includes:
   SHA-256, dimensions, fetch status).
 
 There are no excerpts, top-comment subsets, model-written digests or unrelated
-stories in the prompt. The stored material is rendered as text; image bytes are
-not currently attached to writer, reviewer or gate prompts, only their stored
-references/metadata. The caller supplies the material in the request;
-`ScriptRequest` is the only story input.
+stories in the prompt. The stored material is rendered as text with image
+metadata/references. Separately, `storyImagePaths` and `ModelImageLoader` read
+stored raster bytes; the Pi writer and reviewer receive them as image content
+when their configured model's catalog metadata lists `image` input (text-only
+models receive text only). The gate uses the same loader when
+`GATE_LLM_IMAGE_INPUT=true` confirms its model accepts images; those
+image-bearing calls use `@ai-sdk/openai-compatible`, while text-only calls keep
+the DeepSeek adapter. The caller supplies
+the material in the request; `ScriptRequest` is the only story input.
 
 ## Writer input and structured output
 

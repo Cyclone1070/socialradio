@@ -148,7 +148,7 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (115 suites / 1,141 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (117 suites / 1,158 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and Pi writer/reviewer,
 `deployment/mocks/content-server.mts` serves RSS and media, and
@@ -158,31 +158,34 @@ exercise line-up fill, story pick/hold/air, claims, the news path, audio storage
 continuity refusal against the real app, workers, database and storage. `StoryMatchService` is now an active
 cache: grouping reuses current-version positive and complete negative outcomes,
 persists fresh negative method rows, and Tier 1 checks those rows reach
-PostgreSQL.
+PostgreSQL. Stored model image input is also implemented: Pi writer/reviewer
+models get image content when their catalog declares image support, and the
+mock gate receives stored bytes under `GATE_LLM_IMAGE_INPUT=true`; Tier 1 seeds
+a stored PNG and checks all three roles receive image parts on every call.
 
 The legacy Tier 2 script-generation probes
 (`deployment/tests/contracts/llm-contract.ts` and
 `deployment/tests/tools/record-llm-fixtures.ts`) were removed with their APIs;
 `run-contract-tests.sh` runs only the reddit and voice probes.
 
-- **Still not accepted by Tier 1:** provider fidelity, real TTS quality and image
-  matching/model image input. The voice mock replays a fixed placeholder
-  recording; a green run is not evidence for those gaps.
+- **Still not accepted by Tier 1:** provider fidelity, real TTS quality and
+  perceptual/OCR/local-feature image matching. The voice mock replays a fixed
+  placeholder recording and model vision is the deterministic mock; a green run
+  is not evidence for those gaps.
 - **Done means (remaining):** real-provider Tier 2 contract coverage where it is
   worth the cost, and closing the engine and image gaps tracked in 2.9 and §3.
 
-### 2.9 Image matching beyond exact hashes (and model image input)
+### 2.9 Perceptual, OCR and local-feature image matching
 
 The locked grouping design has perceptual-hash, OCR and local-feature image
-matching, and sends stored images to models that accept image input. Current code
-implements exact image/gallery hash matching only; the perceptual, OCR and
-local-feature stages are not written, and gate/writer/reviewer prompts carry
-stored image metadata/references but not image bytes.
+matching. Current code implements exact image/gallery hash matching only; the
+perceptual, OCR and local-feature stages are not written. Stored image bytes are
+now passed to gate/writer/reviewer models that accept image input (see 2.8).
 
-- **Blocks:** joining recompressed/resized or cropped copies of the same image, and
-  letting the gate or writer see image content.
-- **Done means:** the remaining locked matching stages with calibrated fixtures,
-  plus the chosen gate/Pi provider's image-input path, and updated tests.
+- **Blocks:** joining recompressed/resized or cropped copies of the same image in
+  grouping.
+- **Done means:** the remaining locked matching stages with calibrated fixtures
+  and updated tests.
 
 ## 3. External dependencies with lead time
 

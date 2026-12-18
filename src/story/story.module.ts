@@ -5,7 +5,9 @@ import {
   StoryMatchSchema,
   StorySchema,
 } from '../infrastructure/database/schemas/story.schema';
+import { ConfigModule } from '@nestjs/config';
 import { ContentModule } from '../content/content.module';
+import { StorageModule } from '../infrastructure/storage/storage.module';
 import { DecisionsModule } from '../infrastructure/decisions/decisions.module';
 import { StoryContract } from './story.contract';
 import { StoryService } from './story.service';
@@ -24,6 +26,8 @@ import { StoryCleanupService } from './story-cleanup.service';
     MikroOrmModule.forFeature([StorySchema, StoryItemSchema, StoryMatchSchema]),
     ContentModule,
     DecisionsModule,
+    ConfigModule,
+    StorageModule,
   ],
   providers: [
     StoryMatchService,

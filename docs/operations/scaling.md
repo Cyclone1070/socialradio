@@ -134,10 +134,11 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-18): 115 suites / 1,141 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-18): 117 suites / 1,158 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
-  reuse and negative persistence, story picker holds, RSS fetch claims, watchdog
+  reuse and negative persistence, stored image extraction/loading, Pi and gate
+  image-message transport (OpenAI-compatible AI SDK for gate images, Pi content parts), story picker holds, RSS fetch claims, watchdog
   filler, pipeline sweeps and the seed race.
 - **Tier 1 Docker is migrated and runs green (2026-12-18).** The nine black-box
   suites and `deployment/mocks/` exercise the current line-up/story/Pi/RSS
@@ -146,11 +147,13 @@ doubles the rate the pacer exists to hold down.
   of that stack. `StoryPrepService` prefetches `StoryMatchService` rows for the
   current grouping version, reuses positive winners or complete four-method
   negatives, and writes fresh positive/negative outcomes; old or partial rows
-  recompute, so bump `GROUPING_CONSTANTS.version` when matchers change. Acceptance
-  is against deterministic mocks only: voice replays a placeholder recording, and
-  perceptual/OCR/local-feature image matching, model image input and the locked
-  TTS wiring remain unimplemented, so a green run is not evidence for those
-  capabilities or for real-provider behaviour.
+  recompute, so bump `GROUPING_CONSTANTS.version` when matchers change. Tier 1
+  seeds a stored PNG and asserts gate/writer/reviewer requests carry image parts;
+  `GATE_LLM_IMAGE_INPUT=true` confirms mock gate support and Pi capability comes
+  from builtin catalog metadata. Acceptance is against deterministic mocks only:
+  voice replays a placeholder recording, and perceptual/OCR/local-feature image
+  matching and the locked TTS wiring remain unimplemented, so a green run is not
+  evidence for those capabilities or for real-provider behaviour.
 
 ## Deadlines and configuration
 

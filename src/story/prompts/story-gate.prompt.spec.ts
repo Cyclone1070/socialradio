@@ -502,6 +502,71 @@ describe('story gate prompt helpers and prechecks', () => {
   });
 
   describe('buildStoryGatePrompt', () => {
+    it('lists only stored raster paths, including link-snapshot images, once', () => {
+      const snapshot = makeSnapshot({
+        images: [
+          {
+            position: 0,
+            storedPath: 'reddit/images/linked.png',
+            sha256: 'b'.repeat(64),
+            width: 1200,
+            height: 800,
+            caption: 'Linked picture',
+            fetchStatus: 'stored',
+          },
+          {
+            position: 1,
+            storedPath: 'reddit/images/failed.png',
+            sha256: null,
+            width: null,
+            height: null,
+            caption: null,
+            fetchStatus: 'failed',
+          },
+        ],
+      });
+      const request = makeRequest('call_in', [
+        redditItem({
+          linkSnapshot: snapshot,
+          media: [
+            makeMedia({
+              id: 'media-photo',
+              position: 0,
+              storedPath: 'reddit/images/photo.jpg',
+            }),
+            makeMedia({
+              id: 'media-video',
+              position: 1,
+              mediaKind: 'video',
+              storedPath: null,
+              fetchStatus: 'metadata_only',
+            }),
+            makeMedia({
+              id: 'media-preview',
+              position: 2,
+              mediaKind: 'link_preview',
+              storedPath: 'reddit/images/preview.webp',
+            }),
+            makeMedia({
+              id: 'media-duplicate',
+              position: 3,
+              storedPath: 'reddit/images/photo.jpg',
+            }),
+          ],
+        }),
+      ]);
+
+      const prompt = buildStoryGatePrompt(request);
+
+      expect(prompt.imagePaths).toEqual([
+        'reddit/images/photo.jpg',
+        'reddit/images/preview.webp',
+        'reddit/images/linked.png',
+      ]);
+      expect(prompt.userPrompt).toContain('reddit/images/photo.jpg');
+      expect(prompt.userPrompt).toContain('reddit/images/linked.png');
+    });
+
     it('builds the system rubric, output contract and schema policy', () => {
       const { systemPrompt, responseSchema } = buildStoryGatePrompt(
         makeRequest('news_roundup', [rssItem()]),

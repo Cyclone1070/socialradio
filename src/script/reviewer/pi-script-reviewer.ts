@@ -5,22 +5,32 @@ import type {
   PiAgentSession,
 } from '../../infrastructure/pi/pi-agent-runtime';
 import { resolvePiModelConfig } from '../pi-model-config';
+import type { ModelImageInput } from '../../infrastructure/llm/model-image-input';
 import {
   REVIEWER_PROMPT_VERSION,
   REVIEWER_SYSTEM_PROMPT,
 } from './reviewer-prompts';
 
 export class PiReviewerAgent {
+  readonly supportsImages: boolean;
+
   constructor(
     private readonly session: PiAgentSession,
     readonly systemPrompt: string,
     readonly promptVersion: string,
     readonly provider: string,
     readonly model: string,
-  ) {}
+  ) {
+    this.supportsImages = session.supportsImages === true;
+  }
 
-  prompt(input: string): Promise<PiAgentReply> {
-    return this.session.prompt(input);
+  prompt(
+    input: string,
+    images?: readonly ModelImageInput[],
+  ): Promise<PiAgentReply> {
+    return images?.length
+      ? this.session.prompt(input, images)
+      : this.session.prompt(input);
   }
 }
 

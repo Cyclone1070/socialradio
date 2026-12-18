@@ -52,6 +52,12 @@ let reviewerInvalidOnceLeft = 0;
 let gateCalls = 0;
 let writerCalls = 0;
 let reviewerCalls = 0;
+let gateImages = 0;
+let writerImages = 0;
+let reviewerImages = 0;
+let gateImageCalls = 0;
+let writerImageCalls = 0;
+let reviewerImageCalls = 0;
 let completions = 0;
 
 interface ChatMessage {
@@ -128,6 +134,30 @@ const normalizeMessages = (value: unknown): ChatMessage[] => {
     (entry): entry is ChatMessage =>
       typeof entry === 'object' && entry !== null,
   );
+};
+
+const imageParts = (messages: ChatMessage[]): number => {
+  let count = 0;
+  for (const message of messages) {
+    if (!Array.isArray(message.content)) continue;
+    for (const rawPart of message.content) {
+      if (typeof rawPart !== 'object' || rawPart === null) continue;
+      const part = rawPart as {
+        type?: unknown;
+        image_url?: { url?: unknown };
+      };
+      if (
+        part.type === 'image_url' &&
+        typeof part.image_url?.url === 'string' &&
+        /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(
+          part.image_url.url,
+        )
+      ) {
+        count += 1;
+      }
+    }
+  }
+  return count;
 };
 
 const systemText = (messages: ChatMessage[]): string =>
@@ -662,6 +692,12 @@ const serializeControl = (): Record<string, unknown> => ({
   gateCalls,
   writerCalls,
   reviewerCalls,
+  gateImages,
+  writerImages,
+  reviewerImages,
+  gateImageCalls,
+  writerImageCalls,
+  reviewerImageCalls,
 });
 
 const applyControl = (control: Record<string, unknown>): void => {
@@ -677,6 +713,12 @@ const applyControl = (control: Record<string, unknown>): void => {
     gateCalls = 0;
     writerCalls = 0;
     reviewerCalls = 0;
+    gateImages = 0;
+    writerImages = 0;
+    reviewerImages = 0;
+    gateImageCalls = 0;
+    writerImageCalls = 0;
+    reviewerImageCalls = 0;
     completions = 0;
   }
   if (typeof control.delayMs === 'number' && Number.isFinite(control.delayMs)) {
@@ -776,6 +818,7 @@ createServer((req, res) => {
     const kind = classifyRequest(messages);
     const user = lastUserText(messages);
     const system = systemText(messages);
+    const images = imageParts(messages);
     completions += 1;
     if (delayMs > 0) {
       await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
@@ -783,6 +826,8 @@ createServer((req, res) => {
 
     if (kind === 'gate') {
       gateCalls += 1;
+      gateImages += images;
+      if (images > 0) gateImageCalls += 1;
       const mode = activeGateMode();
       if (mode === 'error') {
         return json(res, 500, {
@@ -797,6 +842,8 @@ createServer((req, res) => {
 
     if (kind === 'writer') {
       writerCalls += 1;
+      writerImages += images;
+      if (images > 0) writerImageCalls += 1;
       const result = writerContent(system, user);
       if (result.status !== 200 || result.content === undefined) {
         return json(res, 500, {
@@ -811,6 +858,8 @@ createServer((req, res) => {
 
     if (kind === 'reviewer') {
       reviewerCalls += 1;
+      reviewerImages += images;
+      if (images > 0) reviewerImageCalls += 1;
       const result = reviewerContent(user);
       if (result.status !== 200 || result.content === undefined) {
         return json(res, 500, {

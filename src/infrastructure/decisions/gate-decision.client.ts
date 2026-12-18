@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ModelImageInput } from '../llm/model-image-input';
 
 export const GATE_DECISION_CLIENT = Symbol('GATE_DECISION_CLIENT');
 
@@ -20,6 +21,10 @@ export interface GateDecisionPolicy {
 export interface GateDecisionRequest {
   systemPrompt: string;
   userPrompt: string;
+  /** Stored raster paths available to the material (metadata only). */
+  imagePaths?: readonly string[];
+  /** Loaded image bytes; only the adapter decides whether to send them. */
+  images?: readonly ModelImageInput[];
   responseSchema: z.ZodType<GateDecisionResponse>;
 }
 

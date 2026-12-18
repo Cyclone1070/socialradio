@@ -5,6 +5,7 @@ import type {
   PiAgentSession,
 } from '../../infrastructure/pi/pi-agent-runtime';
 import type { ScriptRequest } from '../types/script.types';
+import type { ModelImageInput } from '../../infrastructure/llm/model-image-input';
 import { resolvePiModelConfig } from '../pi-model-config';
 import {
   writerPromptVersionFor,
@@ -12,16 +13,25 @@ import {
 } from './writer-prompts';
 
 export class PiWriterAgent {
+  readonly supportsImages: boolean;
+
   constructor(
     private readonly session: PiAgentSession,
     readonly systemPrompt: string,
     readonly promptVersion: string,
     readonly provider: string,
     readonly model: string,
-  ) {}
+  ) {
+    this.supportsImages = session.supportsImages === true;
+  }
 
-  prompt(input: string): Promise<PiAgentReply> {
-    return this.session.prompt(input);
+  prompt(
+    input: string,
+    images?: readonly ModelImageInput[],
+  ): Promise<PiAgentReply> {
+    return images?.length
+      ? this.session.prompt(input, images)
+      : this.session.prompt(input);
   }
 }
 

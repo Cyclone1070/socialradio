@@ -19,7 +19,15 @@ describe('ScriptModule', () => {
       .overrideProvider(PI_AGENT_CLASS)
       .useValue(Agent)
       .overrideProvider(ConfigService)
-      .useValue({ get: jest.fn() })
+      .useValue({
+        get: jest.fn((key: string) =>
+          key === 'STORAGE_ACCESS_KEY'
+            ? 'test-access-key'
+            : key === 'STORAGE_SECRET_KEY'
+              ? 'test-secret-key'
+              : undefined,
+        ),
+      })
       .compile();
 
     expect(moduleRef.get(ScriptService)).toBeInstanceOf(ScriptService);
@@ -38,7 +46,15 @@ describe('ScriptModule', () => {
       .overrideProvider(PI_AGENT_CLASS)
       .useValue(Agent)
       .overrideProvider(ConfigService)
-      .useValue({ get: jest.fn() })
+      .useValue({
+        get: jest.fn((key: string) =>
+          key === 'STORAGE_ACCESS_KEY'
+            ? 'test-access-key'
+            : key === 'STORAGE_SECRET_KEY'
+              ? 'test-secret-key'
+              : undefined,
+        ),
+      })
       .compile();
     const request: ScriptRequest = {
       slot: {

@@ -64,6 +64,58 @@ describe('PiAgentRuntime', () => {
     expect(firstSystemMessage).not.toHaveProperty('toolsAdded');
   });
 
+  it('passes stored image bytes as Pi image content when the model supports them', async () => {
+    const session = openSession();
+    let seen: unknown;
+    faux.setResponses([
+      (context) => {
+        const user = [...context.messages]
+          .reverse()
+          .find((message) => message.role === 'user');
+        seen = user?.content;
+        return fauxAssistantMessage([fauxText('I saw the photo.')]);
+      },
+    ]);
+
+    expect(session.supportsImages).toBe(true);
+    const reply = await session.prompt('Inspect this image.', [
+      { mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' },
+    ]);
+
+    expect(reply.text).toBe('I saw the photo.');
+    expect(seen).toEqual([
+      { type: 'text', text: 'Inspect this image.' },
+      {
+        type: 'image',
+        data: 'iVBORw0KGgo=',
+        mimeType: 'image/png',
+      },
+    ]);
+  });
+
+  it('refuses image content for a text-only model before calling it', async () => {
+    const textOnly = fauxProvider({
+      models: [{ id: 'faux-text-only', input: ['text'] }],
+    });
+    const textOnlyModels = createModels();
+    textOnlyModels.setProvider(textOnly.provider);
+    const textOnlyRuntime = new PiAgentRuntime(textOnlyModels, Agent);
+    const model = textOnly.getModel();
+    const session = textOnlyRuntime.openSession({
+      systemPrompt: 'Read text only.',
+      provider: model.provider,
+      model: model.id,
+    });
+
+    expect(session.supportsImages).toBe(false);
+    await expect(
+      session.prompt('Inspect this image.', [
+        { mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' },
+      ]),
+    ).rejects.toThrow('does not accept image input');
+    expect(textOnly.state.callCount).toBe(0);
+  });
+
   it('throws a PiAgentError when the provider reports an error turn', async () => {
     const session = openSession();
 

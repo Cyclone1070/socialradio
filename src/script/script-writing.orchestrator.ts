@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { PiAgentRuntime } from '../infrastructure/pi/pi-agent-runtime';
 import type { PiAgentReply } from '../infrastructure/pi/pi-agent-runtime';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
+import { ModelImageLoader } from '../infrastructure/llm/model-image-loader.service';
+import type { ModelImageInput } from '../infrastructure/llm/model-image-input';
+import { storyImagePaths } from '../story/stored-story-images';
 import { PiScriptWriter } from './writers/pi-script-writer';
 import { PiScriptReviewer } from './reviewer/pi-script-reviewer';
 import {
@@ -123,6 +126,7 @@ export class ScriptWritingOrchestrator {
     piRuntime: PiAgentRuntime,
     configService: ConfigService,
     @Optional() private readonly clock: ScriptClock = SYSTEM_SCRIPT_CLOCK,
+    @Optional() private readonly imageLoader?: ModelImageLoader,
   ) {
     this.writerFactory = new PiScriptWriter(piRuntime, configService);
     this.reviewerFactory = new PiScriptReviewer(piRuntime, configService);
@@ -160,6 +164,15 @@ export class ScriptWritingOrchestrator {
 
     const writer = this.writerFactory.open(request);
     const reviewer = this.reviewerFactory.open();
+    const imagePaths = storyImagePaths(
+      request.stories.flatMap((story) => story.items),
+    );
+    const modelImages: readonly ModelImageInput[] =
+      imagePaths.length > 0 &&
+      this.imageLoader !== undefined &&
+      (writer.supportsImages || reviewer.supportsImages)
+        ? await this.imageLoader.load(imagePaths)
+        : [];
     let totalTokens = 0;
     let reviewerVerdicts = 0;
     const priorReviews: ScriptReview[] = [];
@@ -186,10 +199,15 @@ export class ScriptWritingOrchestrator {
       systemPrompt: string,
       input: string,
       reply: PiAgentReply,
+      images: readonly ModelImageInput[] = [],
     ): void => {
+      const imageChars = images.reduce(
+        (total, image) => total + image.dataBase64.length,
+        0,
+      );
       const tokens = tokenCountForReply(
         reply,
-        systemPrompt.length + input.length,
+        systemPrompt.length + input.length + imageChars,
       );
       totalTokens += tokens;
       if (totalTokens > SCRIPT_LOOP_LIMITS.maxTotalTokens) {
@@ -230,25 +248,33 @@ export class ScriptWritingOrchestrator {
 
     const callWriter = async (prompt: string): Promise<PiAgentReply> => {
       checkBeforeCall();
+      const images = writer.supportsImages ? modelImages : [];
       let reply: PiAgentReply;
       try {
-        reply = await writer.prompt(prompt);
+        reply =
+          images.length > 0
+            ? await writer.prompt(prompt, images)
+            : await writer.prompt(prompt);
       } catch (error) {
         throw providerOutage('writer', error);
       }
-      recordUsage(writer.systemPrompt, prompt, reply);
+      recordUsage(writer.systemPrompt, prompt, reply, images);
       return reply;
     };
 
     const callReviewer = async (prompt: string): Promise<PiAgentReply> => {
       checkBeforeCall();
+      const images = reviewer.supportsImages ? modelImages : [];
       let reply: PiAgentReply;
       try {
-        reply = await reviewer.prompt(prompt);
+        reply =
+          images.length > 0
+            ? await reviewer.prompt(prompt, images)
+            : await reviewer.prompt(prompt);
       } catch (error) {
         throw providerOutage('reviewer', error);
       }
-      recordUsage(reviewer.systemPrompt, prompt, reply);
+      recordUsage(reviewer.systemPrompt, prompt, reply, images);
       return reply;
     };
 

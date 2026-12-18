@@ -8,7 +8,9 @@ import {
   LanguageModel,
 } from 'ai';
 import { createDeepSeek } from '@ai-sdk/deepseek';
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { ZodType } from 'zod';
+import type { ModelImageInput } from './model-image-input';
 
 export class StructuredGenerationError extends Error {
   constructor(
@@ -45,6 +47,30 @@ export class LlmService {
     return `${label} is not configured (set ${alternatives})`;
   }
 
+  private getMultimodalLanguageModel(): LanguageModel {
+    const apiKey = this.setting('API_KEY');
+    if (!apiKey) {
+      throw new Error(this.missingSettingMessage('LLM API key', 'API_KEY'));
+    }
+    const rawBaseUrl = this.setting('BASE_URL');
+    if (!rawBaseUrl) {
+      throw new Error(this.missingSettingMessage('LLM base URL', 'BASE_URL'));
+    }
+    const baseUrl = rawBaseUrl.endsWith('/')
+      ? rawBaseUrl.slice(0, -1)
+      : rawBaseUrl;
+    const modelName = this.setting('MODEL');
+    if (!modelName) {
+      throw new Error(this.missingSettingMessage('LLM model name', 'MODEL'));
+    }
+    const provider = createOpenAICompatible({
+      name: 'gate-decision',
+      apiKey,
+      baseURL: baseUrl,
+    });
+    return provider(modelName);
+  }
+
   private getLanguageModel(): LanguageModel {
     const apiKey = this.setting('API_KEY');
     if (!apiKey) {
@@ -75,12 +101,34 @@ export class LlmService {
     systemPrompt: string,
     userPrompt: string,
     schema: ZodType<T>,
+    images: readonly ModelImageInput[] = [],
   ): Promise<T> {
     try {
+      const content =
+        images.length > 0
+          ? {
+              messages: [
+                {
+                  role: 'user' as const,
+                  content: [
+                    { type: 'text' as const, text: userPrompt },
+                    ...images.map((image) => ({
+                      type: 'image' as const,
+                      image: Buffer.from(image.dataBase64, 'base64'),
+                      mediaType: image.mediaType,
+                    })),
+                  ],
+                },
+              ],
+            }
+          : { prompt: userPrompt };
       const result = await generateText({
-        model: this.getLanguageModel(),
+        model:
+          images.length > 0
+            ? this.getMultimodalLanguageModel()
+            : this.getLanguageModel(),
         system: systemPrompt,
-        prompt: userPrompt,
+        ...content,
         output: Output.object({ schema }),
         timeout: {
           firstChunkMs: 30000,

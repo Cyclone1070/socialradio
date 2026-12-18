@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityRepository } from '@mikro-orm/postgresql';
 import { Story } from './entities/story.entity';
@@ -10,6 +11,7 @@ import {
 import {
   GATE_DECISION_CLIENT,
   type GateDecisionClient,
+  type GateDecisionRequest,
   type GateDecisionResponse,
 } from '../infrastructure/decisions/gate-decision.client';
 import {
@@ -28,6 +30,7 @@ import {
 } from './types/story.types';
 import { storyGateRetryDelaySeconds } from './story.constants';
 import type { StoryClaimGuard } from './story-claim.guard';
+import { ModelImageLoader } from '../infrastructure/llm/model-image-loader.service';
 
 export interface StoryGateOutageOptions {
   retryAfterSeconds: number;
@@ -140,6 +143,8 @@ export class StoryGateService {
     private readonly storyItemRepo: EntityRepository<StoryItem>,
     @Inject(GATE_DECISION_CLIENT)
     private readonly gateDecisionClient: GateDecisionClient,
+    @Optional() private readonly config?: ConfigService,
+    @Optional() private readonly modelImages?: ModelImageLoader,
   ) {}
 
   async gateDueStories(
@@ -214,10 +219,20 @@ export class StoryGateService {
       }
 
       const prompt = buildStoryGatePrompt(request);
+      let decideRequest: GateDecisionRequest = prompt;
+      if (
+        this.imageInputEnabled() &&
+        prompt.imagePaths &&
+        prompt.imagePaths.length > 0
+      ) {
+        const images = (await this.modelImages?.load(prompt.imagePaths)) ?? [];
+        if (images.length > 0) decideRequest = { ...prompt, images };
+        await claimGuard?.assertHeld();
+      }
       let decision: GateDecisionResponse;
       let reasonCodes: StoryGateReasonCode[];
       try {
-        decision = await this.gateDecisionClient.decide(prompt);
+        decision = await this.gateDecisionClient.decide(decideRequest);
         reasonCodes = normalizeReasonCodes(decision.reasonCodes);
       } catch (error) {
         await claimGuard?.assertHeld();
@@ -265,6 +280,14 @@ export class StoryGateService {
     }
 
     return result;
+  }
+
+  private imageInputEnabled(): boolean {
+    const raw = this.config?.get<string>('GATE_LLM_IMAGE_INPUT')?.trim();
+    return (
+      raw !== undefined &&
+      ['1', 'true', 'yes', 'on'].includes(raw.toLowerCase())
+    );
   }
 
   private async loadItems(

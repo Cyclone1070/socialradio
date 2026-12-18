@@ -975,4 +975,95 @@ describe('StoryGateService', () => {
     expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
     expect(story.status).toBe('open');
   });
+
+  it('attaches stored raster bytes to the gate decision only when image input is enabled', async () => {
+    const story = makeStory();
+    const item = makeRedditStoryItem({
+      payload: makeRedditPayload({
+        media: [makeMedia({ storedPath: 'reddit/images/gate-photo.jpg' })],
+      }),
+    });
+    setupSingleStory(story, [item]);
+    const decision = goodDecision();
+    gateClient.decide.mockResolvedValue(decision);
+    const get = jest.fn((key: string) =>
+      key === 'GATE_LLM_IMAGE_INPUT' ? 'true' : null,
+    );
+    const load = jest
+      .fn()
+      .mockResolvedValue([{ mediaType: 'image/jpeg', dataBase64: '/9j/2Q==' }]);
+    const imageService = new StoryGateService(
+      storyRepo as never,
+      storyItemRepo as never,
+      gateClient,
+      { get } as never,
+      { load } as never,
+    );
+
+    await expect(imageService.gateDueStories(CHANNEL, NOW)).resolves.toEqual({
+      due: 1,
+      approved: 1,
+      gateFailed: 0,
+      precheckFailed: 0,
+      skipped: 0,
+    });
+
+    expect(get).toHaveBeenCalledWith('GATE_LLM_IMAGE_INPUT');
+    expect(load).toHaveBeenCalledWith(['reddit/images/gate-photo.jpg']);
+    const request = gateClient.decide.mock.calls[0][0];
+    expect(request.imagePaths).toEqual(['reddit/images/gate-photo.jpg']);
+    expect(request.images).toEqual([
+      { mediaType: 'image/jpeg', dataBase64: '/9j/2Q==' },
+    ]);
+    expect(storyRepo.nativeUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the gate textual and does not read storage while image input is disabled', async () => {
+    setupSingleStory(makeStory(), [makeRedditStoryItem()]);
+    gateClient.decide.mockResolvedValue(goodDecision());
+    const get = jest.fn(() => null);
+    const load = jest.fn();
+    const imageService = new StoryGateService(
+      storyRepo as never,
+      storyItemRepo as never,
+      gateClient,
+      { get } as never,
+      { load } as never,
+    );
+
+    await imageService.gateDueStories(CHANNEL, NOW);
+
+    expect(load).not.toHaveBeenCalled();
+    const request = gateClient.decide.mock.calls[0][0];
+    expect(request.images).toBeUndefined();
+  });
+
+  it('does not call the gate when the claim is lost while reading stored images', async () => {
+    const story = makeStory();
+    setupSingleStory(story, [makeRedditStoryItem()]);
+    let held = true;
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
+    const load = jest.fn().mockImplementation(() => {
+      held = false;
+      return Promise.resolve([
+        { mediaType: 'image/jpeg', dataBase64: '/9j/2Q==' },
+      ]);
+    });
+    const imageService = new StoryGateService(
+      storyRepo as never,
+      storyItemRepo as never,
+      gateClient,
+      { get: () => 'on' } as never,
+      { load } as never,
+    );
+
+    await expect(
+      imageService.gateDueStories(CHANNEL, NOW, guard),
+    ).rejects.toBeInstanceOf(StoryClaimLostError);
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(gateClient.decide).not.toHaveBeenCalled();
+    expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
+    expect(story.status).toBe('open');
+  });
 });

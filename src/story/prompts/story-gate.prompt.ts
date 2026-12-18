@@ -1,5 +1,6 @@
 import type { LinkSnapshot } from '../../content/types/link-snapshot.types';
 import type { PostMediaData } from '../../content/types/post-media.types';
+import { storyImagePaths } from '../stored-story-images';
 import {
   GateDecisionRequest,
   gateDecisionResponseSchemaFor,
@@ -260,6 +261,7 @@ export function buildStoryGatePrompt(
   return {
     systemPrompt: STORY_GATE_SYSTEM_PROMPT,
     userPrompt: buildStoryGateUserPrompt(request),
+    imagePaths: storyImagePaths(request.items),
     responseSchema: STORY_GATE_RESPONSE_SCHEMA,
   };
 }

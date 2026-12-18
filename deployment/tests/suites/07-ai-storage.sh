@@ -36,6 +36,29 @@ psql_run -c "
     ('$SEED_SUB_ID', 'tier1_callin_post_4_$SUFFIX', 'Can I claim the deposit penalty without a lawyer', 'The tenancy ended three months ago and the deposit still has not been returned. A friend mentioned a penalty of up to three times the amount. Is small claims realistic without a solicitor? I have the tenancy agreement, the inventory, the bank statement and a copy of the message from the agent admitting the money was never protected. The landlord is abroad and the agent says they cannot authorise a refund without instructions. I do not know whether I need to send a letter before starting the online claim or wait for the agent to answer.', 310, 'tenant_four', 'text', now());
 " >/dev/null || fail "failed to seed call-in posts"
 
+# Attach one real captured-image object to every seeded call-in post so the
+# gate and both Pi roles exercise stored image bytes, not just metadata.
+# Distinct fixtures keep exact image-hash grouping from merging the posts.
+for ENTRY in deposit-receipt.png:1 harbour-ferry.png:2 city-bridge.png:3 repair-log.png:4; do
+  IMAGE_NAME=${ENTRY%%:*}
+  POSITION=${ENTRY##*:}
+  IMAGE_FILE="/tmp/tier1-callin-$POSITION.png"
+  STORED_PATH="reddit/images/tier1-callin-$IMAGE_NAME"
+  curl -s -f "http://rss-mock:4013/images/$IMAGE_NAME" -o "$IMAGE_FILE" \
+    || fail "could not download call-in fixture image $IMAGE_NAME"
+  curl -s -f -X PUT -H "Content-Type: image/png" --data-binary "@$IMAGE_FILE" \
+    "$STORAGE_URL/$BUCKET/$STORED_PATH" >/dev/null \
+    || fail "could not store call-in fixture image $IMAGE_NAME"
+  CALLIN_IMAGE_SHA=$(sha256sum "$IMAGE_FILE" | awk '{print $1}')
+  [ -n "$CALLIN_IMAGE_SHA" ] || fail "could not hash call-in fixture image $IMAGE_NAME"
+  psql_run -c "
+    INSERT INTO post_media (post_id, position, media_kind, source_url, stored_path, sha256, width, height, fetch_status)
+    SELECT id, 0, 'image', 'http://rss-mock:4013/images/$IMAGE_NAME', '$STORED_PATH', '$CALLIN_IMAGE_SHA', 64, 64, 'stored'
+    FROM post
+    WHERE subreddit_id = '$SEED_SUB_ID' AND reddit_id = 'tier1_callin_post_${POSITION}_$SUFFIX';" >/dev/null \
+    || fail "could not attach seeded call-in image $POSITION"
+done
+
 assert_status POST "$BASE_URL/channels" 201 \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"name":"Tier 1 Call-in Radio","visibility":"public"}'
@@ -72,6 +95,9 @@ NEGATIVE_EVIDENCE=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_match WHERE me
 NEW_NEGATIVE_EVIDENCE=$((NEGATIVE_EVIDENCE - NEGATIVE_EVIDENCE_BEFORE))
 [ "$NEW_NEGATIVE_EVIDENCE" -ge 24 ] || fail "expected at least 24 fresh negative grouping rows for the six compared call-in pairs, got $NEW_NEGATIVE_EVIDENCE"
 echo "  ✓ 4 call-in stories were prepared and gated approved; this prep stored $NEW_NEGATIVE_EVIDENCE negative method rows ($NEGATIVE_EVIDENCE total)"
+req GET "$MOCKS_URL/__control"
+assert_jq '.gateCalls >= 4 and .gateImageCalls == .gateCalls and .gateImages >= .gateCalls' 'typed gate received each seeded story image as multimodal content'
+echo "  ✓ the gate received one stored PNG per prepared call-in story"
 
 echo "46. Live request fills a two-conversation block through the real Pi writer/reviewer and voice clients"
 assert_status GET "$BASE_URL/channels/$CALL_CHAN_ID/live.m3u8" 200
@@ -133,6 +159,9 @@ echo "  ✓ both conversations stored the four-step outline they were written fr
 req GET "$MOCKS_URL/__control"
 assert_jq '.reviewerCalls >= 4 and .writerCalls >= 6' 'reviewer asked for a rewrite and the Pi writer produced revised scripts'
 assert_jq '.gateCalls >= 4' 'typed gate received the story material'
+assert_jq '.writerCalls >= 6 and .writerImageCalls == .writerCalls and .writerImages >= .writerCalls' 'every Pi writer call received the picked story image bytes'
+assert_jq '.reviewerCalls >= 2 and .reviewerImageCalls == .reviewerCalls and .reviewerImages >= .reviewerCalls' 'every Pi reviewer call received the picked story image bytes'
+echo "  ✓ gate, Pi writer and Pi reviewer each received stored image content on every call"
 
 echo "47. Voice output is real audio in SeaweedFS and the recorded duration matches it"
 AUDIO_URL=$(psql_run -t -A -c "SELECT audio_url FROM segment WHERE id = '$TALK_ONE';")

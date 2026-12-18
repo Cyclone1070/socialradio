@@ -43,6 +43,36 @@ describe('LlmGateDecisionClient', () => {
     );
   });
 
+  it('forwards stored image inputs with the request, including schema retries', async () => {
+    const images = [{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }];
+    const rejected = new StructuredGenerationError(
+      'Response did not match the schema',
+      '{"verdict":"bad"}',
+    );
+    generateStructured
+      .mockRejectedValueOnce(rejected)
+      .mockResolvedValueOnce(response);
+
+    await expect(client.decide({ ...request, images })).resolves.toEqual(
+      response,
+    );
+
+    expect(generateStructured).toHaveBeenNthCalledWith(
+      1,
+      'judge this story',
+      'story material',
+      gateDecisionResponseSchema,
+      images,
+    );
+    expect(generateStructured).toHaveBeenNthCalledWith(
+      2,
+      'judge this story',
+      expect.stringContaining('{"verdict":"bad"}'),
+      gateDecisionResponseSchema,
+      images,
+    );
+  });
+
   it('retries once with the rejected answer and reason attached', async () => {
     const rejected = new StructuredGenerationError(
       'Response did not match the schema',
