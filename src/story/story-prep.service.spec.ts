@@ -6,6 +6,7 @@ import type { Provider } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { ContentContract } from '../content/content.contract';
 import { computePerceptualHash } from '../content/perceptual-hash';
+import { recognizeImageText } from '../content/ocr';
 import type {
   ContentItem,
   RedditContentItem,
@@ -53,6 +54,17 @@ function fixtureFingerprint(name: string): string {
   );
   if (hash === null) throw new Error(`fixture ${name} did not fingerprint`);
   return hash;
+}
+async function fixtureOcr(name: string) {
+  const result = await recognizeImageText(
+    readFileSync(join(__dirname, '../content/__fixtures__/ocr', name)),
+    {
+      tessdataDir: join(__dirname, '../content/__fixtures__/ocr/tessdata'),
+      timeoutMs: 15_000,
+    },
+  );
+  if (result === null) throw new Error(`fixture ${name} was not recognized`);
+  return result;
 }
 const EMPTY_RESULT = {
   itemsScanned: 0,
@@ -975,6 +987,217 @@ describe('StoryPrepService', () => {
         methodVersion: GROUPING_METHOD_VERSION,
         score: null,
         sameStory: false,
+      }),
+      { em: harness.transactions[0], now: NOW },
+    );
+  });
+
+  it('joins on real OCR text from differently rendered screenshots and snapshots OCR fields', async () => {
+    const harness = createHarness();
+    const story = makeStory({ id: 'story-ocr', title: 'Screenshot story' });
+    const light = await fixtureOcr('headline-light.png');
+    const dark = await fixtureOcr('headline-dark-cropped.jpg');
+    const existingItem = redditItem({
+      itemId: 'seed-ocr',
+      title: 'Original screenshot post',
+      body: 'Original caption words with no overlap.',
+      media: [
+        makeMedia({
+          id: 'seed-ocr-media',
+          sha256: '1'.repeat(64),
+          storedPath: 'reddit/images/ocr-light.png',
+          sourceUrl: 'https://i.redd.it/ocr-light.png',
+          ocrText: light.text,
+          ocrConfidence: light.confidence,
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, existingItem);
+    const incoming = redditItem({
+      itemId: 'incoming-ocr',
+      title: 'Screenshot reposted elsewhere',
+      body: 'Different caption wording entirely.',
+      media: [
+        makeMedia({
+          id: 'incoming-ocr-media',
+          sha256: '2'.repeat(64),
+          storedPath: 'reddit/images/ocr-dark.jpg',
+          sourceUrl: 'https://i.redd.it/ocr-dark.jpg',
+          ocrText: dark.text,
+          ocrConfidence: dark.confidence,
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(0);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(1);
+    expect(result.negativeComparisonsRecorded).toBe(0);
+    expect(harness.store.stories).toHaveLength(1);
+    expect(story.materialVersion).toBe(2);
+    expect(harness.match.recordEvidence).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leftItemId: 'incoming-ocr',
+        rightItemId: 'seed-ocr',
+        method: 'image',
+        methodVersion: GROUPING_METHOD_VERSION,
+        score: 1,
+        sameStory: true,
+      }),
+      { em: harness.transactions[0], now: NOW },
+    );
+    const stored = harness.store.storyItems.find(
+      (item) => item.itemId === 'incoming-ocr',
+    );
+    expect(stored?.payload).toMatchObject({
+      media: [{ ocrText: dark.text, ocrConfidence: dark.confidence }],
+    });
+  });
+
+  it('keeps unrelated OCR text in a separate story with negative evidence', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-ocr-other',
+      title: 'Screenshot story',
+    });
+    const light = await fixtureOcr('headline-light.png');
+    const other = await fixtureOcr('other-headline.png');
+    const existingItem = redditItem({
+      itemId: 'seed-ocr-other',
+      title: 'Original screenshot post',
+      body: 'Original caption words with no overlap.',
+      media: [
+        makeMedia({
+          id: 'seed-ocr-other-media',
+          sha256: '3'.repeat(64),
+          storedPath: 'reddit/images/ocr-other-seed.png',
+          sourceUrl: 'https://i.redd.it/ocr-other-seed.png',
+          ocrText: light.text,
+          ocrConfidence: light.confidence,
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, existingItem);
+    const incoming = redditItem({
+      itemId: 'incoming-ocr-other',
+      title: 'Unrelated screenshot post',
+      body: 'Different caption wording entirely.',
+      media: [
+        makeMedia({
+          id: 'incoming-ocr-other-media',
+          sha256: '4'.repeat(64),
+          storedPath: 'reddit/images/ocr-other.png',
+          sourceUrl: 'https://i.redd.it/ocr-other.png',
+          ocrText: other.text,
+          ocrConfidence: other.confidence,
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(1);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(0);
+    expect(result.negativeComparisonsRecorded).toBe(1);
+    expect(harness.store.stories).toHaveLength(2);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(4);
+    for (const call of harness.match.recordEvidence.mock.calls as unknown[][]) {
+      const recorded = call[0] as Record<string, unknown>;
+      expect(recorded).toMatchObject({
+        sameStory: false,
+        methodVersion: GROUPING_METHOD_VERSION,
+        score: null,
+      });
+    }
+    const incomingStory = harness.store.stories.find((entry) =>
+      harness.store.storyItems.some(
+        (item) =>
+          item.storyId === entry.id && item.itemId === 'incoming-ocr-other',
+      ),
+    );
+    expect(incomingStory?.id).not.toBe(story.id);
+    const stored = harness.store.storyItems.find(
+      (item) => item.itemId === 'incoming-ocr-other',
+    );
+    expect(stored?.payload).toMatchObject({
+      media: [{ ocrText: other.text, ocrConfidence: other.confidence }],
+    });
+  });
+
+  it('records perceptual evidence ahead of higher-scoring OCR text for the same pair', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-ocr-priority',
+      title: 'Priority story',
+    });
+    const light = await fixtureOcr('headline-light.png');
+    const original = fixtureFingerprint('landscape.png');
+    const resized = fixtureFingerprint('landscape-resized.jpg');
+    const existingItem = redditItem({
+      itemId: 'seed-ocr-priority',
+      title: 'Original landscape photograph',
+      body: 'Original post body about a coastal sunset.',
+      media: [
+        makeMedia({
+          id: 'seed-ocr-priority-media',
+          sha256: '5'.repeat(64),
+          storedPath: 'reddit/images/priority-original.png',
+          sourceUrl: 'https://i.redd.it/priority-original.png',
+          perceptualHash: original,
+          ocrText: light.text,
+          ocrConfidence: 0.96,
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, existingItem);
+    const incoming = redditItem({
+      itemId: 'incoming-ocr-priority',
+      title: 'Different headline about mountains',
+      body: 'Totally unrelated wording from another person.',
+      media: [
+        makeMedia({
+          id: 'incoming-ocr-priority-media',
+          sha256: '6'.repeat(64),
+          storedPath: 'reddit/images/priority-resized.jpg',
+          sourceUrl: 'https://i.redd.it/priority-resized.jpg',
+          perceptualHash: resized,
+          ocrText: light.text,
+          ocrConfidence: 0.96,
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(0);
+    expect(result.matchesRecorded).toBe(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leftItemId: 'incoming-ocr-priority',
+        rightItemId: 'seed-ocr-priority',
+        method: 'image',
+        methodVersion: GROUPING_METHOD_VERSION,
+        score: 0.921875,
+        sameStory: true,
       }),
       { em: harness.transactions[0], now: NOW },
     );

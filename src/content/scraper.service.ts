@@ -443,6 +443,8 @@ export class ScraperService {
             item.fetchStatus,
           );
           media.perceptualHash = item.perceptualHash ?? null;
+          media.ocrText = item.ocrText ?? null;
+          media.ocrConfidence = item.ocrConfidence ?? null;
           return media;
         });
         if (mediaEntities.length > 0) {

@@ -1472,6 +1472,8 @@ describe('ScraperService', () => {
             height: 720,
             fetchStatus: 'stored',
             perceptualHash: 'dhash64-v1:00000000000003ff',
+            ocrText: 'city council approves new light rail line',
+            ocrConfidence: 0.94,
           },
           {
             position: 1,
@@ -1529,6 +1531,8 @@ describe('ScraperService', () => {
           storedPath: item.storedPath,
           fetchStatus: item.fetchStatus,
           perceptualHash: item.perceptualHash,
+          ocrText: item.ocrText,
+          ocrConfidence: item.ocrConfidence,
         })),
       ).toEqual([
         {
@@ -1539,6 +1543,8 @@ describe('ScraperService', () => {
           storedPath: 'reddit/images/a.jpeg',
           fetchStatus: 'stored',
           perceptualHash: 'dhash64-v1:00000000000003ff',
+          ocrText: 'city council approves new light rail line',
+          ocrConfidence: 0.94,
         },
         {
           postId: 'post-uuid',
@@ -1548,6 +1554,8 @@ describe('ScraperService', () => {
           storedPath: null,
           fetchStatus: 'failed',
           perceptualHash: null,
+          ocrText: null,
+          ocrConfidence: null,
         },
       ]);
       const upsertedComments = mockEntityManager.upsertMany.mock.calls[0][1];

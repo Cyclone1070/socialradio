@@ -148,7 +148,7 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (119 suites / 1,181 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (121 suites / 1,214 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and Pi writer/reviewer,
 `deployment/mocks/content-server.mts` serves RSS and media, and
@@ -169,29 +169,51 @@ The legacy Tier 2 script-generation probes
 `run-contract-tests.sh` runs only the reddit and voice probes.
 
 - **Still not accepted by Tier 1:** provider fidelity, real TTS quality and
-  OCR/local-feature image matching. Perceptual-hash image matching is implemented
-  and covered by unit tests, but not asserted by the deterministic Tier 1
-  fixtures. The voice mock replays a fixed placeholder recording and model vision
-  is the deterministic mock; a green run is not evidence for those gaps.
+  local-feature image matching. Exact, perceptual-hash and OCR-text image
+  matching are implemented and covered by unit tests. The full Tier 1 stack is
+  green with `tesseract-ocr` + `tesseract-ocr-data-eng` in the runner image, the
+  regenerated baseline migration and grouping-version assertion `v3`; Tier 1
+  verifies that runtime and stack, not OCR behaviour (covered by real-engine
+  fixtures in the unit gate). The voice mock replays a fixed placeholder
+  recording and model vision is the deterministic mock; a green run is not
+  evidence for those gaps or local-feature matching.
 - **Done means (remaining):** real-provider Tier 2 contract coverage where it is
   worth the cost, and closing the engine and image gaps tracked in 2.9 and §3.
 
-### 2.9 OCR and local-feature image matching (perceptual-hash stage done)
+### 2.9 OCR and local-feature image matching (perceptual-hash and OCR stages done)
 
 The locked grouping design has perceptual-hash, OCR and local-feature image
 matching. The perceptual-hash stage is implemented: capture decodes stored
 PNG/JPEG bytes into a 64-bit dHash, persists it as nullable
 `post_media.perceptual_hash`, and grouping aligns fingerprints in gallery order
-after exact and text evidence using the calibrated cutoff. The OCR and
-local-feature stages are not written. Stored image bytes are passed to
+after exact and text evidence using the calibrated cutoff. The OCR stage is
+implemented: capture runs local `tesseract` over PNG/JPEG bytes via stdin/stdout
+TSV (8 MP/2,000-char caps, 5 s timeout, 0.6 mean-confidence floor), normalizes
+NFKC/lowercase alphanumeric words and persists nullable `post_media.ocr_text` /
+`post_media.ocr_confidence`; missing engine/data, timeouts, low confidence,
+noise and legacy/null rows store/produce no OCR evidence and never fail capture.
+Grouping compares OCR token sets for same-kind items in ordered unique gallery
+order after exact/perceptual evidence, requiring confidence >= 0.6, >= 20
+normalized chars, >= 3 tokens, token-set Jaccard >= 0.6 and the gallery overlap
+threshold under grouping version `v3`. Limits: English `eng` only; rotated or
+heavily cropped screenshots with unreadable text do not match; no semantic
+equivalence and repeated boilerplate above the minimum can still match.
+Production runner prerequisites: Alpine `tesseract-ocr` and
+`tesseract-ocr-data-eng` installed at image build time (no request-time
+network); unit tests bundle deterministic rendered fixtures and Apache-2.0
+English traineddata but still need a local `tesseract` binary. The
+local-feature stage is not written. Stored image bytes are passed to
 gate/writer/reviewer models that accept image input (see 2.8).
 
-- **Blocks:** joining screenshots by their text and verifying crops or rotations
-  with local features; perceptual hashes tolerate recompression, resizing and
-  small border crops only.
-- **Done means:** OCR and local-feature matching with calibrated fixtures and
-  updated tests. No OCR/local-feature backfill is required because databases are
-  rebuilt from the generated baseline.
+- **Blocks:** verifying crops or rotations with local features (OCR can join
+  screenshots with readable overlapping text, but cannot recover unreadable or
+  rotated text); perceptual hashes tolerate recompression, resizing and small
+  border crops only.
+- **Done means:** local-feature matching with calibrated fixtures and updated
+  tests. The OCR runner packages and migration are verified by the green Tier 1
+  stack; OCR match behaviour is covered by unit fixtures. No OCR/local-feature
+  backfill is required because databases are rebuilt from the generated
+  baseline.
 
 ## 3. External dependencies with lead time
 

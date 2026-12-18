@@ -84,6 +84,39 @@ describe('PostMedia', () => {
     }
   });
 
+  it('normalizes and validates OCR text and confidence', () => {
+    const media = new PostMedia();
+    expect(media.ocrText).toBeNull();
+    expect(media.ocrConfidence).toBeNull();
+
+    media.ocrText = '  city council approves new light rail line  ';
+    media.ocrConfidence = 0.96;
+    expect(media.ocrText).toBe('city council approves new light rail line');
+    expect(media.ocrConfidence).toBe(0.96);
+
+    media.ocrText = '   ';
+    expect(media.ocrText).toBeNull();
+    media.ocrText = null;
+    expect(media.ocrText).toBeNull();
+    media.ocrConfidence = 0;
+    expect(media.ocrConfidence).toBe(0);
+    media.ocrConfidence = 1;
+    expect(media.ocrConfidence).toBe(1);
+    media.ocrConfidence = null;
+    expect(media.ocrConfidence).toBeNull();
+
+    for (const invalid of [-0.01, 1.01, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => {
+        media.ocrConfidence = invalid;
+      }).toThrow('PostMedia ocrConfidence');
+    }
+    expect(() => {
+      media.ocrText = 'x'.repeat(2001);
+    }).toThrow('PostMedia ocrText');
+    media.ocrText = 'x'.repeat(2000);
+    expect(media.ocrText).toHaveLength(2000);
+  });
+
   it('rejects invalid kinds, statuses, positions and required text', () => {
     const media = new PostMedia();
     expect(() => {

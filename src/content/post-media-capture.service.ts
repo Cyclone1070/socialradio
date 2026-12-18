@@ -5,6 +5,11 @@ import { StorageService } from '../infrastructure/storage/storage.service';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { detectImageFormat } from './image-dimensions';
 import { computePerceptualHash } from './perceptual-hash';
+import {
+  OCR_DEFAULT_TIMEOUT_MS,
+  recognizeImageText,
+  type OcrOptions,
+} from './ocr';
 import { SafeHttpClient } from './safe-http.client';
 import type {
   CapturedPostMedia,
@@ -33,6 +38,7 @@ export class PostMediaCaptureService {
   private readonly fetchTimeoutMs: number;
   private readonly maxFetchBytes: number;
   private readonly maxRedirects: number;
+  private readonly ocrOptions: OcrOptions;
 
   constructor(
     private readonly http: SafeHttpClient,
@@ -51,6 +57,18 @@ export class PostMediaCaptureService {
       config?.get<string>('MEDIA_REDIRECT_LIMIT'),
       MEDIA_REDIRECT_LIMIT,
     );
+    const tesseractPath = config?.get<string>('OCR_TESSERACT_PATH')?.trim();
+    const tessdataDir = config?.get<string>('OCR_TESSDATA_DIR')?.trim();
+    const language = config?.get<string>('OCR_LANGUAGE')?.trim();
+    this.ocrOptions = {
+      ...(tesseractPath ? { tesseractPath } : {}),
+      ...(tessdataDir ? { tessdataDir } : {}),
+      ...(language ? { language } : {}),
+      timeoutMs: this.number(
+        config?.get<string>('OCR_TIMEOUT_MS'),
+        OCR_DEFAULT_TIMEOUT_MS,
+      ),
+    };
   }
 
   async captureImage(
@@ -68,6 +86,8 @@ export class PostMediaCaptureService {
       height: null,
       fetchStatus: 'failed',
       perceptualHash: null,
+      ocrText: null,
+      ocrConfidence: null,
     });
 
     try {
@@ -94,6 +114,7 @@ export class PostMediaCaptureService {
       }
       const sha256 = createHash('sha256').update(response.body).digest('hex');
       const perceptualHash = computePerceptualHash(response.body);
+      const ocr = await recognizeImageText(response.body, this.ocrOptions);
       const key = `${MEDIA_STORAGE_PREFIX}/${sha256}.${format.extension}`;
       if (!(await this.storage.exists(key))) {
         await this.storage.write({
@@ -112,6 +133,8 @@ export class PostMediaCaptureService {
         height: format.height,
         fetchStatus: 'stored',
         perceptualHash,
+        ocrText: ocr?.text ?? null,
+        ocrConfidence: ocr?.confidence ?? null,
       };
     } catch (err: unknown) {
       this.logger.warn(
@@ -138,6 +161,8 @@ export class PostMediaCaptureService {
       height: null,
       fetchStatus: 'metadata_only',
       perceptualHash: null,
+      ocrText: null,
+      ocrConfidence: null,
     };
   }
 

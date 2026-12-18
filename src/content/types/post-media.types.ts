@@ -25,6 +25,14 @@ export interface PostMediaData {
    * previously stored story snapshots without the field remain readable.
    */
   perceptualHash?: string | null;
+  /**
+   * Normalized OCR text extracted locally from stored PNG/JPEG bytes, capped at
+   * `OCR_MAX_TEXT_CHARS`, or null when OCR was absent, unusable or failed.
+   * Optional so previously stored story snapshots without the field stay readable.
+   */
+  ocrText?: string | null;
+  /** Character-weighted mean tesseract word confidence in [0, 1], or null. */
+  ocrConfidence?: number | null;
 }
 
 /** Captured media metadata ready to be persisted against a post. */

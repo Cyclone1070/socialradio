@@ -166,6 +166,8 @@ export const PostMediaSchema = new EntitySchema<PostMedia>({
       nullable: true,
       accessor: true,
     },
+    ocrText: { type: 'text', nullable: true, accessor: true },
+    ocrConfidence: { type: 'double', nullable: true, accessor: true },
     width: { type: 'integer', nullable: true, accessor: true },
     height: { type: 'integer', nullable: true, accessor: true },
     fetchStatus: { type: 'string', length: 32, accessor: true },
@@ -184,6 +186,15 @@ export const PostMediaSchema = new EntitySchema<PostMedia>({
     {
       name: 'post_media_position_non_negative',
       expression: 'position >= 0',
+    },
+    {
+      name: 'post_media_ocr_confidence_range',
+      expression:
+        'ocr_confidence is null or (ocr_confidence >= 0 and ocr_confidence <= 1)',
+    },
+    {
+      name: 'post_media_ocr_text_length',
+      expression: 'ocr_text is null or char_length(ocr_text) <= 2000',
     },
   ],
 });

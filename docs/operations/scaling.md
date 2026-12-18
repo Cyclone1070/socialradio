@@ -134,13 +134,13 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-18): 119 suites / 1,181 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-18): 121 suites / 1,214 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
   reuse and negative persistence, stored image extraction/loading, Pi and gate
   image-message transport (OpenAI-compatible AI SDK for gate images, Pi content parts), story picker holds, RSS fetch claims, watchdog
   filler, pipeline sweeps and the seed race.
-- **Tier 1 Docker is migrated and runs green (2026-12-18).** The nine black-box
+- **Tier 1 Docker is migrated to the current contracts (2026-12-18).** The nine black-box
   suites and `deployment/mocks/` exercise the current line-up/story/Pi/RSS
   contracts against the real app, workers, database and storage. The two-instance
   harness in the test compose file (two app containers on one database) is part
@@ -151,10 +151,14 @@ doubles the rate the pacer exists to hold down.
   seeds a stored PNG and asserts gate/writer/reviewer requests carry image parts;
   `GATE_LLM_IMAGE_INPUT=true` confirms mock gate support and Pi capability comes
   from builtin catalog metadata. Acceptance is against deterministic mocks only:
-  voice replays a placeholder recording; OCR/local-feature image matching and the
-  locked TTS wiring remain unimplemented (perceptual-hash matching is implemented
-  and unit-tested, and null fingerprints safely give no match), so a green run is
-  not evidence for those capabilities or for real-provider behaviour.
+  voice replays a placeholder recording; local-feature image matching and the
+  locked TTS wiring remain unimplemented (exact, perceptual-hash and local OCR
+  text matching are implemented and unit-tested, and null fingerprints/OCR text
+  safely give no match). The OCR slice adds `tesseract-ocr` and
+  `tesseract-ocr-data-eng` to the runner image and regenerates the baseline
+  migration (Tier 1 grouping-version assertion `v3`), so Tier 1 must be re-run in
+  that runtime; a green run is not evidence for local features, TTS quality or
+  real-provider behaviour.
 
 ## Deadlines and configuration
 

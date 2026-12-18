@@ -2013,6 +2013,38 @@
           "enumItems": [],
           "mappedType": "string"
         },
+        "ocr_text": {
+          "name": "ocr_text",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "ocr_confidence": {
+          "name": "ocr_confidence",
+          "type": "double precision",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "double"
+        },
         "width": {
           "name": "width",
           "type": "int",
@@ -2112,6 +2144,16 @@
           "name": "post_media_position_non_negative",
           "expression": "position >= 0",
           "definition": "check ((position >= 0))"
+        },
+        {
+          "name": "post_media_ocr_confidence_range",
+          "expression": "ocr_confidence is null or (ocr_confidence >= 0 and ocr_confidence <= 1)",
+          "definition": "check ((ocr_confidence is null or (ocr_confidence >= 0 and ocr_confidence <= 1)))"
+        },
+        {
+          "name": "post_media_ocr_text_length",
+          "expression": "ocr_text is null or char_length(ocr_text) <= 2000",
+          "definition": "check ((ocr_text is null or char_length(ocr_text) <= 2000))"
         }
       ],
       "foreignKeys": {

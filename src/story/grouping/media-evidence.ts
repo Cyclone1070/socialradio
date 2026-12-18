@@ -1,5 +1,6 @@
 import type { ContentItem } from '../../content/types/content-item.types';
 import { isValidPerceptualHash } from '../../content/perceptual-hash';
+import { normalizeOcrText } from '../../content/ocr';
 import { GROUPING_CONSTANTS } from './constants';
 import { GROUPING_METHOD_VERSION, type MatchEvidence } from './match.types';
 
@@ -8,6 +9,8 @@ interface StoredImageRow {
   sha256: string | null;
   storedPath: string | null;
   perceptualHash?: string | null;
+  ocrText?: string | null;
+  ocrConfidence?: number | null;
 }
 
 export interface StoredImageEntry {
@@ -15,6 +18,8 @@ export interface StoredImageEntry {
   order: number;
   identity: string;
   perceptualHash: string | null;
+  ocrText: string | null;
+  ocrConfidence: number | null;
 }
 
 function storedImageIdentity(row: StoredImageRow): string | null {
@@ -27,6 +32,22 @@ function storedImageIdentity(row: StoredImageRow): string | null {
 
 function storedPerceptualHash(row: StoredImageRow): string | null {
   return isValidPerceptualHash(row.perceptualHash) ? row.perceptualHash : null;
+}
+
+function storedOcrText(row: StoredImageRow): string | null {
+  if (typeof row.ocrText !== 'string') return null;
+  const normalized = normalizeOcrText(row.ocrText);
+  return normalized || null;
+}
+
+function storedOcrConfidence(row: StoredImageRow): number | null {
+  const confidence = row.ocrConfidence;
+  return typeof confidence === 'number' &&
+    Number.isFinite(confidence) &&
+    confidence >= 0 &&
+    confidence <= 1
+    ? confidence
+    : null;
 }
 
 /**
@@ -45,9 +66,18 @@ export function storedImageEntries(item: ContentItem): StoredImageEntry[] {
     position: number,
     identity: string | null,
     perceptualHash: string | null,
+    ocrText: string | null,
+    ocrConfidence: number | null,
   ): void => {
     if (identity === null) return;
-    entries.push({ position, order, identity, perceptualHash });
+    entries.push({
+      position,
+      order,
+      identity,
+      perceptualHash,
+      ocrText,
+      ocrConfidence,
+    });
     order += 1;
   };
   for (const media of item.material.media) {
@@ -56,10 +86,12 @@ export function storedImageEntries(item: ContentItem): StoredImageEntry[] {
       media.position,
       storedImageIdentity(media),
       storedPerceptualHash(media),
+      storedOcrText(media),
+      storedOcrConfidence(media),
     );
   }
   for (const image of item.material.linkSnapshot?.images ?? []) {
-    add(image.position, storedImageIdentity(image), null);
+    add(image.position, storedImageIdentity(image), null, null, null);
   }
 
   entries.sort(
@@ -72,6 +104,14 @@ export function storedImageEntries(item: ContentItem): StoredImageEntry[] {
     if (existing) {
       if (existing.perceptualHash === null && entry.perceptualHash !== null) {
         existing.perceptualHash = entry.perceptualHash;
+      }
+      if (
+        (existing.ocrText === null || existing.ocrConfidence === null) &&
+        entry.ocrText !== null &&
+        entry.ocrConfidence !== null
+      ) {
+        existing.ocrText = entry.ocrText;
+        existing.ocrConfidence = entry.ocrConfidence;
       }
       continue;
     }

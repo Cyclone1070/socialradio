@@ -65,6 +65,8 @@ function mediaList(): PostMediaData[] {
       height: 720,
       fetchStatus: 'stored',
       perceptualHash: 'dhash64-v1:707373ba98f17124',
+      ocrText: 'city council approves new light rail line',
+      ocrConfidence: 0.96,
     },
     {
       id: 'media-1',
@@ -259,6 +261,10 @@ describe('story-item mapper', () => {
     expect(reconstructed.material.media[0].perceptualHash).toBe(
       'dhash64-v1:707373ba98f17124',
     );
+    expect(reconstructed.material.media[0].ocrText).toBe(
+      'city council approves new light rail line',
+    );
+    expect(reconstructed.material.media[0].ocrConfidence).toBe(0.96);
   });
 
   it('reconstructs an RSS ContentItem from a stored story item', () => {

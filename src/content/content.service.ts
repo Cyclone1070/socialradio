@@ -103,6 +103,8 @@ export class ContentService implements ContentContract {
       storedPath: media.storedPath,
       sha256: media.sha256,
       perceptualHash: media.perceptualHash,
+      ocrText: media.ocrText,
+      ocrConfidence: media.ocrConfidence,
       width: media.width,
       height: media.height,
       fetchStatus: media.fetchStatus,

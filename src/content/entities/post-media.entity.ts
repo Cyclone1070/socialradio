@@ -5,6 +5,7 @@ import {
   type PostMediaKind,
 } from '../types/post-media.types';
 import { isValidPerceptualHash } from '../perceptual-hash';
+import { OCR_MAX_TEXT_CHARS } from '../ocr';
 
 export class PostMedia {
   private _id!: string;
@@ -15,6 +16,8 @@ export class PostMedia {
   private _storedPath: string | null = null;
   private _sha256: string | null = null;
   private _perceptualHash: string | null = null;
+  private _ocrText: string | null = null;
+  private _ocrConfidence: number | null = null;
   private _width: number | null = null;
   private _height: number | null = null;
   private _fetchStatus: PostMediaFetchStatus = 'stored';
@@ -141,6 +144,43 @@ export class PostMedia {
       throw new Error('PostMedia perceptualHash is invalid');
     }
     this._perceptualHash = normalized;
+  }
+
+  get ocrText(): string | null {
+    return this._ocrText;
+  }
+
+  set ocrText(value: string | null) {
+    if (value === null || value === undefined) {
+      this._ocrText = null;
+      return;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+      this._ocrText = null;
+      return;
+    }
+    if (trimmed.length > OCR_MAX_TEXT_CHARS) {
+      throw new Error(
+        `PostMedia ocrText must be at most ${OCR_MAX_TEXT_CHARS} characters`,
+      );
+    }
+    this._ocrText = trimmed;
+  }
+
+  get ocrConfidence(): number | null {
+    return this._ocrConfidence;
+  }
+
+  set ocrConfidence(value: number | null) {
+    if (value === null || value === undefined) {
+      this._ocrConfidence = null;
+      return;
+    }
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error('PostMedia ocrConfidence must be between 0 and 1');
+    }
+    this._ocrConfidence = value;
   }
 
   get width(): number | null {

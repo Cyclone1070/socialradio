@@ -19,10 +19,10 @@ export interface MatchEvidence {
 export const GROUPING_METHOD_VERSION = GROUPING_CONSTANTS.version;
 
 /**
- * Image evidence kinds in the locked grouping pipeline. Only exact stored
- * SHA-256 identity and gallery order are implemented now. Perceptual hashes,
- * OCR text and local features remain typed extension points for later
- * calibrated stages; no fake evidence is produced for them.
+ * Image evidence kinds in the locked grouping pipeline. Exact stored SHA-256
+ * identity, gallery order, perceptual hashes and local OCR text are
+ * implemented. Local-feature matching remains a typed extension point for a
+ * later calibrated stage; OCR text is not local-feature evidence.
  */
 export const IMAGE_EVIDENCE_KINDS = [
   'exact-sha256',
@@ -36,6 +36,8 @@ export type ImageEvidenceKind = (typeof IMAGE_EVIDENCE_KINDS)[number];
 export const IMPLEMENTED_IMAGE_EVIDENCE_KINDS = [
   'exact-sha256',
   'gallery-order',
+  'perceptual-hash',
+  'ocr-text',
 ] as const satisfies readonly ImageEvidenceKind[];
 export type ImplementedImageEvidenceKind =
   (typeof IMPLEMENTED_IMAGE_EVIDENCE_KINDS)[number];

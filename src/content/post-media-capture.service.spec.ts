@@ -23,6 +23,20 @@ function fixture(name: string): Buffer {
   return readFileSync(join(__dirname, '__fixtures__', 'perceptual-hash', name));
 }
 
+function ocrFixture(name: string): Buffer {
+  return readFileSync(join(__dirname, '__fixtures__', 'ocr', name));
+}
+
+function ocrConfig(overrides: Record<string, string | null> = {}) {
+  const values: Record<string, string> = {
+    OCR_TESSDATA_DIR: join(__dirname, '__fixtures__', 'ocr', 'tessdata'),
+    OCR_TIMEOUT_MS: '15000',
+  };
+  return {
+    get: (key: string) => (key in overrides ? overrides[key] : values[key]),
+  } as unknown as ConfigService;
+}
+
 function response(body: Buffer, status = 200) {
   return {
     status,
@@ -89,6 +103,8 @@ describe('PostMediaCaptureService', () => {
       height: 720,
       fetchStatus: 'stored',
       perceptualHash: null,
+      ocrText: null,
+      ocrConfidence: null,
     });
   });
 
@@ -117,6 +133,8 @@ describe('PostMediaCaptureService', () => {
       height: 360,
       fetchStatus: 'stored',
       perceptualHash: 'dhash64-v1:707373ba98f17124',
+      ocrText: null,
+      ocrConfidence: null,
     });
   });
 
@@ -145,6 +163,55 @@ describe('PostMediaCaptureService', () => {
       maxRedirects: 2,
       headers: { Accept: 'image/*' },
     });
+  });
+
+  it('stores real OCR text and confidence alongside the perceptual fingerprint', async () => {
+    const body = ocrFixture('headline-light.png');
+    http.get.mockResolvedValue(response(body));
+    const configured = new PostMediaCaptureService(
+      http as unknown as SafeHttpClient,
+      storage as unknown as StorageService,
+      ocrConfig(),
+    );
+
+    const result = await configured.captureImage('https://i.redd.it/meme.png', {
+      position: 0,
+      mediaKind: 'image',
+    });
+
+    expect(result).toMatchObject({
+      fetchStatus: 'stored',
+      storedPath: `reddit/images/${createHash('sha256').update(body).digest('hex')}.png`,
+      ocrText:
+        'city council approves new light rail line after late night budget vote construction is expected to begin next spring along the waterfront corridor',
+    });
+    expect(typeof result.ocrConfidence).toBe('number');
+    expect(result.ocrConfidence).toBeGreaterThanOrEqual(0.9);
+    expect(result.ocrConfidence).toBeLessThanOrEqual(1);
+    expect(result.perceptualHash ?? '').toMatch(/^dhash64-v1:[0-9a-f]{16}$/);
+  });
+
+  it('keeps capture stored with null OCR when the engine is unavailable', async () => {
+    const body = ocrFixture('headline-light.png');
+    http.get.mockResolvedValue(response(body));
+    const configured = new PostMediaCaptureService(
+      http as unknown as SafeHttpClient,
+      storage as unknown as StorageService,
+      ocrConfig({ OCR_TESSERACT_PATH: '/definitely/missing/tesseract' }),
+    );
+
+    const result = await configured.captureImage('https://i.redd.it/a.png', {
+      position: 0,
+      mediaKind: 'image',
+    });
+
+    expect(result).toMatchObject({
+      fetchStatus: 'stored',
+      ocrText: null,
+      ocrConfidence: null,
+    });
+    expect(result.perceptualHash ?? '').toMatch(/^dhash64-v1:/);
+    expect(storage.write).toHaveBeenCalled();
   });
 
   it('reuses an already stored object with the same hash', async () => {
@@ -187,6 +254,8 @@ describe('PostMediaCaptureService', () => {
       height: null,
       fetchStatus: 'failed',
       perceptualHash: null,
+      ocrText: null,
+      ocrConfidence: null,
     });
   });
 
@@ -253,6 +322,8 @@ describe('PostMediaCaptureService', () => {
       height: null,
       fetchStatus: 'metadata_only',
       perceptualHash: null,
+      ocrText: null,
+      ocrConfidence: null,
     });
     expect(http.get).not.toHaveBeenCalled();
     expect(storage.write).not.toHaveBeenCalled();

@@ -84,6 +84,10 @@ describe('Migration schema snapshot', () => {
       expect(sql).toContain('"segment_slot_id_foreign"');
       expect(sql).toContain('create table "post_media"');
       expect(sql).toContain('"perceptual_hash" varchar(32) null');
+      expect(sql).toContain('"ocr_text" text null');
+      expect(sql).toContain('"ocr_confidence" double precision null');
+      expect(sql).toContain('post_media_ocr_confidence_range');
+      expect(sql).toContain('post_media_ocr_text_length');
       expect(sql).toContain('"link_snapshot" jsonb');
       expect(sql).toContain('"author" varchar(255) null');
       expect(sql).toContain('"post_id" uuid not null');

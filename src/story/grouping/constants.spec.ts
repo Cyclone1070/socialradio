@@ -49,6 +49,8 @@ describe('grouping constants', () => {
     expect(text.minhash.rows).toBeGreaterThan(0);
     expect(Number.isInteger(image.ocrMinChars)).toBe(true);
     expect(image.ocrMinChars).toBeGreaterThan(0);
+    expect(Number.isInteger(image.ocrMinWords)).toBe(true);
+    expect(image.ocrMinWords).toBeGreaterThan(0);
     expect(Number.isInteger(image.featureMinInliers)).toBe(true);
     expect(image.featureMinInliers).toBeGreaterThan(0);
   });

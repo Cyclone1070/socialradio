@@ -247,6 +247,8 @@ describe('ContentService', () => {
         'media-1',
       );
       media.perceptualHash = 'dhash64-v1:abcdef0123456789';
+      media.ocrText = 'city council approves new light rail line';
+      media.ocrConfidence = 0.96;
       Object.defineProperty(post, 'media', {
         value: { getItems: () => [media] },
       });
@@ -283,6 +285,8 @@ describe('ContentService', () => {
             height: 720,
             fetchStatus: 'stored',
             perceptualHash: 'dhash64-v1:abcdef0123456789',
+            ocrText: 'city council approves new light rail line',
+            ocrConfidence: 0.96,
           },
         ],
       });
@@ -507,6 +511,8 @@ describe('ContentService', () => {
                 height: 200,
                 fetchStatus: 'stored',
                 perceptualHash: null,
+                ocrText: null,
+                ocrConfidence: null,
               },
             ],
           },

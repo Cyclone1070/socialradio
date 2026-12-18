@@ -95,6 +95,8 @@ describe('Database mapping round trips', () => {
       height: 720,
       fetch_status: 'stored',
       perceptual_hash: 'dhash64-v1:00000000000003ff',
+      ocr_text: 'city council approves new light rail line',
+      ocr_confidence: 0.94,
     });
     const segment = fork().map(MusicSegment, {
       id: '44444444-4444-4444-4444-444444444444',
@@ -138,6 +140,8 @@ describe('Database mapping round trips', () => {
     expect(media.height).toBe(720);
     expect(media.fetchStatus).toBe('stored');
     expect(media.perceptualHash).toBe('dhash64-v1:00000000000003ff');
+    expect(media.ocrText).toBe('city council approves new light rail line');
+    expect(media.ocrConfidence).toBe(0.94);
     expect(segment.channelId).toBe(CHANNEL_ID);
     expect(channel.currentSegmentId).toBe(
       '44444444-4444-4444-4444-444444444444',
