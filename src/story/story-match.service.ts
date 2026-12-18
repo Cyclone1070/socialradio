@@ -143,4 +143,15 @@ export class StoryMatchService {
     }
     return repo.find(where);
   }
+
+  /** Read every cached pair outcome for one grouping algorithm version. */
+  async listForVersion(
+    methodVersion: string,
+    options: { em?: EntityManager } = {},
+  ): Promise<StoryMatch[]> {
+    const repo = options.em
+      ? options.em.getRepository(StoryMatchSchema)
+      : this.matchRepo;
+    return repo.find({ methodVersion });
+  }
 }

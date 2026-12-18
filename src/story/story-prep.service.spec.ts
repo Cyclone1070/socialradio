@@ -13,6 +13,7 @@ import type { PostMediaData } from '../content/types/post-media.types';
 import type { ContentSource, SourceRef } from '../content/types/source.types';
 import { Story } from './entities/story.entity';
 import { StoryItem } from './entities/story-item.entity';
+import { StoryMatch } from './entities/story-match.entity';
 import {
   StoryItemSchema,
   StorySchema,
@@ -33,6 +34,7 @@ import type { StoryKind, StoryStatus } from './types/story.types';
 import { GROUPING_METHOD_VERSION } from './grouping/match.types';
 import { minhashNearDuplicate } from './grouping/minhash';
 import { itemText, wordShingles } from './grouping/text';
+import { pairKey } from './grouping/pair-key';
 
 const NOW = new Date('2026-12-17T12:00:00.000Z');
 const HOUR_MS = 60 * 60 * 1000;
@@ -48,6 +50,8 @@ const EMPTY_RESULT = {
   storiesCreated: 0,
   storiesReopened: 0,
   matchesRecorded: 0,
+  negativeComparisonsRecorded: 0,
+  cachedComparisonsReused: 0,
 };
 
 function expectedUseBy(kind: StoryKind, publishedAt: Date): Date {
@@ -385,6 +389,7 @@ function createHarness(
 
   const match = {
     recordEvidence: jest.fn(() => Promise.resolve(undefined)),
+    listForVersion: jest.fn(() => Promise.resolve([] as StoryMatch[])),
   };
 
   const createTx = (): FakeTx => {
@@ -504,6 +509,8 @@ describe('StoryPrepService', () => {
       storiesCreated: 1,
       storiesReopened: 0,
       matchesRecorded: 0,
+      negativeComparisonsRecorded: 0,
+      cachedComparisonsReused: 0,
     });
     expect(harness.store.stories).toHaveLength(1);
     const story = harness.store.stories[0];
@@ -916,7 +923,18 @@ describe('StoryPrepService', () => {
     expect(created.title).toBe('A completely separate story');
     expect(created.materialVersion).toBe(1);
     expect(harness.store.storyItems).toHaveLength(2);
-    expect(harness.match.recordEvidence).not.toHaveBeenCalled();
+    expect(result.negativeComparisonsRecorded).toBe(1);
+    expect(result.cachedComparisonsReused).toBe(0);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(4);
+    for (const [recorded, options] of harness.match.recordEvidence.mock
+      .calls as unknown[][]) {
+      expect(recorded).toMatchObject({
+        sameStory: false,
+        methodVersion: GROUPING_METHOD_VERSION,
+        score: null,
+      });
+      expect(options).toEqual({ em: harness.transactions[0], now: NOW });
+    }
   });
 
   it('never compares or joins across story kinds even with identical URL and text', async () => {
@@ -1861,6 +1879,351 @@ describe('StoryPrepService', () => {
     expect(harness.store.storyItems).toHaveLength(1);
     expect(harness.store.storyItems[0].itemId).toBe('seed-rollback');
     expect(harness.store.storyItems[0].storyId).toBe('story-rollback');
+  });
+
+  it('reuses cached positive evidence instead of recomputing or rewriting the pair', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-cache-positive',
+      title: 'Cached positive story',
+    });
+    const seed = redditItem({
+      itemId: 'a-cache-seed',
+      title: 'Garden tomatoes ripened early this summer',
+      url: 'https://example.com/garden-story',
+      body: 'Tomato plants produced bright fruit after a warm spring.',
+    });
+    seedOpenStoryWithItem(harness, story, seed);
+    const incoming = redditItem({
+      itemId: 'b-cache-incoming',
+      title: 'Regional rail timetable changes next month',
+      url: 'https://example.com/rail-story',
+      body: 'New commuter trains will stop at the rebuilt station.',
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    harness.match.listForVersion.mockResolvedValue([
+      new StoryMatch(
+        pairKey(
+          { kind: 'reddit_post', itemId: 'a-cache-seed' },
+          { kind: 'reddit_post', itemId: 'b-cache-incoming' },
+        ),
+        'reddit_post',
+        'a-cache-seed',
+        'reddit_post',
+        'b-cache-incoming',
+        'minhash',
+        0.82,
+        true,
+        GROUPING_METHOD_VERSION,
+        NOW,
+        'cached-positive-row',
+      ),
+    ]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(harness.match.listForVersion).toHaveBeenCalledWith(
+      GROUPING_METHOD_VERSION,
+      { em: harness.transactions[0] },
+    );
+    expect(result.storiesCreated).toBe(0);
+    expect(result.storiesReopened).toBe(0);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(0);
+    expect(result.negativeComparisonsRecorded).toBe(0);
+    expect(result.cachedComparisonsReused).toBe(1);
+    expect(harness.match.recordEvidence).not.toHaveBeenCalled();
+    expect(harness.store.stories).toHaveLength(1);
+    expect(story.materialVersion).toBe(2);
+    expect(story.gatedVersion).toBe(0);
+    expect(story.status).toBe('open');
+    const added = harness.store.storyItems.find(
+      (item) => item.itemId === 'b-cache-incoming',
+    );
+    expect(added?.storyId).toBe(story.id);
+    expect(added?.position).toBe(1);
+    expect(added?.suppressed).toBe(false);
+  });
+
+  it('uses complete cached negative outcomes to skip matching even identical material', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-cache-negative',
+      title: 'Cached negative story',
+    });
+    const sharedUrl = 'https://example.com/identical-cached-story';
+    const seed = redditItem({
+      itemId: 'a-cache-negative-seed',
+      title: 'Shared cached story title',
+      url: sharedUrl,
+      body: 'Shared cached story body with identical material.',
+    });
+    seedOpenStoryWithItem(harness, story, seed);
+    const incoming = redditItem({
+      itemId: 'b-cache-negative-incoming',
+      title: 'Shared cached story title',
+      url: sharedUrl,
+      body: 'Shared cached story body with identical material.',
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    harness.match.listForVersion.mockResolvedValue(
+      (['exact', 'image', 'minhash', 'simhash'] as const).map(
+        (method, index) =>
+          new StoryMatch(
+            pairKey(
+              { kind: 'reddit_post', itemId: 'a-cache-negative-seed' },
+              { kind: 'reddit_post', itemId: 'b-cache-negative-incoming' },
+            ),
+            'reddit_post',
+            'a-cache-negative-seed',
+            'reddit_post',
+            'b-cache-negative-incoming',
+            method,
+            null,
+            false,
+            GROUPING_METHOD_VERSION,
+            NOW,
+            `cached-negative-row-${index}`,
+          ),
+      ),
+    );
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(1);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(0);
+    expect(result.negativeComparisonsRecorded).toBe(0);
+    expect(result.cachedComparisonsReused).toBe(1);
+    expect(harness.match.recordEvidence).not.toHaveBeenCalled();
+    expect(harness.store.stories).toHaveLength(2);
+    expect(story.materialVersion).toBe(1);
+    expect(story.updatedAt).toEqual(new Date(NOW.getTime() - 2 * HOUR_MS));
+    const created = harness.store.stories.find(
+      (candidate) => candidate.id !== story.id,
+    );
+    expect(created?.title).toBe('Shared cached story title');
+    const added = harness.store.storyItems.find(
+      (item) => item.itemId === 'b-cache-negative-incoming',
+    );
+    expect(added?.storyId).toBe(created?.id);
+    expect(added?.suppressed).toBe(false);
+  });
+
+  it('ignores an old-version cached positive instead of joining unrelated material', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-old-positive',
+      title: 'Old version positive story',
+    });
+    const seed = redditItem({
+      itemId: 'a-old-positive-seed',
+      title: 'Solar panels installed on the town hall roof',
+      url: 'https://example.com/solar-story',
+      body: 'Crews finished the rooftop installation after a summer of work.',
+    });
+    seedOpenStoryWithItem(harness, story, seed);
+    const incoming = redditItem({
+      itemId: 'b-old-positive-incoming',
+      title: 'The harbor market moves to a winter schedule',
+      url: 'https://example.com/market-story',
+      body: 'Stallholders will trade indoors from the first weekend of October.',
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    harness.match.listForVersion.mockResolvedValue([
+      new StoryMatch(
+        pairKey(
+          { kind: 'reddit_post', itemId: 'a-old-positive-seed' },
+          { kind: 'reddit_post', itemId: 'b-old-positive-incoming' },
+        ),
+        'reddit_post',
+        'a-old-positive-seed',
+        'reddit_post',
+        'b-old-positive-incoming',
+        'exact',
+        1,
+        true,
+        'v0',
+        NOW,
+        'old-positive-row',
+      ),
+    ]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(1);
+    expect(result.cachedComparisonsReused).toBe(0);
+    expect(result.matchesRecorded).toBe(0);
+    expect(result.negativeComparisonsRecorded).toBe(1);
+    expect(story.materialVersion).toBe(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(4);
+    expect(harness.match.recordEvidence).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leftItemId: 'b-old-positive-incoming',
+        rightItemId: 'a-old-positive-seed',
+        methodVersion: GROUPING_METHOD_VERSION,
+        sameStory: false,
+      }),
+      { em: harness.transactions[0], now: NOW },
+    );
+  });
+
+  it('ignores an old-version cached refusal and matches identical material afresh', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-old-negative',
+      title: 'Old version negative story',
+    });
+    const sharedUrl = 'https://example.com/old-version-shared';
+    const seed = redditItem({
+      itemId: 'a-old-negative-seed',
+      title: 'Shared old-version story title',
+      url: sharedUrl,
+      body: 'Shared old-version story body that is identical.',
+    });
+    seedOpenStoryWithItem(harness, story, seed);
+    const incoming = redditItem({
+      itemId: 'b-old-negative-incoming',
+      title: 'Shared old-version story title',
+      url: sharedUrl,
+      body: 'Shared old-version story body that is identical.',
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    harness.match.listForVersion.mockResolvedValue(
+      (['exact', 'image', 'minhash', 'simhash'] as const).map(
+        (method) =>
+          new StoryMatch(
+            pairKey(
+              { kind: 'reddit_post', itemId: 'a-old-negative-seed' },
+              { kind: 'reddit_post', itemId: 'b-old-negative-incoming' },
+            ),
+            'reddit_post',
+            'a-old-negative-seed',
+            'reddit_post',
+            'b-old-negative-incoming',
+            method,
+            null,
+            false,
+            'v0',
+            NOW,
+            `old-negative-row-${method}`,
+          ),
+      ),
+    );
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(0);
+    expect(result.cachedComparisonsReused).toBe(0);
+    expect(result.matchesRecorded).toBe(1);
+    expect(result.negativeComparisonsRecorded).toBe(0);
+    expect(story.materialVersion).toBe(2);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leftItemId: 'b-old-negative-incoming',
+        rightItemId: 'a-old-negative-seed',
+        methodVersion: GROUPING_METHOD_VERSION,
+        sameStory: true,
+      }),
+      { em: harness.transactions[0], now: NOW },
+    );
+  });
+
+  it('recomputes a partially cached comparison and records all negative methods', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-partial-cache',
+      title: 'Partial cache story',
+    });
+    const seed = redditItem({
+      itemId: 'a-partial-seed',
+      title: 'A local library extends evening hours',
+      url: 'https://example.com/library-story',
+      body: 'The library will stay open later on weeknights after a vote.',
+    });
+    seedOpenStoryWithItem(harness, story, seed);
+    const incoming = redditItem({
+      itemId: 'b-partial-incoming',
+      title: 'Coastal ferry adds an early morning crossing',
+      url: 'https://example.com/ferry-story',
+      body: 'Commuters will get an earlier boat to the mainland from Monday.',
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    harness.match.listForVersion.mockResolvedValue([
+      new StoryMatch(
+        pairKey(
+          { kind: 'reddit_post', itemId: 'a-partial-seed' },
+          { kind: 'reddit_post', itemId: 'b-partial-incoming' },
+        ),
+        'reddit_post',
+        'a-partial-seed',
+        'reddit_post',
+        'b-partial-incoming',
+        'exact',
+        null,
+        false,
+        GROUPING_METHOD_VERSION,
+        NOW,
+        'cached-partial-row',
+      ),
+    ]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(1);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(0);
+    expect(result.negativeComparisonsRecorded).toBe(1);
+    expect(result.cachedComparisonsReused).toBe(0);
+    expect(harness.store.stories).toHaveLength(2);
+    expect(story.materialVersion).toBe(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(4);
+    const recorded = harness.match.recordEvidence.mock.calls.map(
+      (call) => (call as unknown[])[0] as Record<string, unknown>,
+    );
+    expect(recorded.map((row) => row.method).sort()).toEqual([
+      'exact',
+      'image',
+      'minhash',
+      'simhash',
+    ]);
+    for (const row of recorded) {
+      expect(row).toEqual({
+        leftKind: 'reddit_post',
+        leftItemId: 'b-partial-incoming',
+        rightKind: 'reddit_post',
+        rightItemId: 'a-partial-seed',
+        method: row.method,
+        methodVersion: GROUPING_METHOD_VERSION,
+        score: null,
+        sameStory: false,
+      });
+      expect(harness.match.recordEvidence).toHaveBeenCalledWith(row, {
+        em: harness.transactions[0],
+        now: NOW,
+      });
+    }
   });
 
   it('groups correctly without StoryMatchService and never reads a cache', async () => {

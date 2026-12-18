@@ -6,6 +6,7 @@ import type { ContentItem } from '../content/types/content-item.types';
 import type { SourceRef } from '../content/types/source.types';
 import { Story } from './entities/story.entity';
 import { StoryItem } from './entities/story-item.entity';
+import type { StoryMatch } from './entities/story-match.entity';
 import {
   StoryItemSchema,
   StorySchema,
@@ -22,7 +23,7 @@ import {
 } from './story-item.mapper';
 import { StoryMatchService } from './story-match.service';
 import type { StoryKind, StoryStatus } from './types/story.types';
-import { itemKey } from './grouping/pair-key';
+import { itemKey, pairKey } from './grouping/pair-key';
 import {
   itemText,
   normalizeText,
@@ -49,6 +50,14 @@ const METHOD_PRIORITY: Record<GroupingMethod, number> = {
   simhash: 1,
 };
 
+/** A complete negative outcome is reusable only when every matcher refused. */
+const NEGATIVE_CACHE_METHODS: readonly GroupingMethod[] = [
+  'exact',
+  'image',
+  'minhash',
+  'simhash',
+];
+
 /** Counts returned by one story-preparation pass. */
 export interface StoryPrepResult {
   /** Raw items returned for the sources before any filtering. */
@@ -63,8 +72,12 @@ export interface StoryPrepResult {
   storiesCreated: number;
   /** Approved stories reopened to open by a new included item. */
   storiesReopened: number;
-  /** Story-match evidence rows recorded through StoryMatchService. */
+  /** Positive story-match evidence rows recorded through StoryMatchService. */
   matchesRecorded: number;
+  /** Fresh pair comparisons whose four negative method rows were recorded. */
+  negativeComparisonsRecorded: number;
+  /** Pair comparisons answered from the current-version evidence cache. */
+  cachedComparisonsReused: number;
 }
 
 interface ItemFeatures {
@@ -87,6 +100,11 @@ interface CandidateMatch {
   readonly other: ItemFeatures;
   readonly evidence: MatchEvidence;
 }
+
+type CachedPairOutcome =
+  | { kind: 'positive'; evidence: MatchEvidence }
+  | { kind: 'negative' }
+  | { kind: 'missing' };
 
 function compareStrings(left: string, right: string): number {
   if (left < right) return -1;
@@ -231,6 +249,53 @@ function compareCandidateMatches(
   return compareStrings(left.candidate.story.id, right.candidate.story.id);
 }
 
+function pairKeyForFeatures(left: ItemFeatures, right: ItemFeatures): string {
+  return pairKey(
+    { kind: left.item.kind, itemId: left.item.itemId },
+    { kind: right.item.kind, itemId: right.item.itemId },
+  );
+}
+
+function evidenceFromRow(row: StoryMatch): MatchEvidence {
+  return {
+    method: row.method,
+    score: row.score,
+    sameStory: true,
+    methodVersion: row.methodVersion,
+  };
+}
+
+function cachedOutcome(
+  left: ItemFeatures,
+  right: ItemFeatures,
+  rows: readonly StoryMatch[],
+): CachedPairOutcome {
+  if (left.item.kind !== right.item.kind) return { kind: 'missing' };
+  const relevant = rows.filter(
+    (row) =>
+      row.methodVersion === GROUPING_METHOD_VERSION &&
+      row.leftKind === left.item.kind &&
+      row.rightKind === right.item.kind,
+  );
+  let best: StoryMatch | null = null;
+  for (const row of relevant) {
+    if (!row.sameStory) continue;
+    if (
+      best === null ||
+      compareEvidence(evidenceFromRow(row), evidenceFromRow(best)) < 0
+    ) {
+      best = row;
+    }
+  }
+  if (best !== null) {
+    return { kind: 'positive', evidence: evidenceFromRow(best) };
+  }
+  const completeNegative = NEGATIVE_CACHE_METHODS.every((method) =>
+    relevant.some((row) => row.method === method && row.sameStory === false),
+  );
+  return completeNegative ? { kind: 'negative' } : { kind: 'missing' };
+}
+
 function compareIncomingItems(left: ContentItem, right: ContentItem): number {
   const time = right.publishedAt.getTime() - left.publishedAt.getTime();
   if (time !== 0) return time;
@@ -330,6 +395,19 @@ export class StoryPrepService {
         });
       }
 
+      const cachedRowsByPair = new Map<string, StoryMatch[]>();
+      if (this.storyMatchService) {
+        const rows = await this.storyMatchService.listForVersion(
+          GROUPING_METHOD_VERSION,
+          { em: tx },
+        );
+        for (const row of rows) {
+          const current = cachedRowsByPair.get(row.pairKey);
+          if (current) current.push(row);
+          else cachedRowsByPair.set(row.pairKey, [row]);
+        }
+      }
+
       const result: StoryPrepResult = {
         itemsScanned: contentItems.length,
         itemsSkipped: 0,
@@ -338,6 +416,8 @@ export class StoryPrepService {
         storiesCreated: 0,
         storiesReopened: 0,
         matchesRecorded: 0,
+        negativeComparisonsRecorded: 0,
+        cachedComparisonsReused: 0,
       };
       const sortedItems = [...contentItems].sort(compareIncomingItems);
       let dirty = false;
@@ -359,8 +439,35 @@ export class StoryPrepService {
         for (const candidate of candidates) {
           if (candidate.kind !== kind) continue;
           for (const other of candidate.features) {
-            const evidence = pairMatchEvidence(features, other);
-            if (evidence === null) continue;
+            const cacheKey = pairKeyForFeatures(features, other);
+            const cached = cachedOutcome(
+              features,
+              other,
+              cachedRowsByPair.get(cacheKey) ?? [],
+            );
+            let evidence: MatchEvidence;
+            if (cached.kind === 'positive') {
+              evidence = cached.evidence;
+              result.cachedComparisonsReused += 1;
+            } else if (cached.kind === 'negative') {
+              result.cachedComparisonsReused += 1;
+              continue;
+            } else {
+              const computed = pairMatchEvidence(features, other);
+              if (computed === null) {
+                result.negativeComparisonsRecorded +=
+                  await this.recordNegativeEvidence(tx, at, features, other);
+                continue;
+              }
+              evidence = computed;
+              result.matchesRecorded += await this.recordEvidence(
+                tx,
+                at,
+                item,
+                other,
+                computed,
+              );
+            }
             const match: CandidateMatch = { candidate, other, evidence };
             if (best === null || compareCandidateMatches(match, best) < 0) {
               best = match;
@@ -420,13 +527,6 @@ export class StoryPrepService {
           best.candidate.nextPosition = position + 1;
           dirty = true;
           result.itemsSuppressed += 1;
-          result.matchesRecorded += await this.recordEvidence(
-            tx,
-            at,
-            item,
-            best.other,
-            best.evidence,
-          );
           continue;
         }
 
@@ -457,13 +557,6 @@ export class StoryPrepService {
         story.updatedAt = at;
         dirty = true;
         result.itemsIncluded += 1;
-        result.matchesRecorded += await this.recordEvidence(
-          tx,
-          at,
-          item,
-          best.other,
-          best.evidence,
-        );
       }
 
       if (dirty) {
@@ -527,6 +620,32 @@ export class StoryPrepService {
       },
       { em: tx, now },
     );
+    return 1;
+  }
+
+  /** Persist refusal by each matcher so the next pass can reuse the pair. */
+  private async recordNegativeEvidence(
+    tx: EntityManager,
+    now: Date,
+    left: ItemFeatures,
+    right: ItemFeatures,
+  ): Promise<number> {
+    if (!this.storyMatchService) return 0;
+    for (const method of NEGATIVE_CACHE_METHODS) {
+      await this.storyMatchService.recordEvidence(
+        {
+          leftKind: left.item.kind,
+          leftItemId: left.item.itemId,
+          rightKind: right.item.kind,
+          rightItemId: right.item.itemId,
+          method,
+          methodVersion: GROUPING_METHOD_VERSION,
+          score: null,
+          sameStory: false,
+        },
+        { em: tx, now },
+      );
+    }
     return 1;
   }
 }

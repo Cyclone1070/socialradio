@@ -120,7 +120,7 @@ sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mo
 sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-`npm run gate` is green today: **115 suites / 1,134 tests** plus **CLI 7 suites / 43 tests**.
+`npm run gate` is green today: **115 suites / 1,141 tests** plus **CLI 7 suites / 43 tests**.
 It covers the content pipeline, story lifecycle, grouping, typed gate, Pi writer/reviewer loop,
 line-up and slot filling, script validation, voice casting contract and architecture guardrails.
 
@@ -133,8 +133,12 @@ Reddit fixtures, and `voice-server.mts` replays a fixed placeholder recording. C
 storage settings. The suites cover auth, line-ups, security, playback, scraping/RSS/media/link
 capture, story prep/gate/claims, Pi writing/reviewing, audio storage, broadcasting and continuity
 refusal. The committed voice fixture is **not** output from the locked TTS engine, and the
-unimplemented image-understanding and `story_match` cache gaps below are still not accepted by
-Tier 1. See [docs/README.md](docs/README.md) for the exact verification status and known gaps.
+unimplemented image-understanding and TTS gaps below are still not accepted by Tier 1. Grouping's
+`story_match` evidence cache is implemented: preparation reuses current-version positive and
+complete negative pair outcomes, records fresh positive and negative outcomes, and falls back to
+recompute for missing, partial or other-version rows. Tier 1 verifies that fresh negative evidence
+reaches the database. See [docs/README.md](docs/README.md) for the exact verification status and
+known gaps.
 
 **Tier 2 runs only the reddit and voice probes.** The legacy script-generation probes
 (`deployment/tests/contracts/llm-contract.ts` and

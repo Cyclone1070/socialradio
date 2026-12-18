@@ -12,7 +12,7 @@ Last verified against the repository: **2026-12-18**.
 | Script format | Pi writer/reviewer loop; call-in cast Nina/Sam/Caller, news cast Bob/Reporter when a reporter story is allowed; 5-turn minimum and duration word budget | [script-format.md](script-format.md) |
 | Reddit ingestion | Rendered browser DOM by default; per-source Top/Controversial comment order; experimental embed behind a flag | [reddit.md](reddit.md) |
 | Content pipeline decisions | Locked: exact identity → MinHash/LSH + SimHash → image matching; no embeddings, rerankers or LLM close-call judge in v1 (deferred research recorded); Pi writer/reviewer; media and video policy | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
-| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate and Pi writer/reviewer loop implemented (slices 0–3); Tier 1 suites and mocks migrated to those contracts; image-matching extensions and `story_match` cache reuse remain open | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
+| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate, Pi writer/reviewer loop and `story_match` evidence cache implemented (slices 0–3); Tier 1 suites and mocks migrated to those contracts; image-matching extensions and model image input remain open | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
 | Production TTS | `voice-service` uses an `msedge-tts` placeholder mapping for Nina/Sam/Bob/Caller/Reporter/Station; the locked Libra/OpenVoice engine is not integrated | [tts/README.md](tts/README.md) |
 | TTS pipeline | **Locked:** Libra-TTS base voices + OpenVoice V2 derived voices | [tts/pipeline.md](tts/pipeline.md) |
 | TTS cast | Hosts **Nina + Sam** (talk show), **Bob** (news); derived guest/caller pool from the 8 Libra base voices | [tts/cast.md](tts/cast.md) |
@@ -54,7 +54,7 @@ Last verified against the repository: **2026-12-18**.
 | [script-format.md](script-format.md) | `src/script/script-validator.ts`, `src/script/script-writing.orchestrator.ts`, `src/script/writers/writer-prompts.ts`, `src/script/reviewer/*`, `src/script/script-parser.ts`, `src/script/pi-model-config.ts`, `src/story/types/story.types.ts` |
 | [reddit.md](reddit.md) | `reddit-fetcher/src/*`, `reddit-fetcher/README.md`, `src/content/content.controller.ts`, compose env |
 | [content-pipeline-decisions.md](content-pipeline-decisions.md) | Locked design record, with implementation status and gaps noted against `src/story/*`, `src/script/*`, `src/channel/*` |
-| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`, `deployment/mocks/*`; implemented in code with Tier 1 green against mocks (image stages and `story_match` cache reuse still open) |
+| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`, `deployment/mocks/*`; implemented in code with Tier 1 green against mocks (image stages and model image input still open) |
 | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md) | `tts/base-voices/manifest.json`; `voice-service/src/voices.ts` (placeholder msedge role mapping); app-side reporter continuity in `src/channel/slot-filler.service.ts` and `src/voice/audio.service.ts` |
 | [tts/pipeline.md](tts/pipeline.md) | `tts/pipeline/libra_base_voices.py`, `tts/pipeline/openvoice_runner.py`; measured run 2026-12-15 |
 | [tts/quality-gates.md](tts/quality-gates.md) | `tts/quality/check_clip.py`, `tts/quality/gate/config.json`, `tts/quality/gate/validation.json`, `tts/quality/libra_terminal_gate.py`, `tts/base-voices/terminal-gate.json` |
@@ -63,11 +63,11 @@ Last verified against the repository: **2026-12-18**.
 
 **Known validation gaps (2026-12-18):**
 
-- `npm run gate` is green (115 suites / 1,134 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (115 suites / 1,141 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate/Pi models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
-  fidelity, Reddit reachability, real TTS quality or the open image/cache gaps below.
+  fidelity, Reddit reachability, real TTS quality or the open image-understanding and TTS gaps below.
 - The Tier 2 script-generation probes were removed with their APIs:
   `deployment/tests/contracts/llm-contract.ts` and
   `deployment/tests/tools/record-llm-fixtures.ts` no longer exist. `run-contract-tests.sh` runs
@@ -80,10 +80,15 @@ Last verified against the repository: **2026-12-18**.
   stored image/gallery overlap. The locked perceptual-hash, OCR and local-feature image stages are
   not implemented, and gate/writer/reviewer prompts still carry image references/metadata rather
   than image bytes to a model.
-- `story_match` currently records winning comparison evidence; grouping does not read it back to
-  reuse cached comparisons, serves no cache endpoint, and negative comparisons are not retained, so
-  grouping recomputes pairs each pass. The story claim-abort path is implemented through
-  `StoryClaimOwnershipGuard` checkpoints in preparation, gating and the pipeline worker.
+- `story_match` is now a per-pass reusable evidence cache, not an HTTP endpoint or an LLM prompt
+  cache. `StoryPrepService` prefetches outcomes for the current `GROUPING_METHOD_VERSION` inside
+  its transaction; it reuses a cached positive winner or a complete refusal by `exact`, `image`,
+  `minhash` and `simhash`, and recomputes missing, partial or other-version rows. Fresh
+  non-matches persist a false row for each matcher, fresh matches persist the winning positive row,
+  and a different method version ignores older rows. Unit tests cover reuse and partial-cache
+  fallback; Tier 1 asserts that fresh call-in comparisons store negative rows in PostgreSQL.
+- The story claim-abort path is implemented through `StoryClaimOwnershipGuard` checkpoints in
+  preparation, gating and the pipeline worker.
 
 ## Verification commands
 

@@ -148,26 +148,28 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (115 suites / 1,134 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (115 suites / 1,141 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and Pi writer/reviewer,
 `deployment/mocks/content-server.mts` serves RSS and media, and
 `deployment/mocks/fetcher-server.mts` serves Reddit fixtures. Compose and
 `deployment/tests/tier1.env` use the `GATE_LLM_*` and `PI_*` paths, and the suites
 exercise line-up fill, story pick/hold/air, claims, the news path, audio storage and
-continuity refusal against the real app, workers, database and storage.
+continuity refusal against the real app, workers, database and storage. `StoryMatchService` is now an active
+cache: grouping reuses current-version positive and complete negative outcomes,
+persists fresh negative method rows, and Tier 1 checks those rows reach
+PostgreSQL.
 
 The legacy Tier 2 script-generation probes
 (`deployment/tests/contracts/llm-contract.ts` and
 `deployment/tests/tools/record-llm-fixtures.ts`) were removed with their APIs;
 `run-contract-tests.sh` runs only the reddit and voice probes.
 
-- **Still not accepted by Tier 1:** provider fidelity, real TTS quality, image
-  matching/model image input and `story_match` cache reuse. The voice mock replays
-  a fixed placeholder recording; a green run is not evidence for those gaps.
+- **Still not accepted by Tier 1:** provider fidelity, real TTS quality and image
+  matching/model image input. The voice mock replays a fixed placeholder
+  recording; a green run is not evidence for those gaps.
 - **Done means (remaining):** real-provider Tier 2 contract coverage where it is
-  worth the cost, and closing the engine, image and cache gaps tracked in 2.9,
-  2.10 and §3.
+  worth the cost, and closing the engine and image gaps tracked in 2.9 and §3.
 
 ### 2.9 Image matching beyond exact hashes (and model image input)
 
@@ -181,20 +183,6 @@ stored image metadata/references but not image bytes.
   letting the gate or writer see image content.
 - **Done means:** the remaining locked matching stages with calibrated fixtures,
   plus the chosen gate/Pi provider's image-input path, and updated tests.
-
-### 2.10 `story_match` evidence is not reused as a cache
-
-`StoryMatchService.recordEvidence` stores only winning comparison evidence and
-`listForPair` exists, but `StoryPrepService` neither reads cached comparisons nor
-retains negative outcomes. Every prep pass recomputes its pairs. This is an
-evidence/calibration gap, not a grouping-correctness gap; grouping works without a
-cache row.
-
-- **Blocks:** avoiding repeated pair comparisons and building a complete
-  calibration record.
-- **Done means:** read and write both positive and negative outcomes under a
-  content-versioned key, invalidate when material/fingerprint versions change, and
-  measure reuse without changing grouping decisions.
 
 ## 3. External dependencies with lead time
 

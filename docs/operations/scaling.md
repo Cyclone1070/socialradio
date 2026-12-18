@@ -134,18 +134,23 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-18): 115 suites / 1,134 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-18): 115 suites / 1,141 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
-  story preparation claims and lost-claim checkpoints, story picker holds, RSS
-  fetch claims, watchdog filler, pipeline sweeps and the seed race.
+  story preparation claims and lost-claim checkpoints, story evidence-cache
+  reuse and negative persistence, story picker holds, RSS fetch claims, watchdog
+  filler, pipeline sweeps and the seed race.
 - **Tier 1 Docker is migrated and runs green (2026-12-18).** The nine black-box
   suites and `deployment/mocks/` exercise the current line-up/story/Pi/RSS
   contracts against the real app, workers, database and storage. The two-instance
   harness in the test compose file (two app containers on one database) is part
-  of that stack. Acceptance is against deterministic mocks only: voice replays a
-  placeholder recording, and image matching extensions/model image input and
-  `story_match` cache reuse remain unimplemented, so a green run is not evidence
-  for those capabilities or for real-provider behaviour.
+  of that stack. `StoryPrepService` prefetches `StoryMatchService` rows for the
+  current grouping version, reuses positive winners or complete four-method
+  negatives, and writes fresh positive/negative outcomes; old or partial rows
+  recompute, so bump `GROUPING_CONSTANTS.version` when matchers change. Acceptance
+  is against deterministic mocks only: voice replays a placeholder recording, and
+  perceptual/OCR/local-feature image matching, model image input and the locked
+  TTS wiring remain unimplemented, so a green run is not evidence for those
+  capabilities or for real-provider behaviour.
 
 ## Deadlines and configuration
 

@@ -286,4 +286,48 @@ describe('StoryMatchService', () => {
       expect(matchRepo.find).not.toHaveBeenCalled();
     });
   });
+
+  describe('listForVersion', () => {
+    it('lists every pair outcome for one grouping version, not other versions', async () => {
+      const row = new StoryMatch(
+        'reddit_post:item-a|reddit_post:item-b',
+        'reddit_post',
+        'item-a',
+        'reddit_post',
+        'item-b',
+        'simhash',
+        null,
+        false,
+        'v1',
+        NOW,
+        'match-version',
+      );
+      matchRepo.find.mockResolvedValue([row]);
+      await expect(service.listForVersion('v1')).resolves.toEqual([row]);
+      expect(matchRepo.find).toHaveBeenCalledWith({ methodVersion: 'v1' });
+    });
+
+    it('uses the supplied transaction repository for the version scan', async () => {
+      const row = new StoryMatch(
+        'rss_article:a|rss_article:b',
+        'rss_article',
+        'a',
+        'rss_article',
+        'b',
+        'exact',
+        1,
+        true,
+        'v2',
+        NOW,
+        'match-tx-version',
+      );
+      txRepo.find.mockResolvedValue([row]);
+      const tx = { getRepository: jest.fn(() => txRepo) };
+      await expect(
+        service.listForVersion('v2', { em: tx as never }),
+      ).resolves.toEqual([row]);
+      expect(txRepo.find).toHaveBeenCalledWith({ methodVersion: 'v2' });
+      expect(matchRepo.find).not.toHaveBeenCalled();
+    });
+  });
 });
