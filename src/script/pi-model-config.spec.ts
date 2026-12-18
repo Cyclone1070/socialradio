@@ -32,6 +32,41 @@ describe('resolvePiModelConfig', () => {
     });
   });
 
+  it('passes through an optional role-specific base URL override', () => {
+    const config = configWith({
+      PI_WRITER_PROVIDER: 'openrouter',
+      PI_WRITER_MODEL: 'amazon/nova-lite-v1',
+      PI_WRITER_BASE_URL: '  http://mocks:4010/v1  ',
+      PI_REVIEWER_PROVIDER: 'anthropic',
+      PI_REVIEWER_MODEL: 'reviewer-model',
+      PI_REVIEWER_BASE_URL: 'http://reviewer-mock:4010/v1',
+    });
+
+    expect(resolvePiModelConfig(config, 'writer')).toEqual({
+      provider: 'openrouter',
+      model: 'amazon/nova-lite-v1',
+      baseUrl: 'http://mocks:4010/v1',
+    });
+    expect(resolvePiModelConfig(config, 'reviewer')).toEqual({
+      provider: 'anthropic',
+      model: 'reviewer-model',
+      baseUrl: 'http://reviewer-mock:4010/v1',
+    });
+  });
+
+  it('omits a blank base URL so the builtin endpoint stays in use', () => {
+    const config = configWith({
+      PI_WRITER_PROVIDER: 'openai',
+      PI_WRITER_MODEL: 'writer-model',
+      PI_WRITER_BASE_URL: '   ',
+    });
+
+    expect(resolvePiModelConfig(config, 'writer')).toEqual({
+      provider: 'openai',
+      model: 'writer-model',
+    });
+  });
+
   it('does not silently default a missing writer provider', () => {
     expect(() =>
       resolvePiModelConfig(configWith({ PI_WRITER_MODEL: 'm' }), 'writer'),

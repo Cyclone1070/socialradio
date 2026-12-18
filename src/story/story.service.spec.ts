@@ -10,6 +10,10 @@ import {
 } from './story-gate.service';
 import type { StoryPickerService } from './story-picker.service';
 import type { StoryCleanupService } from './story-cleanup.service';
+import {
+  StoryClaimOwnershipGuard,
+  StoryClaimLostError,
+} from './story-claim.guard';
 import type {
   CommitAiredInput,
   PickForSlotInput,
@@ -229,6 +233,32 @@ describe('StoryService', () => {
       prep.prepareStories.mockRejectedValue(failure);
 
       await expect(service.prepareStories(input, NOW)).rejects.toBe(failure);
+
+      expect(gate.gateDueStories).not.toHaveBeenCalled();
+    });
+
+    it('forwards the ownership guard to gating', async () => {
+      const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(true));
+      const guarded = { ...input, claimGuard: guard };
+
+      await service.prepareStories(guarded, NOW);
+
+      expect(prep.prepareStories).toHaveBeenCalledWith(guarded, NOW);
+      expect(gate.gateDueStories).toHaveBeenCalledWith(CHANNEL, NOW, guard);
+    });
+
+    it('does not gate when the claim is lost after grouping', async () => {
+      let held = true;
+      const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
+      prep.prepareStories.mockImplementation(() => {
+        held = false;
+        return Promise.resolve(undefined);
+      });
+      const guarded = { ...input, claimGuard: guard };
+
+      await expect(service.prepareStories(guarded, NOW)).rejects.toBeInstanceOf(
+        StoryClaimLostError,
+      );
 
       expect(gate.gateDueStories).not.toHaveBeenCalled();
     });

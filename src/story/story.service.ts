@@ -23,10 +23,12 @@ import type {
   StoryKind,
   StoryStatus,
 } from './types/story.types';
-import type { StoryPrepService } from './story-prep.service';
-import type { StoryGateService } from './story-gate.service';
-import type { StoryPickerService } from './story-picker.service';
-import type { StoryCleanupService } from './story-cleanup.service';
+// These are constructor-injected Nest providers. They must be value imports
+// so decorator metadata carries the classes, not Function, into the injector.
+import { StoryPrepService } from './story-prep.service';
+import { StoryGateService } from './story-gate.service';
+import { StoryPickerService } from './story-picker.service';
+import { StoryCleanupService } from './story-cleanup.service';
 
 function copyDate(value: Date): Date {
   return new Date(value.getTime());
@@ -112,7 +114,12 @@ export class StoryService implements StoryContract {
 
   async prepareStories(input: PrepareStoriesInput, now?: Date): Promise<void> {
     await this.prep.prepareStories(input, now);
-    await this.gate.gateDueStories(input.channelId, now);
+    if (input.claimGuard) {
+      await input.claimGuard.assertHeld();
+      await this.gate.gateDueStories(input.channelId, now, input.claimGuard);
+    } else {
+      await this.gate.gateDueStories(input.channelId, now);
+    }
   }
 
   async pickForSlot(input: PickForSlotInput): Promise<SlotPickResult> {

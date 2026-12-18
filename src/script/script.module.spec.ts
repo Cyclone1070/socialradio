@@ -1,7 +1,8 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { createModels } from '@earendil-works/pi-ai';
-import { PI_MODELS } from '../infrastructure/pi/pi.tokens';
+import { Agent } from '@earendil-works/pi-agent-core';
+import { PI_AGENT_CLASS, PI_MODELS } from '../infrastructure/pi/pi.tokens';
 import { ScriptModule } from './script.module';
 import { ScriptService } from './script.service';
 import { ScriptContract } from './script.contract';
@@ -15,6 +16,8 @@ describe('ScriptModule', () => {
     })
       .overrideProvider(PI_MODELS)
       .useValue(createModels())
+      .overrideProvider(PI_AGENT_CLASS)
+      .useValue(Agent)
       .overrideProvider(ConfigService)
       .useValue({ get: jest.fn() })
       .compile();
@@ -32,6 +35,8 @@ describe('ScriptModule', () => {
     })
       .overrideProvider(PI_MODELS)
       .useValue(createModels())
+      .overrideProvider(PI_AGENT_CLASS)
+      .useValue(Agent)
       .overrideProvider(ConfigService)
       .useValue({ get: jest.fn() })
       .compile();

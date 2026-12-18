@@ -5,6 +5,7 @@ import {
   OnApplicationShutdown,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { RequestContext } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { LineupService } from './lineup.service';
 import { ContentContract } from '../content/content.contract';
@@ -12,6 +13,10 @@ import { ContentSource, SourceRef } from '../content/types/source.types';
 import { SCRAPE_WINDOW_MS } from '../content/scraper.service';
 import { StoryContract } from '../story/story.contract';
 import { StoryGateOutageError } from '../story/story-gate.service';
+import {
+  StoryClaimLostError,
+  StoryClaimOwnershipGuard,
+} from '../story/story-claim.guard';
 import { STORY_GATE_RETRY_BASE_SECONDS } from '../story/story.constants';
 import { Channel } from './entities/channel.entity';
 import type { SlotSource } from './entities/slot-source.entity';
@@ -111,22 +116,27 @@ export class PipelineWorkerService
     if (this.sweeping) return;
     this.sweeping = true;
     try {
-      const now = new Date();
-      try {
-        await this.collectDueSources(now);
-      } catch (err: unknown) {
-        this.logger.warn({ err }, 'pipeline sweep failed to load sources');
-      }
-      try {
-        await this.story.sweep(now);
-      } catch (err: unknown) {
-        this.logger.warn({ err }, 'story sweep failed during pipeline sweep');
-      }
-      try {
-        await this.prepareLineupChannels(now);
-      } catch (err: unknown) {
-        this.logger.warn({ err }, 'story preparation sweep failed');
-      }
+      // The worker is not serving an HTTP request, so it opens its own
+      // MikroORM context. Injected services resolve their EntityManagers
+      // from this context; using the global manager is deliberately rejected.
+      await RequestContext.create(this.em, async () => {
+        const now = new Date();
+        try {
+          await this.collectDueSources(now);
+        } catch (err: unknown) {
+          this.logger.warn({ err }, 'pipeline sweep failed to load sources');
+        }
+        try {
+          await this.story.sweep(now);
+        } catch (err: unknown) {
+          this.logger.warn({ err }, 'story sweep failed during pipeline sweep');
+        }
+        try {
+          await this.prepareLineupChannels(now);
+        } catch (err: unknown) {
+          this.logger.warn({ err }, 'story preparation sweep failed');
+        }
+      });
     } finally {
       this.sweeping = false;
     }
@@ -215,13 +225,35 @@ export class PipelineWorkerService
     token: string,
     now: Date,
   ): Promise<void> {
+    const guard = this.createStoryClaimGuard(channelId, token);
     let renewal: ReturnType<typeof setInterval> | undefined;
     try {
-      renewal = this.startClaimRenewal(channelId, token);
+      renewal = this.startClaimRenewal(channelId, token, guard);
       const sources = await this.loadChannelSources(channelId);
-      await this.story.prepareStories({ channelId, sources });
+      await guard.assertHeld();
+      await this.story.prepareStories({
+        channelId,
+        sources,
+        claimGuard: guard,
+      });
+      await guard.assertHeld();
       await this.releaseStoryClaim(channelId, token, { clearRetry: true });
     } catch (err: unknown) {
+      if (err instanceof StoryClaimLostError) {
+        this.logger.warn(
+          { channelId },
+          'story preparation stopped after losing its claim',
+        );
+        try {
+          await this.releaseStoryClaim(channelId, token, {});
+        } catch (releaseErr: unknown) {
+          this.logger.warn(
+            { channelId, err: releaseErr },
+            'failed to release channel story claim',
+          );
+        }
+        return;
+      }
       const retryAfterSeconds =
         err instanceof StoryGateOutageError
           ? err.retryAfterSeconds
@@ -248,6 +280,7 @@ export class PipelineWorkerService
   private startClaimRenewal(
     channelId: string,
     token: string,
+    guard: StoryClaimOwnershipGuard,
   ): ReturnType<typeof setInterval> {
     const timer = setInterval(() => {
       void this.em
@@ -258,7 +291,10 @@ export class PipelineWorkerService
         )
         .then(
           (updated) => {
-            if (updated === 0) clearInterval(timer);
+            if (updated === 0) {
+              guard.markLost();
+              clearInterval(timer);
+            }
           },
           (err: unknown) => {
             this.logger.warn({ channelId, err }, 'story claim renewal failed');
@@ -267,6 +303,21 @@ export class PipelineWorkerService
     }, STORY_PREP_CLAIM_RENEW_MS);
     timer.unref?.();
     return timer;
+  }
+
+  private createStoryClaimGuard(
+    channelId: string,
+    token: string,
+  ): StoryClaimOwnershipGuard {
+    return new StoryClaimOwnershipGuard(async () => {
+      const staleBefore = new Date(Date.now() - STORY_PREP_CLAIM_STALE_MS);
+      const held = await this.em.getRepository(ChannelSchema).count({
+        id: channelId,
+        storyClaimId: token,
+        storyClaimedAt: { $gt: staleBefore },
+      });
+      return held > 0;
+    });
   }
 
   private async loadChannelSources(channelId: string): Promise<SourceRef[]> {

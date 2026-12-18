@@ -40,12 +40,12 @@ jobs:
           npx jest
 
   # Tier 1 e2e: the whole suite against mocks. No provider keys, no reddit, no
-  # browserless image, and no speech engine: the LLM, the fetcher and the speech
-  # service are all stub containers (deployment/mocks/), while the database and
-  # object storage stay real.
+  # browserless image, and no speech engine: the gate/Pi model mock, the RSS/
+  # article/media mock, the fetcher and the speech service are all stub
+  # containers (deployment/mocks/), while the database and object storage stay real.
   #
   # Decided, and not to be re-litigated:
-  # - These eight suites stay black box, driving the station the way a client does.
+  # - These nine suites stay black box, driving the station the way a client does.
   #   They are deliberately not ported into the in-process spec style, because that
   #   is the only check here that does not share the code's assumptions.
   # - The paid tier below runs on pull requests, nowhere else. No nightly and no
@@ -54,8 +54,9 @@ jobs:
   #   by production logs - none of which is a test, and none of which exists yet.
   # - The voice boundary is a sidecar (voice-service/) the app reaches over HTTP by
   #   URL, so swapping engines replaces a container and no app code changes. Tier 1
-  #   answers with audio the real engine produced, and suite 07 holds the stored
-  #   duration to the decoded length of the track the station kept.
+  #   replays a fixed placeholder recording, not output from the locked TTS engine.
+  #   Suite 07 checks that the audio reaches storage and the stored duration matches
+  #   the decoded track; that is a boundary/storage check, not a TTS quality claim.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -95,9 +96,6 @@ jobs:
       - name: Tier 2 contract probes (real providers where reachable)
         working-directory: deployment/tests
         env:
-          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          LLM_MODEL: ${{ secrets.LLM_MODEL }}
           REDDIT_FETCHER_URL: ${{ secrets.REDDIT_FETCHER_URL }}
           VOICE_SERVICE_URL: ${{ secrets.VOICE_SERVICE_URL }}
         run: sh run-contract-tests.sh

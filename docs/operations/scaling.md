@@ -39,11 +39,13 @@ process-local and are spelled out below.
   `story_retry_at` is null or past. A channel's trigger also requires a non-empty
   `loop_order`. The successful release clears the claim and the retry mark;
   failure releases the claim and sets the retry mark.
-  **Known edge:** if this worker loses the claim (for example it was paused past
-  the stale cutoff), the renewal timer just stops; the in-flight preparation is
-  not aborted. Another worker can then take over and prep concurrently. Story
-  writes are transactional and gate writes conditional, but duplicate model calls
-  are possible in that case.
+  **Lost claim:** failed renewal marks this run's `StoryClaimOwnershipGuard` lost.
+  Preparation and gating call `assertHeld()` at checkpoints before writes and
+  model calls; it throws `StoryClaimLostError`, and the worker stops without
+  setting a retry mark. The writes remain token/version conditional, so a stale
+  run cannot overwrite the new owner. A provider request already in flight cannot
+  be cancelled, so duplicate paid calls are still possible if ownership is lost
+  during that call.
 - **Scrape concurrency.** The claim on `subreddit` is atomic in Postgres, renewed
   by a heartbeat, expires after a staleness window, and a run that loses it stops.
   Reddit collection still goes through the durable `scrape_job` queue.
@@ -132,16 +134,18 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-18): 114 suites / 1,107 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-18): 115 suites / 1,134 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
-  story preparation claims, story picker holds, RSS fetch claims, watchdog filler,
-  pipeline sweeps and the seed race.
-- **Tier 1 Docker is still legacy.** The Docker suites under
-  `deployment/tests/suites` and the mocks are not migrated to the line-up, story,
-  Pi or RSS contracts; suites 01, 05, 07 and 08 still exercise the old topology.
-  Do not cite them as acceptance for the new pipeline's multi-instance safety.
-  The two-instance harness exists in the test compose file (two app containers on
-  one database) but must be updated together with the suites.
+  story preparation claims and lost-claim checkpoints, story picker holds, RSS
+  fetch claims, watchdog filler, pipeline sweeps and the seed race.
+- **Tier 1 Docker is migrated and runs green (2026-12-18).** The nine black-box
+  suites and `deployment/mocks/` exercise the current line-up/story/Pi/RSS
+  contracts against the real app, workers, database and storage. The two-instance
+  harness in the test compose file (two app containers on one database) is part
+  of that stack. Acceptance is against deterministic mocks only: voice replays a
+  placeholder recording, and image matching extensions/model image input and
+  `story_match` cache reuse remain unimplemented, so a green run is not evidence
+  for those capabilities or for real-provider behaviour.
 
 ## Deadlines and configuration
 

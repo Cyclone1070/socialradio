@@ -1,7 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import type { EntityManager } from '@mikro-orm/postgresql';
+import { RequestContext } from '@mikro-orm/core';
 import {
   PipelineWorkerService,
+  STORY_PREP_CLAIM_RENEW_MS,
   STORY_PREP_CLAIM_STALE_MS,
   STORY_PREP_RETRY_BASE_SECONDS,
 } from './pipeline-worker.service';
@@ -9,7 +11,12 @@ import { LineupService } from './lineup.service';
 import { ContentContract } from '../content/content.contract';
 import { ContentSource } from '../content/types/source.types';
 import { StoryContract } from '../story/story.contract';
+import type { PrepareStoriesInput } from '../story/story.contract';
 import { StoryGateOutageError } from '../story/story-gate.service';
+import {
+  StoryClaimLostError,
+  StoryClaimOwnershipGuard,
+} from '../story/story-claim.guard';
 import { Channel } from './entities/channel.entity';
 import { Slot } from './entities/slot.entity';
 import { SlotSource } from './entities/slot-source.entity';
@@ -140,6 +147,7 @@ function compareOrder(left: unknown, right: unknown): number {
 class FakeRepo<T extends object> {
   find: jest.Mock<Promise<T[]>, [Where?, FindOptions?]>;
   nativeUpdate: jest.Mock<Promise<number>, [Where, Record<string, unknown>]>;
+  count: jest.Mock<Promise<number>, [Where?]>;
 
   constructor(public rows: T[]) {
     this.find = jest.fn((where, options) =>
@@ -147,6 +155,11 @@ class FakeRepo<T extends object> {
     );
     this.nativeUpdate = jest.fn((where, data) =>
       Promise.resolve(this.updateRows(where, data)),
+    );
+    this.count = jest.fn((where) =>
+      Promise.resolve(
+        this.rows.filter((row) => matchesWhere(row, where)).length,
+      ),
     );
   }
 
@@ -183,14 +196,21 @@ function createFakeEm() {
   const channels = new FakeRepo<Channel>([]);
   const slots = new FakeRepo<Slot>([]);
   const slotSources = new FakeRepo<SlotSource>([]);
-  const em = {
+  const em: {
+    name: string;
+    getRepository: jest.Mock;
+    fork: jest.Mock;
+  } = {
+    name: 'default',
     getRepository: jest.fn((schema: unknown) => {
       if (schema === ChannelSchema) return channels;
       if (schema === SlotSchema) return slots;
       if (schema === SlotSourceSchema) return slotSources;
       throw new Error('unexpected schema');
     }),
+    fork: jest.fn(),
   };
+  em.fork.mockImplementation(() => em);
   return { em, channels, slots, slotSources };
 }
 
@@ -315,6 +335,18 @@ describe('PipelineWorkerService', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('runs background sweep work inside a MikroORM request context', async () => {
+    let sawContext = false;
+    content.listSources.mockImplementation(() => {
+      sawContext = RequestContext.currentRequestContext() !== undefined;
+      return Promise.resolve([]);
+    });
+
+    await service.sweep();
+
+    expect(sawContext).toBe(true);
   });
 
   it('collects Reddit sources that are new, due after cooldown, or past the raw window', async () => {
@@ -489,6 +521,9 @@ describe('PipelineWorkerService', () => {
     expect(story.prepareStories).toHaveBeenCalledWith({
       channelId: 'channel-1',
       sources: [{ kind: 'reddit', id: 'sub-1' }],
+      claimGuard: expect.any(
+        StoryClaimOwnershipGuard,
+      ) as StoryClaimOwnershipGuard,
     });
     expect(channel.storyRetryAt).toBeNull();
     expect(channel.storyClaimId).toBeNull();
@@ -572,6 +607,130 @@ describe('PipelineWorkerService', () => {
     expect(channel.storyClaimedAt).toEqual(stolenAt);
   });
 
+  it('stops before preparation when the claim is lost while loading channel sources', async () => {
+    const channel = makeChannel({ id: 'channel-1' });
+    fake.channels.rows.push(channel);
+    seedChannelLineup(fake, 'channel-1', [{ kind: 'reddit', id: 'sub-1' }]);
+    let finishSlots!: (slots: Slot[]) => void;
+    let slotsStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      slotsStarted = resolve;
+    });
+    fake.slots.find.mockImplementationOnce(() => {
+      slotsStarted();
+      return new Promise<Slot[]>((resolve) => {
+        finishSlots = resolve;
+      });
+    });
+    const stolenAt = new Date(NOW.getTime() + 1000);
+    const newRetry = new Date(NOW.getTime() + 300_000);
+
+    const sweeping = service.sweep();
+    await started;
+    channel.storyClaimId = 'new-owner-token';
+    channel.storyClaimedAt = stolenAt;
+    channel.storyRetryAt = newRetry;
+    finishSlots([]);
+    await sweeping;
+
+    expect(story.prepareStories).not.toHaveBeenCalled();
+    expect(channel.storyClaimId).toBe('new-owner-token');
+    expect(channel.storyClaimedAt).toEqual(stolenAt);
+    expect(channel.storyRetryAt).toEqual(newRetry);
+  });
+
+  it('marks the guard lost when renewal loses ownership and aborts in-flight preparation', async () => {
+    type GuardedPrepareInput = PrepareStoriesInput & {
+      claimGuard?: StoryClaimOwnershipGuard;
+    };
+    const channel = makeChannel({ id: 'channel-1' });
+    fake.channels.rows.push(channel);
+    seedChannelLineup(fake, 'channel-1', [{ kind: 'reddit', id: 'sub-1' }]);
+    let capturedGuard: StoryClaimOwnershipGuard | undefined;
+    let finishPrep!: () => void;
+    let prepStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      prepStarted = resolve;
+    });
+    story.prepareStories.mockImplementation((input: GuardedPrepareInput) => {
+      capturedGuard = input.claimGuard;
+      prepStarted();
+      return new Promise<void>((resolve) => {
+        finishPrep = resolve;
+      });
+    });
+
+    const sweeping = service.sweep();
+    await started;
+    if (capturedGuard === undefined) {
+      finishPrep();
+      await sweeping;
+      throw new Error('prepareStories did not receive a claim guard');
+    }
+    const guard = capturedGuard;
+
+    await jest.advanceTimersByTimeAsync(STORY_PREP_CLAIM_RENEW_MS);
+    expect(channel.storyClaimedAt).toEqual(
+      new Date(NOW.getTime() + STORY_PREP_CLAIM_RENEW_MS),
+    );
+    expect(guard.isLost).toBe(false);
+    await expect(guard.assertHeld()).resolves.toBeUndefined();
+
+    const stolenAt = new Date(NOW.getTime() + STORY_PREP_CLAIM_RENEW_MS + 1000);
+    const newRetry = new Date(NOW.getTime() + 500_000);
+    channel.storyClaimId = 'new-owner-token';
+    channel.storyClaimedAt = stolenAt;
+    channel.storyRetryAt = newRetry;
+    await jest.advanceTimersByTimeAsync(STORY_PREP_CLAIM_RENEW_MS);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(guard.isLost).toBe(true);
+    await expect(guard.assertHeld()).rejects.toBeInstanceOf(
+      StoryClaimLostError,
+    );
+
+    finishPrep();
+    await sweeping;
+
+    expect(channel.storyClaimId).toBe('new-owner-token');
+    expect(channel.storyClaimedAt).toEqual(stolenAt);
+    expect(channel.storyRetryAt).toEqual(newRetry);
+  });
+
+  it('releases conditionally without a retry mark when preparation reports a lost claim', async () => {
+    const channel = makeChannel({ id: 'channel-1' });
+    fake.channels.rows.push(channel);
+    seedChannelLineup(fake, 'channel-1', [{ kind: 'reddit', id: 'sub-1' }]);
+    story.prepareStories.mockRejectedValue(new StoryClaimLostError());
+
+    await expect(service.sweep()).resolves.toBeUndefined();
+
+    expect(channel.storyRetryAt).toBeNull();
+    expect(channel.storyClaimId).toBeNull();
+    expect(channel.storyClaimedAt).toBeNull();
+  });
+
+  it('keeps a new owner claim and retry mark when preparation reports a lost claim', async () => {
+    const channel = makeChannel({ id: 'channel-1' });
+    fake.channels.rows.push(channel);
+    seedChannelLineup(fake, 'channel-1', [{ kind: 'reddit', id: 'sub-1' }]);
+    const stolenAt = new Date(NOW.getTime() + 1000);
+    const newRetry = new Date(NOW.getTime() + 500_000);
+    story.prepareStories.mockImplementation(() => {
+      channel.storyClaimId = 'new-owner-token';
+      channel.storyClaimedAt = stolenAt;
+      channel.storyRetryAt = newRetry;
+      return Promise.reject(new StoryClaimLostError());
+    });
+
+    await service.sweep();
+
+    expect(channel.storyClaimId).toBe('new-owner-token');
+    expect(channel.storyClaimedAt).toEqual(stolenAt);
+    expect(channel.storyRetryAt).toEqual(newRetry);
+  });
+
   it('loads each channel deduplicated, sorted sources across its slots', async () => {
     fake.channels.rows.push(makeChannel({ id: 'channel-1' }));
     const firstSlot = makeSlot('channel-1', 'slot-1', 1);
@@ -595,6 +754,9 @@ describe('PipelineWorkerService', () => {
         { kind: 'reddit', id: 'sub-b' },
         { kind: 'rss', id: 'feed-a' },
       ],
+      claimGuard: expect.any(
+        StoryClaimOwnershipGuard,
+      ) as StoryClaimOwnershipGuard,
     });
   });
 

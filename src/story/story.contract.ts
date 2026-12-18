@@ -1,5 +1,6 @@
 import type { EntityManager } from '@mikro-orm/postgresql';
 import type { SourceRef } from '../content/types/source.types';
+import type { StoryClaimGuard } from './story-claim.guard';
 import type {
   SlotPick,
   SlotPickResult,
@@ -12,6 +13,8 @@ import type {
 export interface PrepareStoriesInput {
   channelId: string;
   sources: SourceRef[];
+  /** Ownership guard supplied by the caller that holds the channel claim. */
+  claimGuard?: StoryClaimGuard;
 }
 
 export interface PickForSlotInput {

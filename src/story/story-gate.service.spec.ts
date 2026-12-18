@@ -27,6 +27,10 @@ import {
 } from './prompts/story-gate.prompt';
 import { storyGateRetryDelaySeconds } from './story.constants';
 import { StoryGateOutageError, StoryGateService } from './story-gate.service';
+import {
+  StoryClaimOwnershipGuard,
+  StoryClaimLostError,
+} from './story-claim.guard';
 
 const CHANNEL = 'channel-1';
 const NOW = new Date('2026-12-17T12:00:00.000Z');
@@ -858,6 +862,117 @@ describe('StoryGateService', () => {
     );
     const { data } = lastUpdate();
     expect(data.gateAttempts).toBe(11);
+    expect(story.status).toBe('open');
+  });
+
+  it('does not query or gate when the claim guard is already lost', async () => {
+    const story = makeStory();
+    setupSingleStory(story, [makeRedditStoryItem()]);
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(false));
+
+    await expect(
+      service.gateDueStories(CHANNEL, NOW, guard),
+    ).rejects.toBeInstanceOf(StoryClaimLostError);
+
+    expect(storyRepo.find).not.toHaveBeenCalled();
+    expect(gateClient.decide).not.toHaveBeenCalled();
+    expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
+  });
+
+  it('stops before gating further stories when the claim is lost after a gate write', async () => {
+    const first = makeStory({ id: 'story-1' });
+    const second = makeStory({
+      id: 'story-2',
+      title: 'A second considered call-in title',
+    });
+    const firstItem = makeRedditStoryItem({ id: 'item-1', storyId: 'story-1' });
+    const secondItem = makeRedditStoryItem({
+      id: 'item-2',
+      storyId: 'story-2',
+      itemId: 'raw-reddit-post-2',
+    });
+    storyRepo.find.mockResolvedValue([first, second]);
+    storyItemRepo.find.mockResolvedValue([firstItem, secondItem]);
+    gateClient.decide.mockResolvedValue(goodDecision());
+    let held = true;
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
+    storyRepo.nativeUpdate.mockImplementation(() => {
+      held = false;
+      return Promise.resolve(1);
+    });
+
+    await expect(
+      service.gateDueStories(CHANNEL, NOW, guard),
+    ).rejects.toBeInstanceOf(StoryClaimLostError);
+
+    expect(gateClient.decide).toHaveBeenCalledTimes(1);
+    expect(storyRepo.nativeUpdate).toHaveBeenCalledTimes(1);
+    expect(second.status).toBe('open');
+    expect(second.gatedAt).toBeNull();
+  });
+
+  it('does not persist a gate result when the claim is lost during the model call', async () => {
+    const story = makeStory();
+    setupSingleStory(story, [makeRedditStoryItem()]);
+    let held = true;
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
+    gateClient.decide.mockImplementation(() => {
+      held = false;
+      return Promise.resolve(goodDecision());
+    });
+
+    await expect(
+      service.gateDueStories(CHANNEL, NOW, guard),
+    ).rejects.toBeInstanceOf(StoryClaimLostError);
+
+    expect(gateClient.decide).toHaveBeenCalledTimes(1);
+    expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
+    expect(story.status).toBe('open');
+    expect(story.parkedReason).toBeNull();
+    expect(story.qualityVerdict).toBeNull();
+    expect(story.gatedAt).toBeNull();
+  });
+
+  it('does not write gate attempts or throw a gate outage when the claim is lost during a failing model call', async () => {
+    const story = makeStory({ gateAttempts: 2 });
+    setupSingleStory(story, [makeRedditStoryItem()]);
+    let held = true;
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
+    gateClient.decide.mockImplementation(() => {
+      held = false;
+      return Promise.reject(new Error('gate provider down'));
+    });
+
+    let caught: unknown;
+    try {
+      await service.gateDueStories(CHANNEL, NOW, guard);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(StoryClaimLostError);
+    expect(caught).not.toBeInstanceOf(StoryGateOutageError);
+    expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
+    expect(story.gateAttempts).toBe(2);
+    expect(story.status).toBe('open');
+  });
+
+  it('does not persist a precheck failure when the claim is lost while loading items', async () => {
+    const story = makeStory({ title: 'Too short' });
+    storyRepo.find.mockResolvedValue([story]);
+    let held = true;
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
+    storyItemRepo.find.mockImplementation(() => {
+      held = false;
+      return Promise.resolve([makeRedditStoryItem()]);
+    });
+
+    await expect(
+      service.gateDueStories(CHANNEL, NOW, guard),
+    ).rejects.toBeInstanceOf(StoryClaimLostError);
+
+    expect(gateClient.decide).not.toHaveBeenCalled();
+    expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
     expect(story.status).toBe('open');
   });
 });

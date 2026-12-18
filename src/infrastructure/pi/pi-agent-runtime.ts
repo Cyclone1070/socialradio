@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Agent } from '@earendil-works/pi-agent-core';
+import type { Agent } from '@earendil-works/pi-agent-core';
 import type {
   AssistantMessage,
   Message,
@@ -8,7 +8,9 @@ import type {
   TextContent,
   Usage,
 } from '@earendil-works/pi-ai';
-import { PI_MODELS } from './pi.tokens';
+import { PI_AGENT_CLASS, PI_MODELS } from './pi.tokens';
+
+export type PiAgentClass = typeof Agent;
 
 export class PiAgentError extends Error {
   constructor(
@@ -25,6 +27,11 @@ export interface PiAgentSessionOptions {
   systemPrompt: string;
   provider: string;
   model: string;
+  /**
+   * Optional base URL override for the selected builtin model. The provider's
+   * own auth still applies; only the HTTP endpoint changes.
+   */
+  baseUrl?: string;
 }
 
 export interface PiAgentReply {
@@ -54,19 +61,37 @@ function visibleText(message: AssistantMessage): string {
     .join('');
 }
 
+function normalizeBaseUrl(value: string): string {
+  return value.trim().replace(/\/+$/, '');
+}
+
 @Injectable()
 export class PiAgentRuntime {
-  constructor(@Inject(PI_MODELS) private readonly models: Models) {}
+  constructor(
+    @Inject(PI_MODELS) private readonly models: Models,
+    @Inject(PI_AGENT_CLASS) private readonly AgentClass: PiAgentClass,
+  ) {}
 
   openSession(options: PiAgentSessionOptions): PiAgentSession {
-    const model = this.models.getModel(options.provider, options.model);
-    if (!model) {
+    const baseModel = this.models.getModel(options.provider, options.model);
+    if (!baseModel) {
       throw new PiAgentError(
         `Pi model not found: ${options.provider}/${options.model}`,
       );
     }
+    let model = baseModel;
+    if (options.baseUrl !== undefined) {
+      const baseUrl = normalizeBaseUrl(options.baseUrl);
+      if (!baseUrl) {
+        throw new PiAgentError('Pi base URL must not be empty');
+      }
+      // The builtin model carries its provider's public endpoint. Overriding
+      // baseUrl on the model keeps the builtin provider, API, auth and model
+      // metadata intact while pointing requests at a compatible endpoint.
+      model = { ...baseModel, baseUrl };
+    }
 
-    const agent = new Agent({
+    const agent = new this.AgentClass({
       initialState: {
         systemPrompt: options.systemPrompt,
         model,

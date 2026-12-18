@@ -20,6 +20,10 @@ import {
 import { StoryMatchService } from './story-match.service';
 import { StoryPrepService } from './story-prep.service';
 import {
+  StoryClaimOwnershipGuard,
+  StoryClaimLostError,
+} from './story-claim.guard';
+import {
   STORY_LOOKBACK_HOURS,
   STORY_RAW_WINDOW_DAYS,
   STORY_USE_BY_HOURS,
@@ -361,6 +365,7 @@ function createHarness(
     storyItems: [...(options.seedItems ?? [])],
   };
   let flushError: Error | null = null;
+  let flushHook: (() => void) | null = null;
   const transactions: FakeTx[] = [];
 
   const storyRepo = new FakeRepo<Story>(() => store.stories);
@@ -401,6 +406,7 @@ function createHarness(
         throw new Error('Unexpected entity persisted in test');
       }),
       flush: jest.fn((): Promise<void> => {
+        flushHook?.();
         if (flushError !== null) return Promise.reject(flushError);
         return Promise.resolve();
       }),
@@ -434,6 +440,9 @@ function createHarness(
     transactions,
     setFlushError(error: Error | null): void {
       flushError = error;
+    },
+    setFlushHook(hook: (() => void) | null): void {
+      flushHook = hook;
     },
   };
 }
@@ -1887,5 +1896,107 @@ describe('StoryPrepService', () => {
     );
     expect(added?.storyId).toBe('story-no-cache');
     expect(added?.suppressed).toBe(false);
+  });
+
+  it('does not start when the claim guard is already lost', async () => {
+    const harness = createHarness();
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(false));
+    const service = await createService(harness);
+
+    await expect(
+      service.prepareStories(
+        {
+          channelId: CHANNEL,
+          sources: [REDDIT_SOURCE],
+          claimGuard: guard,
+        },
+        NOW,
+      ),
+    ).rejects.toBeInstanceOf(StoryClaimLostError);
+
+    expect(harness.content.listItemsForSources).not.toHaveBeenCalled();
+    expect(harness.em.transactional).not.toHaveBeenCalled();
+  });
+
+  it('rolls back its transaction when the claim is lost while preparing', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-claim-abort',
+      title: 'Claim abort story',
+      materialVersion: 1,
+      gatedVersion: 0,
+    });
+    const seeded = redditItem({
+      itemId: 'seed-claim-abort',
+      title: 'Claim abort seed',
+      url: 'https://example.com/claim-abort-story',
+      body: 'Claim abort seed body.',
+    });
+    seedOpenStoryWithItem(harness, story, seeded);
+    const incoming = redditItem({
+      itemId: 'incoming-claim-abort',
+      title: 'Claim abort incoming',
+      url: 'https://example.com/claim-abort-story',
+      body: 'Claim abort incoming body.',
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    let held = true;
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
+    harness.match.recordEvidence.mockImplementation(() => {
+      held = false;
+      return Promise.resolve(undefined);
+    });
+    const service = await createService(harness);
+
+    await expect(
+      service.prepareStories(
+        {
+          channelId: CHANNEL,
+          sources: [REDDIT_SOURCE],
+          claimGuard: guard,
+        },
+        NOW,
+      ),
+    ).rejects.toBeInstanceOf(StoryClaimLostError);
+
+    expect(harness.store.stories).toHaveLength(1);
+    expect(harness.store.stories[0].id).toBe('story-claim-abort');
+    expect(harness.store.stories[0].materialVersion).toBe(1);
+    expect(harness.store.storyItems).toHaveLength(1);
+    expect(harness.store.storyItems[0].itemId).toBe('seed-claim-abort');
+  });
+
+  it('rolls back already flushed story writes when the claim is lost', async () => {
+    const harness = createHarness();
+    const item = redditItem({
+      itemId: 'flushed-claim-abort',
+      title: 'Flushed claim abort',
+      url: 'https://example.com/flushed-claim-abort',
+      body: 'Flushed claim abort body.',
+    });
+    harness.content.listItemsForSources.mockResolvedValue([item]);
+    let held = true;
+    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
+    let flushes = 0;
+    harness.setFlushHook(() => {
+      flushes += 1;
+      if (flushes === 2) held = false;
+    });
+    const service = await createService(harness);
+
+    await expect(
+      service.prepareStories(
+        {
+          channelId: CHANNEL,
+          sources: [REDDIT_SOURCE],
+          claimGuard: guard,
+        },
+        NOW,
+      ),
+    ).rejects.toBeInstanceOf(StoryClaimLostError);
+
+    expect(flushes).toBe(2);
+    expect(harness.store.stories).toHaveLength(0);
+    expect(harness.store.storyItems).toHaveLength(0);
   });
 });

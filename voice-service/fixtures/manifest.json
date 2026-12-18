@@ -1,8 +1,8 @@
 {
-  "note": "Recorded from the real speech engine by deployment/tests/tools/record-voice-fixtures.ts. seconds is measured with ffprobe, never derived by the decoder under test.",
+  "note": "Recorded from the placeholder msedge-tts synthesizer, NOT the locked Libra-TTS + OpenVoice V2 engine. seconds is measured with ffprobe, never derived by the decoder under test.",
   "turns": [
     {
-      "speaker": "Dave",
+      "speaker": "Sam",
       "voice": "en-US-GuyNeural",
       "text": "Welcome back to the show.",
       "file": "turn-en-US-GuyNeural.mp3",
@@ -10,7 +10,7 @@
       "seconds": 2.376
     },
     {
-      "speaker": "Sarah",
+      "speaker": "Nina",
       "voice": "en-US-JennyNeural",
       "text": "Glad to be here tonight.",
       "file": "turn-en-US-JennyNeural.mp3",

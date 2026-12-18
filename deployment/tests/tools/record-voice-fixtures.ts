@@ -1,5 +1,7 @@
 /**
- * Records the audio the Tier 1 mock replays, from the real speech engine.
+ * Records the audio the Tier 1 mock replays, from the placeholder msedge-tts
+ * voice-service synthesizer. This is not the locked Libra-TTS + OpenVoice V2
+ * engine, and these recordings are test fixtures only.
  *
  * Two kinds of recording, both measured by ffprobe rather than by our own parser:
  *   - one turn per speaker, which the service's unit tests hold the frame-based
@@ -7,7 +9,8 @@
  *   - one whole track, which the mock answers /synthesize with, along with the
  *     length ffprobe measured for it.
  *
- * The library is free and keyless, so re-recording is just running this file:
+ * Re-recording against the placeholder synthesizer is just running this file
+ * (it may contact the msedge speech service):
  *   npx ts-node --transpile-only deployment/tests/tools/record-voice-fixtures.ts
  */
 import { execFileSync } from 'node:child_process';
@@ -52,7 +55,7 @@ async function main(): Promise<void> {
     }[];
     totalSeconds: number;
   } = {
-    note: 'Recorded from the real speech engine by deployment/tests/tools/record-voice-fixtures.ts. seconds is measured with ffprobe, never derived by the decoder under test.',
+    note: 'Recorded from the placeholder msedge-tts synthesizer, NOT the locked Libra-TTS + OpenVoice V2 engine, by deployment/tests/tools/record-voice-fixtures.ts. seconds is measured with ffprobe, never derived by the decoder under test.',
     turns: [],
     totalSeconds: 0,
   };
@@ -97,7 +100,7 @@ async function main(): Promise<void> {
     join(OUT_DIR, 'track.json'),
     `${JSON.stringify(
       {
-        note: 'Answered by the Tier 1 voice mock for any script. seconds is ffprobe, measured from track.mp3.',
+        note: 'Placeholder audio replayed by the Tier 1 voice mock for any script; not locked production TTS. seconds is ffprobe, measured from track.mp3.',
         file: 'track.mp3',
         bytes: track.length,
         seconds: trackSeconds,

@@ -140,15 +140,17 @@ if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, durat
 fi
 echo "  ✓ DB check constraint rejected music segment with missing title/artist"
 
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, cluster_id) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9996, 'talk', 60, 'talk/track.mp3', NULL);" 2>/dev/null; then
-  fail "DB allowed talk segment with NULL cluster_id"
+if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, slot_kind) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9996, 'talk', 60, 'talk/track.mp3', 'bogus');" 2>/dev/null; then
+  fail "DB allowed talk segment with invalid slot_kind"
 fi
-echo "  ✓ DB check constraint rejected talk segment with missing cluster_id"
+echo "  ✓ DB check constraint rejected invalid segment slot_kind"
 
-# The advert is gone, not merely unused: the discriminator must refuse it.
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, advertiser) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9995, 'ad', 30, 'ads/acme.mp3', 'Acme');" 2>/dev/null; then
+# The advert is gone, not merely unused: its type and column are both gone.
+if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9995, 'ad', 30, 'ads/acme.mp3');" 2>/dev/null; then
   fail "DB still accepts an advert segment"
 fi
+ADVERTISER_COLUMN=$(psql_run -t -A -c "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'segment' AND column_name = 'advertiser';")
+[ "$ADVERTISER_COLUMN" = "0" ] || fail "segment.advertiser still exists"
 if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9994, 'break_liner', 5, 'break_liners/seed-back-01.mp3');" 2>/dev/null; then
   echo "  ✓ DB accepts a break liner segment (the replacement for the advert)"
 else
@@ -258,7 +260,7 @@ assert_status POST "$BASE_URL/channels" 201 \
 TWO_PROC_CHAN_ID=$(echo "$BODY" | jq -r '.id')
 [ -n "$TWO_PROC_CHAN_ID" ] && [ "$TWO_PROC_CHAN_ID" != "null" ] || fail "failed to extract TWO_PROC_CHAN_ID"
 
-# No subreddits: the run has nothing to generate, so the filler is the only writer.
+# No line-up or sources: the run has nothing to generate, so the filler is the only writer.
 curl -s -o /tmp/two-proc-app.json -w "%{http_code}" "$(instance_at 0)/channels/$TWO_PROC_CHAN_ID/live.m3u8" > /tmp/two-proc-app.code &
 TWO_PROC_A=$!
 curl -s -o /tmp/two-proc-app2.json -w "%{http_code}" "$(instance_at 1)/channels/$TWO_PROC_CHAN_ID/live.m3u8" > /tmp/two-proc-app2.code &

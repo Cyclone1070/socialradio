@@ -35,11 +35,15 @@ export class PiScriptReviewer {
   ) {}
 
   open(): PiReviewerAgent {
-    const { provider, model } = resolvePiModelConfig(this.config, 'reviewer');
+    const { provider, model, baseUrl } = resolvePiModelConfig(
+      this.config,
+      'reviewer',
+    );
     const session = this.runtime.openSession({
       systemPrompt: REVIEWER_SYSTEM_PROMPT,
       provider,
       model,
+      ...(baseUrl ? { baseUrl } : {}),
     });
     return new PiReviewerAgent(
       session,

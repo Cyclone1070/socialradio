@@ -8,5 +8,10 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["fetcher-server.mts", "fetcher-payloads.ts"]
+  "include": [
+    "fetcher-server.mts",
+    "fetcher-payloads.ts",
+    "model-server.mts",
+    "content-server.mts"
+  ]
 }

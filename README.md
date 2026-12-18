@@ -120,17 +120,21 @@ sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mo
 sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-`npm run gate` is green today: **114 suites / 1,107 tests** plus **CLI 7 suites / 43 tests**.
+`npm run gate` is green today: **115 suites / 1,134 tests** plus **CLI 7 suites / 43 tests**.
 It covers the content pipeline, story lifecycle, grouping, typed gate, Pi writer/reviewer loop,
 line-up and slot filling, script validation, voice casting contract and architecture guardrails.
 
-**Tier 1 is not migrated yet.** The Docker suites and their mocks still target the old
-subscription/script-generation contracts (the test compose file still starts
-`deployment/mocks/llm-server.mts` and configures only the legacy `LLM_*` model path), not the line-up/story/Pi/RSS
-contracts. There are no mocks yet for Pi writer/reviewer, the typed gate, RSS feeds, or media/link
-fetches, and the suites do not exercise the new pipeline end to end. Do not treat Tier 1 as green
-or as acceptance for the content pipeline. Tier 1 is black-box: the real app, database and storage
-are exercised against mock sidecars and provider servers when the suite is migrated.
+**Tier 1 is migrated to the content-pipeline contracts.** The nine black-box Docker suites drive
+the real app, workers, database and object storage against deterministic mock providers:
+`deployment/mocks/model-server.mts` serves the typed gate and the Pi writer/reviewer loop,
+`deployment/mocks/content-server.mts` serves RSS articles and images, `fetcher-server.mts` serves
+Reddit fixtures, and `voice-server.mts` replays a fixed placeholder recording. Compose and
+`deployment/tests/tier1.env` wire the `GATE_LLM_*` and `PI_*` model paths, RSS/article URLs and
+storage settings. The suites cover auth, line-ups, security, playback, scraping/RSS/media/link
+capture, story prep/gate/claims, Pi writing/reviewing, audio storage, broadcasting and continuity
+refusal. The committed voice fixture is **not** output from the locked TTS engine, and the
+unimplemented image-understanding and `story_match` cache gaps below are still not accepted by
+Tier 1. See [docs/README.md](docs/README.md) for the exact verification status and known gaps.
 
 **Tier 2 runs only the reddit and voice probes.** The legacy script-generation probes
 (`deployment/tests/contracts/llm-contract.ts` and

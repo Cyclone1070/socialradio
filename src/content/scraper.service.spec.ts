@@ -1179,6 +1179,30 @@ describe('ScraperService', () => {
       expect(mockRedditScraper.exists).not.toHaveBeenCalled();
     });
 
+    it('reports an attached subreddit as a conflict when an invalid page cannot delete it', async () => {
+      const subEntity = Object.assign(new Subreddit(), {
+        id: 'attached-uuid',
+        name: 'bannedSub',
+        lastScrapedAt: null,
+      });
+      mockSubredditRepo.findOne.mockResolvedValue(subEntity);
+      mockSubredditRepo.nativeDelete.mockRejectedValueOnce(
+        Object.assign(new Error('fk violation'), { code: '23503' }),
+      );
+      mockRedditScraper.fetchTopPosts.mockResolvedValue({
+        posts: [],
+        after: null,
+        isInvalid: true,
+      });
+
+      await expect(service.scrapeSubreddit('bannedSub')).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockSubredditRepo.nativeDelete).toHaveBeenCalledWith({
+        id: 'attached-uuid',
+      });
+    });
+
     it('treats a contract break like any other failed page: nothing saved, row kept', async () => {
       jest.spyOn(service, 'cleanupOldData').mockResolvedValue(undefined);
       mockSubredditRepo.findOne.mockResolvedValue(

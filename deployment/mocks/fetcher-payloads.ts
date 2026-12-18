@@ -20,7 +20,10 @@ export interface TopPostsPage {
 
 const ago = (now: number, hours = 1): number => now - hours * 3600;
 
-export const topPosts = (now: number): TopPostsPage => ({
+export const topPosts = (
+  now: number,
+  contentBase = 'http://rss-mock:4013',
+): TopPostsPage => ({
   posts: [
     {
       id: 'mockpost1',
@@ -39,6 +42,8 @@ export const topPosts = (now: number): TopPostsPage => ({
       author: 'deposit_gone',
       score: 640,
       created_utc: ago(now),
+      kind: 'link',
+      link_url: `${contentBase}/articles/deposit-protection-guide`,
     },
     {
       id: 'mockpost3',
@@ -48,6 +53,8 @@ export const topPosts = (now: number): TopPostsPage => ({
       author: 'small_claims_uk',
       score: 511,
       created_utc: ago(now),
+      kind: 'image',
+      image_urls: [`${contentBase}/images/deposit-receipt.png`],
     },
     {
       id: 'mockpost4',

@@ -212,7 +212,16 @@ export class ScraperService {
             { scrapeId, sub: subredditName, stopReason },
             'subreddit invalid — deleting row',
           );
-          await this.subredditRepo.nativeDelete({ id: subreddit.id });
+          try {
+            await this.subredditRepo.nativeDelete({ id: subreddit.id });
+          } catch (err: unknown) {
+            if (isForeignKeyViolation(err)) {
+              throw new ConflictException(
+                'Subreddit is attached to a line-up slot; remove it from the line-up first',
+              );
+            }
+            throw err;
+          }
           return { scrapedPostsCount: 0 };
         }
         this.logger.debug(

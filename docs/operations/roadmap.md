@@ -135,8 +135,8 @@ for the app without a concrete provisioning need.
 
 ### 2.7 No deploy pipeline and no rollback
 
-`ci.yml` runs the gate and the Docker suites (the suites are still legacy; see
-2.8). Nothing promotes a build: no migrate, manifest promote, seed, or boot. The
+`ci.yml` runs the gate and the Tier 1 Docker suites (migrated to the current contracts;
+see 2.8). Nothing promotes a build: no migrate, manifest promote, seed, or boot. The
 environment variables those steps need are not written down anywhere.
 
 - **Blocks:** shipping. The media path has only run inside the test stack, where the
@@ -146,27 +146,28 @@ environment variables those steps need are not written down anywhere.
   once. The station is append-only, so pointing at an older manifest and re-running
   is the whole rollback.
 
-### 2.8 Tier 1 Docker suites and mocks are still on the old contracts
+### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (114 suites / 1,107 tests plus CLI 7 suites / 43 tests) and
-covers the new pipeline. Tier 1 does not: `deployment/tests/suites/`,
-`deployment/mocks/llm-server.mts`, `deployment/tests/docker-compose.test.yml` and
-`.github/workflows/ci.yml` still target subscription/script-generation routes and
-configure only the legacy `LLM_*` model path. There are no Tier 1 mocks for the Pi writer/reviewer, the typed
-gate, RSS feeds, or media/link fetches, and the suites do not exercise line-up
-fill, story pick/hold/air or the news path end to end. The test stack also still
-starts the old LLM mock.
+`npm run gate` is green (115 suites / 1,134 tests plus CLI 7 suites / 43 tests).
+Tier 1's nine black-box suites and its deterministic mocks are migrated:
+`deployment/mocks/model-server.mts` serves the typed gate and Pi writer/reviewer,
+`deployment/mocks/content-server.mts` serves RSS and media, and
+`deployment/mocks/fetcher-server.mts` serves Reddit fixtures. Compose and
+`deployment/tests/tier1.env` use the `GATE_LLM_*` and `PI_*` paths, and the suites
+exercise line-up fill, story pick/hold/air, claims, the news path, audio storage and
+continuity refusal against the real app, workers, database and storage.
 
 The legacy Tier 2 script-generation probes
 (`deployment/tests/contracts/llm-contract.ts` and
 `deployment/tests/tools/record-llm-fixtures.ts`) were removed with their APIs;
-`run-contract-tests.sh` now runs only the reddit and voice probes.
+`run-contract-tests.sh` runs only the reddit and voice probes.
 
-- **Blocks:** claiming the content pipeline is accepted end to end, and CI
-  confidence in the new contracts.
-- **Done means:** migrate the suites and compose env to line-up/story/Pi/RSS
-  contracts, add Pi/gate/RSS/media mocks, remove the old `LLM_*`-only CI wiring,
-  and get Tier 1 green against the real app and storage.
+- **Still not accepted by Tier 1:** provider fidelity, real TTS quality, image
+  matching/model image input and `story_match` cache reuse. The voice mock replays
+  a fixed placeholder recording; a green run is not evidence for those gaps.
+- **Done means (remaining):** real-provider Tier 2 contract coverage where it is
+  worth the cost, and closing the engine, image and cache gaps tracked in 2.9,
+  2.10 and §3.
 
 ### 2.9 Image matching beyond exact hashes (and model image input)
 
@@ -180,6 +181,20 @@ stored image metadata/references but not image bytes.
   letting the gate or writer see image content.
 - **Done means:** the remaining locked matching stages with calibrated fixtures,
   plus the chosen gate/Pi provider's image-input path, and updated tests.
+
+### 2.10 `story_match` evidence is not reused as a cache
+
+`StoryMatchService.recordEvidence` stores only winning comparison evidence and
+`listForPair` exists, but `StoryPrepService` neither reads cached comparisons nor
+retains negative outcomes. Every prep pass recomputes its pairs. This is an
+evidence/calibration gap, not a grouping-correctness gap; grouping works without a
+cache row.
+
+- **Blocks:** avoiding repeated pair comparisons and building a complete
+  calibration record.
+- **Done means:** read and write both positive and negative outcomes under a
+  content-versioned key, invalidate when material/fingerprint versions change, and
+  measure reuse without changing grouping decisions.
 
 ## 3. External dependencies with lead time
 

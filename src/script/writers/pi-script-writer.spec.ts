@@ -86,6 +86,31 @@ describe('PiScriptWriter', () => {
     expect(agent.promptVersion).toBe(NEWS_WRITER_PROMPT_VERSION);
   });
 
+  it('forwards an optional base URL override to the Pi session', () => {
+    const runtime = {
+      openSession: jest.fn().mockReturnValue({
+        prompt: jest.fn().mockResolvedValue(reply),
+      }),
+    };
+    const writer = new PiScriptWriter(
+      runtime as unknown as PiAgentRuntime,
+      configWith({
+        PI_WRITER_PROVIDER: 'openrouter',
+        PI_WRITER_MODEL: 'amazon/nova-lite-v1',
+        PI_WRITER_BASE_URL: 'http://mocks:4010/v1',
+      }),
+    );
+
+    writer.open(request('call_in'));
+
+    expect(runtime.openSession).toHaveBeenCalledWith({
+      systemPrompt: CALL_IN_WRITER_SYSTEM_PROMPT,
+      provider: 'openrouter',
+      model: 'amazon/nova-lite-v1',
+      baseUrl: 'http://mocks:4010/v1',
+    });
+  });
+
   it('fails clearly when writer configuration is missing', () => {
     const runtime = { openSession: jest.fn() };
     const writer = new PiScriptWriter(

@@ -5,6 +5,11 @@ export type PiAgentRole = 'writer' | 'reviewer';
 export interface PiModelConfig {
   provider: string;
   model: string;
+  /**
+   * Optional provider base URL override for an OpenAI-compatible endpoint or
+   * proxy. Left out when unset so the builtin provider's endpoint is used.
+   */
+  baseUrl?: string;
 }
 
 function setting(config: ConfigService, name: string): string | undefined {
@@ -40,5 +45,6 @@ export function resolvePiModelConfig(
   if (!model) {
     throw new Error(`${label} model is not configured (set ${prefix}_MODEL)`);
   }
-  return { provider, model };
+  const baseUrl = setting(config, `${prefix}_BASE_URL`);
+  return baseUrl ? { provider, model, baseUrl } : { provider, model };
 }

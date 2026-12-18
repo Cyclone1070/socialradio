@@ -17,9 +17,9 @@ cleanup() {
     $COMPOSE logs app 2>&1 | grep -v '"/healthcheck"' | tail -100 || true
     # The one-shot services run before the app is up, and their output is the
     # only evidence of why the stack failed to come up.
-    for SERVICE in promote-fixture migration bucket-init; do
+    for SERVICE in promote-fixture migration bucket-init scrape-worker pipeline-worker mocks rss-mock fetcher-mock; do
       echo "=== $SERVICE Logs ==="
-      $COMPOSE logs "$SERVICE" 2>&1 | tail -40 || true
+      $COMPOSE logs "$SERVICE" 2>&1 | tail -120 || true
     done
   fi
   echo "=== Clean Up ==="

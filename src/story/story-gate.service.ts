@@ -27,6 +27,7 @@ import {
   type StoryItemPayload,
 } from './types/story.types';
 import { storyGateRetryDelaySeconds } from './story.constants';
+import type { StoryClaimGuard } from './story-claim.guard';
 
 export interface StoryGateOutageOptions {
   retryAfterSeconds: number;
@@ -144,6 +145,7 @@ export class StoryGateService {
   async gateDueStories(
     channelId: string,
     now?: Date,
+    claimGuard?: StoryClaimGuard,
   ): Promise<StoryGateSweepResult> {
     const evaluatedAt = now ?? new Date();
     const result: StoryGateSweepResult = {
@@ -153,6 +155,7 @@ export class StoryGateService {
       precheckFailed: 0,
       skipped: 0,
     };
+    await claimGuard?.assertHeld();
 
     const stories = await this.storyRepo.find(
       { channelId, status: 'open' },
@@ -173,6 +176,7 @@ export class StoryGateService {
     );
 
     for (const story of dueStories) {
+      await claimGuard?.assertHeld();
       const items = (itemsByStory.get(story.id) ?? []).filter(
         (item) => !item.suppressed && item.channelId === channelId,
       );
@@ -216,6 +220,7 @@ export class StoryGateService {
         decision = await this.gateDecisionClient.decide(prompt);
         reasonCodes = normalizeReasonCodes(decision.reasonCodes);
       } catch (error) {
+        await claimGuard?.assertHeld();
         const attempts = story.gateAttempts + 1;
         await this.storyRepo.nativeUpdate(guard, {
           gateAttempts: attempts,
@@ -233,6 +238,7 @@ export class StoryGateService {
           },
         );
       }
+      await claimGuard?.assertHeld();
 
       const approved = decision.verdict === 'good';
       const affected = await this.storyRepo.nativeUpdate(guard, {

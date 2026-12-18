@@ -56,4 +56,29 @@ describe('PiScriptReviewer', () => {
     expect(() => reviewer.open()).toThrow('PI_REVIEWER_MODEL');
     expect(runtime.openSession).not.toHaveBeenCalled();
   });
+
+  it('forwards an optional base URL override to the Pi session', () => {
+    const runtime = {
+      openSession: jest.fn().mockReturnValue({
+        prompt: jest.fn().mockResolvedValue({}),
+      }),
+    };
+    const reviewer = new PiScriptReviewer(
+      runtime as unknown as PiAgentRuntime,
+      configWith({
+        PI_REVIEWER_PROVIDER: 'openrouter',
+        PI_REVIEWER_MODEL: 'amazon/nova-lite-v1',
+        PI_REVIEWER_BASE_URL: 'http://mocks:4010/v1',
+      }),
+    );
+
+    reviewer.open();
+
+    expect(runtime.openSession).toHaveBeenCalledWith({
+      systemPrompt: REVIEWER_SYSTEM_PROMPT,
+      provider: 'openrouter',
+      model: 'amazon/nova-lite-v1',
+      baseUrl: 'http://mocks:4010/v1',
+    });
+  });
 });

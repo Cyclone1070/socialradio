@@ -18,9 +18,15 @@ import {
 
 const PORT = Number(process.env.FETCHER_MOCK_PORT ?? 4011);
 const nowSeconds = (): number => Math.floor(Date.now() / 1000);
+// Link and media fields in the payloads point at the content mock so the real
+// safe-fetch path captures a link snapshot and image bytes in Tier 1.
+const contentBase = process.env.RSS_MOCK_URL ?? 'http://rss-mock:4013';
 
 /** A subreddit whose name says it is gone behaves like one that no longer exists. */
 const isGone = (name: string): boolean => /dead|invalid|nonexistent|banned|fake/i.test(name);
+// A suite that seeds its own post rows directly uses this name prefix so the
+// mock returns a valid, fresh empty listing instead of adding six mock posts.
+const isEmptySeed = (name: string): boolean => /^tier1_callin_seed_/i.test(name);
 
 const json = (res: ServerResponse, status: number, payload: string): void => {
   res.writeHead(status, {
@@ -38,7 +44,9 @@ createServer((req, res) => {
   if (route === 'top-posts') {
     const payload = isGone(subreddit ?? '')
       ? invalidPage()
-      : buildTopPosts(nowSeconds());
+      : isEmptySeed(subreddit ?? '')
+        ? { posts: [], after: null, isInvalid: false }
+      : buildTopPosts(nowSeconds(), contentBase);
     return json(res, 200, JSON.stringify(payload));
   }
 

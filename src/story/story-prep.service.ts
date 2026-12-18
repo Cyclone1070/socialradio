@@ -259,6 +259,8 @@ export class StoryPrepService {
     now: Date = new Date(),
   ): Promise<StoryPrepResult> {
     const at = new Date(now.getTime());
+    const guard = input.claimGuard;
+    await guard?.assertHeld();
     const sources = dedupeSources(input.sources);
     const since = new Date(at.getTime() - STORY_RAW_WINDOW_DAYS * DAY_MS);
     const [contentItems, listedSources] = await Promise.all([
@@ -271,6 +273,7 @@ export class StoryPrepService {
     }
 
     return this.em.transactional(async (tx) => {
+      await guard?.assertHeld();
       const storyRepo = tx.getRepository(StorySchema);
       const storyItemRepo = tx.getRepository(StoryItemSchema);
       const existingItems = await storyItemRepo.find({
@@ -340,6 +343,7 @@ export class StoryPrepService {
       let dirty = false;
 
       for (const item of sortedItems) {
+        await guard?.assertHeld();
         if (item.kind === 'reddit_post' && item.material.postKind === 'video') {
           result.itemsSkipped += 1;
           continue;
@@ -462,7 +466,11 @@ export class StoryPrepService {
         );
       }
 
-      if (dirty) await tx.flush();
+      if (dirty) {
+        await guard?.assertHeld();
+        await tx.flush();
+      }
+      await guard?.assertHeld();
       return result;
     });
   }

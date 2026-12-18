@@ -4,171 +4,151 @@ set -e
 . /scripts/lib/common.sh
 
 TOKEN=$(get_admin_token)
-
-# Ensure a dedicated channel with AskReddit exists for scraping tests
-req POST "$BASE_URL/channels" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Scraping E2E Radio","visibility":"public"}'
-CHAN_ID=$(echo "$BODY" | jq -r '.id')
-[ -n "$CHAN_ID" ] && [ "$CHAN_ID" != "null" ] || fail "failed to create scraping test channel"
-
-req POST "$BASE_URL/channels/$CHAN_ID/subreddits" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"subredditName":"AskReddit"}'
+RSS_URL="${RSS_FEED_URL:-http://rss-mock:4013/feeds/news.xml}?ns=06"
+SUB_NAME="e2e_pipeline_sub"
 
 echo ""
-echo "=== Section 6: Topics, Real Reddit Scraping & Active Pool ==="
+echo "=== Section 6: Source Collection, Story Preparation & RSS ==="
 
-echo "40. SQL fixture: seed 19 active subs with posts (pool_sub_e2e_1..19)"
-psql_run -v chan_id="$CHAN_ID" -f /scripts/fixtures/dead-sub.sql >/dev/null \
-  || fail "dead-sub.sql failed"
+echo "40. Create channel and Reddit source; durable scrape job collects posts"
+assert_status POST "$BASE_URL/channels" 201 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Collection E2E Radio","visibility":"public"}'
+CHAN_ID=$(echo "$BODY" | jq -r '.id')
+[ -n "$CHAN_ID" ] && [ "$CHAN_ID" != "null" ] || fail "failed to create collection channel"
 
-assert_status GET "$BASE_URL/channels/$CHAN_ID/subreddits" 200 \
-  -H "Authorization: Bearer $TOKEN"
-assert_jq 'length == 20' '20 subreddits subscribed (1 AskReddit + 19 pool)'
-assert_jq '[.[] | select((.name | ascii_downcase) == "askreddit")] | length == 1' 'AskReddit in list'
+assert_status POST "$BASE_URL/admin/feeds/subreddits" 201 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"$SUB_NAME\"}"
+SUB_ID=$(echo "$BODY" | jq -r '.id')
+JOB_ID=$(echo "$BODY" | jq -r '.jobId')
+[ -n "$SUB_ID" ] && [ "$SUB_ID" != "null" ] || fail "subreddit id missing"
+[ -n "$JOB_ID" ] && [ "$JOB_ID" != "null" ] || fail "scrape job id missing"
 
-echo "41. GET /admin/channels/$CHAN_ID/topics (Deficit trigger: active pool = 19 < 20 -> triggers AskReddit scrape)"
-assert_status GET "$BASE_URL/admin/channels/$CHAN_ID/topics" 200 \
-  -H "Authorization: Bearer $TOKEN"
-assert_jq '.id != null' 'topic id present'
-assert_jq '.posts | type == "array" and length > 0' 'non-empty posts array'
-
-echo "42. Poll: wait for AskReddit background scrape to finish"
-MAX_WAIT=120
 i=0
 SCRAPED=0
-while [ $i -lt $MAX_WAIT ]; do
-  POST_COUNT=$(psql_run -t -A -c "
-    SELECT COUNT(*) FROM post p
-    JOIN subreddit s ON s.id = p.\"subreddit_id\"
-    WHERE LOWER(s.name) = 'askreddit';
-  ")
-  if [ -n "$POST_COUNT" ] && [ "$POST_COUNT" -gt 0 ] 2>/dev/null; then
-    SCRAPED=1
-    break
-  fi
-  i=$((i+1))
-  sleep 1
-done
-[ "$SCRAPED" = 1 ] || fail "AskReddit scrape did not complete within ${MAX_WAIT}s"
-echo "  ✓ AskReddit scraped ($POST_COUNT posts) after ~${i}s"
-
-# The worker is a separate process, so posts appearing is not enough: the durable
-# job must also reach done with its lease released. This is the real-Postgres
-# integration check the mocked queue unit tests cannot provide.
-i=0
 JOB_ROW=""
-while [ $i -lt 30 ]; do
+while [ "$i" -lt 45 ]; do
   JOB_ROW=$(psql_run -t -A -c "
-    SELECT state || '|' || attempts || '|' ||
-           (lease_owner IS NULL)::text || '|' ||
-           (leased_until IS NULL)::text || '|' ||
-           (finished_at IS NOT NULL)::text
-    FROM scrape_job WHERE dedupe_key = 'subreddit:askreddit';
+    SELECT state || '|' || (lease_owner IS NULL)::text || '|' ||
+           (leased_until IS NULL)::text || '|' || (finished_at IS NOT NULL)::text || '|' ||
+           COALESCE(last_error, '')
+    FROM scrape_job WHERE id = '$JOB_ID';
   ")
   case "$JOB_ROW" in
-    done\|*\|true\|true\|true) break ;;
+    done\|true\|true\|true\|) break ;;
   esac
   i=$((i+1))
   sleep 1
 done
-[ "$JOB_ROW" = "done|1|true|true|true" ] \
-  || fail "durable scrape job did not finish cleanly (got '$JOB_ROW', wanted done|1|true|true|true)"
-echo "  ✓ durable scrape_job reached done with the lease released"
+[ "$JOB_ROW" = "done|true|true|true|" ] || fail "scrape job did not finish cleanly (got '$JOB_ROW')"
+echo "  ✓ scrape_job reached done with its lease released"
 
-JOB_ID=$(psql_run -t -A -c "SELECT id FROM scrape_job WHERE dedupe_key = 'subreddit:askreddit';")
 assert_status GET "$BASE_URL/admin/feeds/scrape/$JOB_ID" 200 \
   -H "Authorization: Bearer $TOKEN"
-assert_jq '.state == "done" and .finishedAt != null and .lastError == null' \
-  'queue status endpoint exposes the completed job'
+assert_jq '.state == "done" and .finishedAt != null and .lastError == null' 'queue status endpoint exposes the finished job'
 
-echo "43. SQL fixture: inject dead_prod_sub_e2e_77401 behind API gate"
-psql_run -c "
-  INSERT INTO subreddit (\"id\", \"name\", \"last_scraped_at\")
-  VALUES (gen_random_uuid(), 'dead_prod_sub_e2e_77401', NULL)
-  ON CONFLICT DO NOTHING;
+POST_COUNT=$(psql_run -t -A -c "SELECT COUNT(*) FROM post WHERE subreddit_id = '$SUB_ID';")
+[ "$POST_COUNT" = "6" ] || fail "expected 6 collected mock posts, got $POST_COUNT"
+COMMENT_COUNT=$(psql_run -t -A -c "SELECT COUNT(*) FROM comment c JOIN post p ON p.id = c.post_id WHERE p.subreddit_id = '$SUB_ID';")
+[ "$COMMENT_COUNT" -gt 0 ] || fail "expected collected comments for mock posts"
+echo "  ✓ Reddit source stored $POST_COUNT posts and $COMMENT_COUNT comments"
 
-  INSERT INTO channel_subreddit (\"channel_id\", \"subreddit_id\")
-  SELECT '$CHAN_ID', id FROM subreddit WHERE name = 'dead_prod_sub_e2e_77401'
-  ON CONFLICT DO NOTHING;
-" >/dev/null || fail "dead sub injection failed"
+echo "41. Create RSS source, fetch it through SafeHttpClient and store articles"
+RSS_PAYLOAD=$(jq -nc --arg url "$RSS_URL" '{name:"E2E News Feed",url:$url}')
+assert_status POST "$BASE_URL/admin/feeds/rss" 201 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$RSS_PAYLOAD"
+RSS_ID=$(echo "$BODY" | jq -r '.id')
+[ -n "$RSS_ID" ] && [ "$RSS_ID" != "null" ] || fail "RSS feed id missing"
 
-assert_status GET "$BASE_URL/channels/$CHAN_ID/subreddits" 200 \
+assert_status POST "$BASE_URL/admin/feeds/rss/$RSS_ID/fetch" 201 \
   -H "Authorization: Bearer $TOKEN"
-assert_jq 'length == 21' '21 subreddits subscribed (20 active + 1 dead)'
-assert_jq '[.[] | select(.name == "dead_prod_sub_e2e_77401")] | length == 1' 'dead sub in list'
+assert_jq '.status == "collected" and .articlesStored == 3' 'RSS fetch stored 3 articles'
+ARTICLE_COUNT=$(psql_run -t -A -c "SELECT COUNT(*) FROM article a JOIN article_source s ON s.article_id = a.id WHERE s.rss_feed_id = '$RSS_ID';")
+[ "$ARTICLE_COUNT" = "3" ] || fail "expected 3 stored RSS articles, got $ARTICLE_COUNT"
+echo "  ✓ RSS source stored $ARTICLE_COUNT articles"
 
-echo "44. GET /admin/channels/$CHAN_ID/topics (Active pool = 20 >= 20 -> 0 scrapes triggered)"
-assert_status GET "$BASE_URL/admin/channels/$CHAN_ID/topics" 200 \
-  -H "Authorization: Bearer $TOKEN"
-assert_jq '.id != null' 'topic resolved from active pool'
-
-assert_status GET "$BASE_URL/channels/$CHAN_ID/subreddits" 200 \
-  -H "Authorization: Bearer $TOKEN"
-assert_jq '[.[] | select(.name == "dead_prod_sub_e2e_77401")] | length == 1' 'dead sub STILL subscribed (0 scrapes triggered)'
-
-echo "45. Mark 1 post completed -> Active pool drops to 19 < 20 (toScrapeCount = 1) -> triggers dead sub scrape & cascade"
-psql_run -c "INSERT INTO channel_post_progress (\"channel_id\", \"post_id\") SELECT '$CHAN_ID', \"id\" FROM post WHERE \"reddit_id\" = 'r_post_e2e_1' ON CONFLICT DO NOTHING;" >/dev/null \
-  || fail "post progress update failed"
-
-assert_status GET "$BASE_URL/admin/channels/$CHAN_ID/topics" 200 \
-  -H "Authorization: Bearer $TOKEN"
-assert_jq '.id != null' 'topic resolved'
+echo "42. Attach sources to a two-slot line-up and let the pipeline prepare/gate stories"
+LINEUP=$(jq -nc --arg sub "$SUB_ID" --arg rss "$RSS_ID" '{
+  slots: [
+    {kind:"call_in", durationSeconds:180, sources:[{kind:"reddit", id:$sub}]},
+    {kind:"news_roundup", durationSeconds:240, storyCount:2, sources:[{kind:"rss", id:$rss}]}
+  ]
+}')
+assert_status PUT "$BASE_URL/channels/$CHAN_ID/lineup" 200 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$LINEUP"
+assert_jq '.slots | length == 2' 'two-slot line-up saved'
 
 i=0
-GONE=1
-while [ $i -lt 45 ]; do
-  SUB_EXISTS=$(psql_run -t -A -c "SELECT COUNT(*) FROM channel_subreddit cs JOIN subreddit s ON s.id = cs.\"subreddit_id\" WHERE cs.\"channel_id\" = '$CHAN_ID' AND s.name = 'dead_prod_sub_e2e_77401';")
-  if [ "$SUB_EXISTS" = "0" ]; then
-    GONE=0
+while [ "$i" -lt 60 ]; do
+  REDDIT_ITEMS=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_item WHERE channel_id = '$CHAN_ID' AND item_kind = 'reddit_post';")
+  RSS_ITEMS=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_item WHERE channel_id = '$CHAN_ID' AND item_kind = 'rss_article';")
+  STORY_COUNT=$(psql_run -t -A -c "SELECT COUNT(*) FROM story WHERE channel_id = '$CHAN_ID';")
+  APPROVED_COUNT=$(psql_run -t -A -c "SELECT COUNT(*) FROM story WHERE channel_id = '$CHAN_ID' AND status = 'approved' AND quality_verdict = 'good';")
+  if [ "$REDDIT_ITEMS" = "6" ] && [ "$RSS_ITEMS" = "3" ] && [ "$STORY_COUNT" -gt 0 ] && [ "$APPROVED_COUNT" = "$STORY_COUNT" ]; then
     break
   fi
   i=$((i+1))
-  sleep 3
+  sleep 1
 done
-[ "$GONE" = 0 ] || fail "dead sub still subscribed after 135s (scrape chain did not trigger when active pool < 20)"
-echo "  ✓ dead sub gone (chain isInvalid -> delete -> cascade) after ~$((i * 3))s"
+[ "$REDDIT_ITEMS" = "6" ] && [ "$RSS_ITEMS" = "3" ] || fail "story preparation did not include all source items (reddit=$REDDIT_ITEMS rss=$RSS_ITEMS)"
+[ "$STORY_COUNT" -gt 0 ] && [ "$APPROVED_COUNT" = "$STORY_COUNT" ] || fail "stories were not all gated good (total=$STORY_COUNT approved=$APPROVED_COUNT)"
+echo "  ✓ prepared $REDDIT_ITEMS Reddit + $RSS_ITEMS RSS items into $STORY_COUNT approved stories"
 
-echo "46. Comment id already stored: a re-scrape refreshes it instead of failing"
-# AskReddit's posts are cleared so the next scrape re-fetches them, which is what
-# makes the fetcher serve a comment id that already exists in the database.
-# The seeded row sits on a different post: a re-scrape must refresh its score and
-# leave its post alone, never move it to the post the fetcher reported it under.
-psql_run -c "
-  DELETE FROM comment WHERE \"post_id\" IN (SELECT p.id FROM post p JOIN subreddit s ON s.id = p.\"subreddit_id\" WHERE lower(s.name) = 'askreddit');
-  DELETE FROM post WHERE \"subreddit_id\" IN (SELECT id FROM subreddit WHERE lower(name) = 'askreddit');
-  UPDATE subreddit SET last_scraped_at = NULL, scrape_cooldown_until = NULL WHERE lower(name) = 'askreddit';
-  INSERT INTO comment (\"id\", \"post_id\", \"reddit_id\", \"body\", \"score\", \"parent_reddit_id\", \"is_op\", \"reddit_created_at\")
-  SELECT gen_random_uuid(), p.\"id\", 'mockpost1_c1', 'stale body from an earlier scrape', 1, NULL, false, now()
-  FROM post p WHERE p.\"reddit_id\" = 'r_post_e2e_1';
-" >/dev/null || fail "comment collision fixture failed"
-
-assert_status GET "$BASE_URL/admin/channels/$CHAN_ID/topics" 200 \
+assert_status GET "$BASE_URL/admin/channels/$CHAN_ID/stories?kind=call_in&status=approved" 200 \
   -H "Authorization: Bearer $TOKEN"
+assert_jq 'length > 0 and all(.[]; .story.kind == "call_in" and .story.status == "approved")' 'call-in story filter returns approved call-in stories'
+assert_jq 'all(.[]; .story.qualityVerdict == "good" and .story.qualityScore != null and .story.gatedAt != null)' 'gated call-in stories have verdict, score and timestamp'
+assert_jq 'all(.[]; (.items | length) > 0 and all(.items[]; .itemKind == "reddit_post" and .sourceKind == "reddit" and .sourceId == "'"$SUB_ID"'"))' 'call-in stories carry Reddit item snapshots from the source'
+assert_jq '[.[] | .items[] | select(.title == "Letting agent says the deposit was never protected" and .payload.linkSnapshot.status == "ok" and .payload.linkSnapshot.canonicalUrl != null)] | length == 1' 'link post snapshot captured through safe fetch'
+assert_jq '[.[] | .items[] | select(.title == "Can I claim for the weeks the deposit was held") | .payload.media[] | select(.fetchStatus == "stored" and .storedPath != null and .sha256 != null)] | length >= 1' 'image post bytes stored with hash and path'
+assert_jq '[.[] | .items[] | select((.payload.comments | type == "array") and (.payload.comments | length) > 0)] | length > 0' 'stored story items carry comments'
 
+assert_status GET "$BASE_URL/admin/channels/$CHAN_ID/stories?kind=news_roundup&status=approved" 200 \
+  -H "Authorization: Bearer $TOKEN"
+assert_jq 'length > 0 and all(.[]; .story.kind == "news_roundup" and .story.status == "approved")' 'news filter returns approved news stories'
+assert_jq 'all(.[]; .story.qualityVerdict == "good" and .story.qualityScore != null)' 'gated news stories have verdict and score'
+assert_jq '[.[] | .items[] | select(.itemKind == "rss_article" and .sourceKind == "rss" and .sourceId == "'"$RSS_ID"'" and (.payload.content | length) > 0)] | length == 3' 'news stories carry all three RSS article snapshots'
+
+echo "43. Video-only posts are excluded from story preparation"
+STORY_COUNT_BEFORE=$(psql_run -t -A -c "SELECT COUNT(*) FROM story WHERE channel_id = '$CHAN_ID';")
+ITEM_COUNT_BEFORE=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_item WHERE channel_id = '$CHAN_ID';")
+VIDEO_POST_ID=$(psql_run -q -t -A -c "
+  INSERT INTO post (subreddit_id, reddit_id, title, body, score, author, kind, reddit_created_at)
+  VALUES ('$SUB_ID', 'e2e_video_only_1', 'A video only post', '', 5, 'video_poster', 'video', now())
+  RETURNING id;
+")
+[ -n "$VIDEO_POST_ID" ] || fail "failed to seed video-only post"
+
+assert_status POST "$BASE_URL/admin/channels/$CHAN_ID/stories/prepare" 202 \
+  -H "Authorization: Bearer $TOKEN"
 i=0
-REFRESHED=1
-ROW=""
-while [ $i -lt 40 ]; do
-  ROW=$(psql_run -t -A -c "SELECT c.\"score\" || '|' || p.\"reddit_id\" || '|' || (SELECT COUNT(*) FROM comment WHERE \"reddit_id\" = 'mockpost1_c1') FROM comment c JOIN post p ON p.\"id\" = c.\"post_id\" WHERE c.\"reddit_id\" = 'mockpost1_c1';")
-  if [ "$ROW" = "120|r_post_e2e_1|1" ]; then
-    REFRESHED=0
+VIDEO_SETTLED=0
+while [ "$i" -lt 30 ]; do
+  STATE=$(psql_run -t -A -c "SELECT CASE WHEN story_claim_id IS NOT NULL THEN 'claimed' WHEN story_retry_at IS NULL THEN 'done' ELSE 'retry' END FROM channel WHERE id = '$CHAN_ID';")
+  if [ "$STATE" = "done" ]; then
+    VIDEO_SETTLED=1
     break
   fi
   i=$((i+1))
-  sleep 3
+  sleep 1
 done
-[ "$REFRESHED" = 0 ] || fail "re-scrape did not refresh the stored comment (got '$ROW', wanted 120|r_post_e2e_1|1)"
-echo "  ✓ stored comment refreshed to score 120, still on r_post_e2e_1, one row (~$((i * 3))s)"
+[ "$VIDEO_SETTLED" = "1" ] || fail "story preparation triggered for video exclusion did not finish (state=$STATE)"
+VIDEO_ITEMS=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_item WHERE channel_id = '$CHAN_ID' AND item_id = '$VIDEO_POST_ID';")
+[ "$VIDEO_ITEMS" = "0" ] || fail "video-only post was included in story_item ($VIDEO_ITEMS rows)"
+STORY_COUNT_AFTER=$(psql_run -t -A -c "SELECT COUNT(*) FROM story WHERE channel_id = '$CHAN_ID';")
+ITEM_COUNT_AFTER=$(psql_run -t -A -c "SELECT COUNT(*) FROM story_item WHERE channel_id = '$CHAN_ID';")
+[ "$STORY_COUNT_AFTER" = "$STORY_COUNT_BEFORE" ] || fail "video-only item changed story count ($STORY_COUNT_BEFORE -> $STORY_COUNT_AFTER)"
+[ "$ITEM_COUNT_AFTER" = "$ITEM_COUNT_BEFORE" ] || fail "video-only item changed story_item count ($ITEM_COUNT_BEFORE -> $ITEM_COUNT_AFTER)"
+echo "  ✓ video-only post skipped without creating or joining a story"
 
-# Clean up Section 6 scraped posts and subreddits so only mock data exists for AI generation
-psql_run -c "
-  DELETE FROM channel_subreddit WHERE \"channel_id\" = '$CHAN_ID';
-  DELETE FROM comment WHERE \"post_id\" IN (SELECT id FROM post WHERE \"subreddit_id\" IN (SELECT id FROM subreddit WHERE name LIKE 'pool_sub_e2e_%' OR name = 'AskReddit'));
-  DELETE FROM post WHERE \"subreddit_id\" IN (SELECT id FROM subreddit WHERE name LIKE 'pool_sub_e2e_%' OR name = 'AskReddit');
-  DELETE FROM subreddit WHERE name LIKE 'pool_sub_e2e_%' OR name = 'AskReddit';
-" >/dev/null
-
+echo "44. Clear the collection line-up and remove its sources so later suites start clean"
+assert_status PUT "$BASE_URL/channels/$CHAN_ID/lineup" 200 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"slots":[]}'
+assert_jq '.slots | length == 0' 'collection line-up cleared'
+assert_status DELETE "$BASE_URL/admin/feeds/rss/$RSS_ID" 200 \
+  -H "Authorization: Bearer $TOKEN"
+assert_status DELETE "$BASE_URL/admin/feeds/subreddits/$SUB_NAME" 200 \
+  -H "Authorization: Bearer $TOKEN"

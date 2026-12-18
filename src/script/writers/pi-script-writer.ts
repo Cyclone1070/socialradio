@@ -36,13 +36,17 @@ export class PiScriptWriter {
   ) {}
 
   open(request: ScriptRequest): PiWriterAgent {
-    const { provider, model } = resolvePiModelConfig(this.config, 'writer');
+    const { provider, model, baseUrl } = resolvePiModelConfig(
+      this.config,
+      'writer',
+    );
     const systemPrompt = writerSystemPromptFor(request.slot.kind);
     const promptVersion = writerPromptVersionFor(request.slot.kind);
     const session = this.runtime.openSession({
       systemPrompt,
       provider,
       model,
+      ...(baseUrl ? { baseUrl } : {}),
     });
     return new PiWriterAgent(
       session,
