@@ -1,8 +1,11 @@
 import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import type { Provider } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { ContentContract } from '../content/content.contract';
+import { computePerceptualHash } from '../content/perceptual-hash';
 import type {
   ContentItem,
   RedditContentItem,
@@ -42,6 +45,15 @@ const DAY_MS = 24 * HOUR_MS;
 const CHANNEL = 'channel-1';
 const REDDIT_SOURCE: SourceRef = { kind: 'reddit', id: 'sub-1' };
 const RSS_SOURCE: SourceRef = { kind: 'rss', id: 'feed-1' };
+function fixtureFingerprint(name: string): string {
+  const hash = computePerceptualHash(
+    readFileSync(
+      join(__dirname, '../content/__fixtures__/perceptual-hash', name),
+    ),
+  );
+  if (hash === null) throw new Error(`fixture ${name} did not fingerprint`);
+  return hash;
+}
 const EMPTY_RESULT = {
   itemsScanned: 0,
   itemsSkipped: 0,
@@ -790,6 +802,7 @@ describe('StoryPrepService', () => {
           id: 'seed-media',
           sha256: sha,
           storedPath: 'reddit/images/a.jpg',
+          perceptualHash: fixtureFingerprint('landscape-resized.jpg'),
         }),
       ],
     });
@@ -804,6 +817,7 @@ describe('StoryPrepService', () => {
           sha256: sha,
           storedPath: 'reddit/images/a-copy.jpg',
           sourceUrl: 'https://i.redd.it/copy.jpg',
+          perceptualHash: fixtureFingerprint('landscape.png'),
         }),
       ],
     });
@@ -826,6 +840,141 @@ describe('StoryPrepService', () => {
         method: 'image',
         score: 1,
         sameStory: true,
+      }),
+      { em: harness.transactions[0], now: NOW },
+    );
+  });
+
+  it('joins on perceptual image evidence for a resized copy without an exact hash match', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-perceptual',
+      title: 'Perceptual story',
+    });
+    const original = fixtureFingerprint('landscape.png');
+    const resized = fixtureFingerprint('landscape-resized.jpg');
+    const existingItem = redditItem({
+      itemId: 'seed-perceptual',
+      title: 'Original landscape photograph',
+      url: 'https://www.reddit.com/r/pics/comments/seedperceptual/landscape/',
+      body: 'Original post body about a coastal sunset with a lighthouse.',
+      media: [
+        makeMedia({
+          id: 'seed-perceptual-media',
+          sha256: 'a'.repeat(64),
+          storedPath: 'reddit/images/original.png',
+          sourceUrl: 'https://i.redd.it/original.png',
+          perceptualHash: original,
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, existingItem);
+    const incoming = redditItem({
+      itemId: 'incoming-perceptual',
+      title: 'A much later different headline about mountains',
+      url: 'https://www.reddit.com/r/pics/comments/incomingperceptual/other/',
+      body: 'Totally unrelated wording from another person at another time.',
+      media: [
+        makeMedia({
+          id: 'incoming-perceptual-media',
+          sha256: 'b'.repeat(64),
+          storedPath: 'reddit/images/resized.jpg',
+          sourceUrl: 'https://i.redd.it/resized.jpg',
+          perceptualHash: resized,
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(0);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(1);
+    expect(harness.store.stories).toHaveLength(1);
+    expect(story.materialVersion).toBe(2);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leftItemId: 'incoming-perceptual',
+        rightItemId: 'seed-perceptual',
+        method: 'image',
+        methodVersion: GROUPING_METHOD_VERSION,
+        score: 0.921875,
+        sameStory: true,
+      }),
+      { em: harness.transactions[0], now: NOW },
+    );
+    const stored = harness.store.storyItems.find(
+      (item) => item.itemId === 'incoming-perceptual',
+    );
+    expect(stored?.payload).toMatchObject({
+      media: [{ perceptualHash: resized }],
+    });
+  });
+
+  it('keeps unrelated perceptual images beyond the cutoff in separate stories', async () => {
+    const harness = createHarness();
+    const story = makeStory({
+      id: 'story-unrelated',
+      title: 'Unrelated story',
+    });
+    const seed = redditItem({
+      itemId: 'seed-unrelated',
+      title: 'Coastal sunset from the cliff path',
+      url: 'https://www.reddit.com/r/pics/comments/seedunrelated/coast/',
+      body: 'The sun went down behind the harbour and a lighthouse.',
+      media: [
+        makeMedia({
+          id: 'seed-unrelated-media',
+          sha256: 'c'.repeat(64),
+          storedPath: 'reddit/images/landscape.png',
+          sourceUrl: 'https://i.redd.it/landscape.png',
+          perceptualHash: fixtureFingerprint('landscape.png'),
+        }),
+      ],
+    });
+    seedOpenStoryWithItem(harness, story, seed);
+    const incoming = redditItem({
+      itemId: 'incoming-unrelated',
+      title: 'Bright geometric mural unveiled downtown',
+      url: 'https://www.reddit.com/r/pics/comments/incomingunrelated/mural/',
+      body: 'Rows of painted circles and squares cover the new station wall.',
+      media: [
+        makeMedia({
+          id: 'incoming-unrelated-media',
+          sha256: 'd'.repeat(64),
+          storedPath: 'reddit/images/unrelated.png',
+          sourceUrl: 'https://i.redd.it/unrelated.png',
+          perceptualHash: fixtureFingerprint('unrelated.png'),
+        }),
+      ],
+    });
+    harness.content.listItemsForSources.mockResolvedValue([incoming]);
+    const service = await createService(harness);
+
+    const result = await service.prepareStories(
+      { channelId: CHANNEL, sources: [REDDIT_SOURCE] },
+      NOW,
+    );
+
+    expect(result.storiesCreated).toBe(1);
+    expect(result.itemsIncluded).toBe(1);
+    expect(result.matchesRecorded).toBe(0);
+    expect(result.negativeComparisonsRecorded).toBe(1);
+    expect(harness.store.stories).toHaveLength(2);
+    expect(story.materialVersion).toBe(1);
+    expect(harness.match.recordEvidence).toHaveBeenCalledTimes(4);
+    expect(harness.match.recordEvidence).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'image',
+        methodVersion: GROUPING_METHOD_VERSION,
+        score: null,
+        sameStory: false,
       }),
       { em: harness.transactions[0], now: NOW },
     );

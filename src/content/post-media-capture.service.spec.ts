@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { StorageService } from '../infrastructure/storage/storage.service';
@@ -15,6 +17,10 @@ function png(width = 10, height = 20): Buffer {
   buffer.writeUInt32BE(width, 16);
   buffer.writeUInt32BE(height, 20);
   return buffer;
+}
+
+function fixture(name: string): Buffer {
+  return readFileSync(join(__dirname, '__fixtures__', 'perceptual-hash', name));
 }
 
 function response(body: Buffer, status = 200) {
@@ -82,6 +88,35 @@ describe('PostMediaCaptureService', () => {
       width: 1080,
       height: 720,
       fetchStatus: 'stored',
+      perceptualHash: null,
+    });
+  });
+
+  it('stores the perceptual fingerprint computed from real PNG bytes', async () => {
+    const body = fixture('landscape.png');
+    const sha = createHash('sha256').update(body).digest('hex');
+    http.get.mockResolvedValue(response(body));
+
+    const result = await service.captureImage('https://i.redd.it/a.png', {
+      position: 0,
+      mediaKind: 'image',
+    });
+
+    expect(storage.write).toHaveBeenCalledWith({
+      key: `reddit/images/${sha}.png`,
+      content: body,
+      contentType: 'image/png',
+    });
+    expect(result).toEqual({
+      position: 0,
+      mediaKind: 'image',
+      sourceUrl: 'https://i.redd.it/a.png',
+      storedPath: `reddit/images/${sha}.png`,
+      sha256: sha,
+      width: 480,
+      height: 360,
+      fetchStatus: 'stored',
+      perceptualHash: 'dhash64-v1:707373ba98f17124',
     });
   });
 
@@ -151,6 +186,7 @@ describe('PostMediaCaptureService', () => {
       width: null,
       height: null,
       fetchStatus: 'failed',
+      perceptualHash: null,
     });
   });
 
@@ -216,6 +252,7 @@ describe('PostMediaCaptureService', () => {
       width: null,
       height: null,
       fetchStatus: 'metadata_only',
+      perceptualHash: null,
     });
     expect(http.get).not.toHaveBeenCalled();
     expect(storage.write).not.toHaveBeenCalled();

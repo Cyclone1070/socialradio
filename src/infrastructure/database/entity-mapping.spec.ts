@@ -94,6 +94,7 @@ describe('Database mapping round trips', () => {
       width: 1080,
       height: 720,
       fetch_status: 'stored',
+      perceptual_hash: 'dhash64-v1:00000000000003ff',
     });
     const segment = fork().map(MusicSegment, {
       id: '44444444-4444-4444-4444-444444444444',
@@ -136,6 +137,7 @@ describe('Database mapping round trips', () => {
     expect(media.width).toBe(1080);
     expect(media.height).toBe(720);
     expect(media.fetchStatus).toBe('stored');
+    expect(media.perceptualHash).toBe('dhash64-v1:00000000000003ff');
     expect(segment.channelId).toBe(CHANNEL_ID);
     expect(channel.currentSegmentId).toBe(
       '44444444-4444-4444-4444-444444444444',

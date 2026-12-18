@@ -57,6 +57,33 @@ describe('PostMedia', () => {
     expect(media.width).toBeNull();
   });
 
+  it('normalizes and validates perceptual hashes', () => {
+    const media = new PostMedia();
+    expect(media.perceptualHash).toBeNull();
+
+    media.perceptualHash = '  DHASH64-V1:ABCDEF0123456789  ';
+    expect(media.perceptualHash).toBe('dhash64-v1:abcdef0123456789');
+
+    media.perceptualHash = '   ';
+    expect(media.perceptualHash).toBeNull();
+
+    media.perceptualHash = 'dhash64-v1:00000000000003ff';
+    expect(media.perceptualHash).toBe('dhash64-v1:00000000000003ff');
+
+    media.perceptualHash = null;
+    expect(media.perceptualHash).toBeNull();
+
+    for (const invalid of [
+      'dhash64-v1:abc',
+      'other-algo:0000000000000000',
+      'not-a-hash',
+    ]) {
+      expect(() => {
+        media.perceptualHash = invalid;
+      }).toThrow('PostMedia perceptualHash');
+    }
+  });
+
   it('rejects invalid kinds, statuses, positions and required text', () => {
     const media = new PostMedia();
     expect(() => {

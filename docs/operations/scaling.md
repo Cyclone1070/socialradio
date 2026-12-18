@@ -134,7 +134,7 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-18): 117 suites / 1,158 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-18): 119 suites / 1,181 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
   reuse and negative persistence, stored image extraction/loading, Pi and gate
@@ -151,9 +151,10 @@ doubles the rate the pacer exists to hold down.
   seeds a stored PNG and asserts gate/writer/reviewer requests carry image parts;
   `GATE_LLM_IMAGE_INPUT=true` confirms mock gate support and Pi capability comes
   from builtin catalog metadata. Acceptance is against deterministic mocks only:
-  voice replays a placeholder recording, and perceptual/OCR/local-feature image
-  matching and the locked TTS wiring remain unimplemented, so a green run is not
-  evidence for those capabilities or for real-provider behaviour.
+  voice replays a placeholder recording; OCR/local-feature image matching and the
+  locked TTS wiring remain unimplemented (perceptual-hash matching is implemented
+  and unit-tested, and null fingerprints safely give no match), so a green run is
+  not evidence for those capabilities or for real-provider behaviour.
 
 ## Deadlines and configuration
 

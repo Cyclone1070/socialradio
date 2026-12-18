@@ -430,20 +430,21 @@ export class ScraperService {
         // and nothing is visible to anyone else until the unit commits.
         await em.flush();
 
-        const mediaEntities = material.media.map(
-          (item) =>
-            new PostMedia(
-              post.id,
-              item.position,
-              item.mediaKind,
-              item.sourceUrl,
-              item.storedPath,
-              item.sha256,
-              item.width,
-              item.height,
-              item.fetchStatus,
-            ),
-        );
+        const mediaEntities = material.media.map((item) => {
+          const media = new PostMedia(
+            post.id,
+            item.position,
+            item.mediaKind,
+            item.sourceUrl,
+            item.storedPath,
+            item.sha256,
+            item.width,
+            item.height,
+            item.fetchStatus,
+          );
+          media.perceptualHash = item.perceptualHash ?? null;
+          return media;
+        });
         if (mediaEntities.length > 0) {
           em.persist(mediaEntities);
         }

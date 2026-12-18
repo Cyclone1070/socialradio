@@ -1997,6 +1997,22 @@
           "enumItems": [],
           "mappedType": "string"
         },
+        "perceptual_hash": {
+          "name": "perceptual_hash",
+          "type": "varchar(32)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 32,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
         "width": {
           "name": "width",
           "type": "int",

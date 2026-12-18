@@ -455,6 +455,9 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(props.sourceUrl.accessor).toBe(true);
       expect(props.storedPath.nullable).toBe(true);
       expect(props.sha256.nullable).toBe(true);
+      expect(props.perceptualHash.nullable).toBe(true);
+      expect(props.perceptualHash.accessor).toBe(true);
+      expect(props.perceptualHash.length).toBe(32);
       expect(props.width.nullable).toBe(true);
       expect(props.height.nullable).toBe(true);
       expect(props.fetchStatus.accessor).toBe(true);

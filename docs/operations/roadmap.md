@@ -148,7 +148,7 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (117 suites / 1,158 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (119 suites / 1,181 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and Pi writer/reviewer,
 `deployment/mocks/content-server.mts` serves RSS and media, and
@@ -169,23 +169,29 @@ The legacy Tier 2 script-generation probes
 `run-contract-tests.sh` runs only the reddit and voice probes.
 
 - **Still not accepted by Tier 1:** provider fidelity, real TTS quality and
-  perceptual/OCR/local-feature image matching. The voice mock replays a fixed
-  placeholder recording and model vision is the deterministic mock; a green run
-  is not evidence for those gaps.
+  OCR/local-feature image matching. Perceptual-hash image matching is implemented
+  and covered by unit tests, but not asserted by the deterministic Tier 1
+  fixtures. The voice mock replays a fixed placeholder recording and model vision
+  is the deterministic mock; a green run is not evidence for those gaps.
 - **Done means (remaining):** real-provider Tier 2 contract coverage where it is
   worth the cost, and closing the engine and image gaps tracked in 2.9 and §3.
 
-### 2.9 Perceptual, OCR and local-feature image matching
+### 2.9 OCR and local-feature image matching (perceptual-hash stage done)
 
 The locked grouping design has perceptual-hash, OCR and local-feature image
-matching. Current code implements exact image/gallery hash matching only; the
-perceptual, OCR and local-feature stages are not written. Stored image bytes are
-now passed to gate/writer/reviewer models that accept image input (see 2.8).
+matching. The perceptual-hash stage is implemented: capture decodes stored
+PNG/JPEG bytes into a 64-bit dHash, persists it as nullable
+`post_media.perceptual_hash`, and grouping aligns fingerprints in gallery order
+after exact and text evidence using the calibrated cutoff. The OCR and
+local-feature stages are not written. Stored image bytes are passed to
+gate/writer/reviewer models that accept image input (see 2.8).
 
-- **Blocks:** joining recompressed/resized or cropped copies of the same image in
-  grouping.
-- **Done means:** the remaining locked matching stages with calibrated fixtures
-  and updated tests.
+- **Blocks:** joining screenshots by their text and verifying crops or rotations
+  with local features; perceptual hashes tolerate recompression, resizing and
+  small border crops only.
+- **Done means:** OCR and local-feature matching with calibrated fixtures and
+  updated tests. No OCR/local-feature backfill is required because databases are
+  rebuilt from the generated baseline.
 
 ## 3. External dependencies with lead time
 

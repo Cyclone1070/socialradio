@@ -64,6 +64,7 @@ function mediaList(): PostMediaData[] {
       width: 1080,
       height: 720,
       fetchStatus: 'stored',
+      perceptualHash: 'dhash64-v1:707373ba98f17124',
     },
     {
       id: 'media-1',
@@ -254,6 +255,9 @@ describe('story-item mapper', () => {
     expect(reconstructed.material.comments[0].publishedAt).toBeInstanceOf(Date);
     expect(reconstructed.material.comments[0].publishedAt.toISOString()).toBe(
       '2026-12-16T01:00:00.000Z',
+    );
+    expect(reconstructed.material.media[0].perceptualHash).toBe(
+      'dhash64-v1:707373ba98f17124',
     );
   });
 

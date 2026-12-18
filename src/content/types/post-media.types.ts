@@ -19,6 +19,12 @@ export interface PostMediaData {
   width: number | null;
   height: number | null;
   fetchStatus: PostMediaFetchStatus;
+  /**
+   * Fingerprint of the stored raster bytes (`dhash64-v1:<16 hex>`), or null
+   * when the object was missing, unsupported or not decodable. Optional so
+   * previously stored story snapshots without the field remain readable.
+   */
+  perceptualHash?: string | null;
 }
 
 /** Captured media metadata ready to be persisted against a post. */

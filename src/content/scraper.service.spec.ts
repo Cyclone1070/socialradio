@@ -1471,6 +1471,7 @@ describe('ScraperService', () => {
             width: 1080,
             height: 720,
             fetchStatus: 'stored',
+            perceptualHash: 'dhash64-v1:00000000000003ff',
           },
           {
             position: 1,
@@ -1527,6 +1528,7 @@ describe('ScraperService', () => {
           sourceUrl: item.sourceUrl,
           storedPath: item.storedPath,
           fetchStatus: item.fetchStatus,
+          perceptualHash: item.perceptualHash,
         })),
       ).toEqual([
         {
@@ -1536,6 +1538,7 @@ describe('ScraperService', () => {
           sourceUrl: 'https://i.redd.it/a.jpeg',
           storedPath: 'reddit/images/a.jpeg',
           fetchStatus: 'stored',
+          perceptualHash: 'dhash64-v1:00000000000003ff',
         },
         {
           postId: 'post-uuid',
@@ -1544,6 +1547,7 @@ describe('ScraperService', () => {
           sourceUrl: 'https://i.redd.it/b.jpeg',
           storedPath: null,
           fetchStatus: 'failed',
+          perceptualHash: null,
         },
       ]);
       const upsertedComments = mockEntityManager.upsertMany.mock.calls[0][1];

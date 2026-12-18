@@ -33,6 +33,7 @@ import {
 import { minhashNearDuplicate } from './grouping/minhash';
 import { simhashNearDuplicate } from './grouping/simhash';
 import { matchExactIdentity } from './grouping/exact-identity';
+import { matchPerceptualImageEvidence } from './grouping/perceptual-evidence';
 import { GROUPING_CONSTANTS } from './grouping/constants';
 import {
   GROUPING_METHOD_VERSION,
@@ -235,7 +236,9 @@ function pairMatchEvidence(
   const identity = matchExactIdentity(left.item, right.item);
   const exact = bestEvidence([identity, exactTextEvidence(left, right)]);
   if (exact !== null) return exact;
-  return nearDuplicateEvidence(left, right);
+  const nearDuplicate = nearDuplicateEvidence(left, right);
+  if (nearDuplicate !== null) return nearDuplicate;
+  return matchPerceptualImageEvidence(left.item, right.item);
 }
 
 function compareCandidateMatches(

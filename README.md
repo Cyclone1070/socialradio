@@ -120,7 +120,7 @@ sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mo
 sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-`npm run gate` is green today: **117 suites / 1,158 tests** plus **CLI 7 suites / 43 tests**.
+`npm run gate` is green today: **119 suites / 1,181 tests** plus **CLI 7 suites / 43 tests**.
 It covers the content pipeline, story lifecycle, grouping, typed gate, Pi writer/reviewer loop,
 line-up and slot filling, script validation, voice casting contract and architecture guardrails.
 
@@ -135,8 +135,9 @@ capture, story prep/gate/claims, Pi writing/reviewing, audio storage, broadcasti
 refusal. Image bytes are passed to models that declare image input: Pi writer/reviewer models
 use their catalog capability, and the typed gate takes stored images when
 `GATE_LLM_IMAGE_INPUT=true` confirms the chosen model accepts them. The committed voice fixture is
-**not** output from the locked TTS engine, and the unimplemented perceptual/OCR/local-feature image
-matching and TTS gaps below are still not accepted by Tier 1. Grouping's
+**not** output from the locked TTS engine, and the unimplemented OCR/local-feature image matching
+and TTS gaps below are still not accepted by Tier 1. Perceptual-hash image matching is implemented
+in grouping and covered by the unit gate; OCR/local-feature matching and TTS remain open. Grouping's
 `story_match` evidence cache is implemented: preparation reuses current-version positive and
 complete negative pair outcomes, records fresh positive and negative outcomes, and falls back to
 recompute for missing, partial or other-version rows. Tier 1 verifies that fresh negative evidence

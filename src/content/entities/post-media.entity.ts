@@ -4,6 +4,7 @@ import {
   type PostMediaFetchStatus,
   type PostMediaKind,
 } from '../types/post-media.types';
+import { isValidPerceptualHash } from '../perceptual-hash';
 
 export class PostMedia {
   private _id!: string;
@@ -13,6 +14,7 @@ export class PostMedia {
   private _sourceUrl!: string;
   private _storedPath: string | null = null;
   private _sha256: string | null = null;
+  private _perceptualHash: string | null = null;
   private _width: number | null = null;
   private _height: number | null = null;
   private _fetchStatus: PostMediaFetchStatus = 'stored';
@@ -119,6 +121,26 @@ export class PostMedia {
     }
     const trimmed = value.trim();
     this._sha256 = trimmed || null;
+  }
+
+  get perceptualHash(): string | null {
+    return this._perceptualHash;
+  }
+
+  set perceptualHash(value: string | null) {
+    if (value === null || value === undefined) {
+      this._perceptualHash = null;
+      return;
+    }
+    const normalized = value.trim().toLowerCase();
+    if (!normalized) {
+      this._perceptualHash = null;
+      return;
+    }
+    if (!isValidPerceptualHash(normalized)) {
+      throw new Error('PostMedia perceptualHash is invalid');
+    }
+    this._perceptualHash = normalized;
   }
 
   get width(): number | null {

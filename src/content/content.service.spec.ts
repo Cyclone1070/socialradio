@@ -246,6 +246,7 @@ describe('ContentService', () => {
         'stored',
         'media-1',
       );
+      media.perceptualHash = 'dhash64-v1:abcdef0123456789';
       Object.defineProperty(post, 'media', {
         value: { getItems: () => [media] },
       });
@@ -281,6 +282,7 @@ describe('ContentService', () => {
             width: 1080,
             height: 720,
             fetchStatus: 'stored',
+            perceptualHash: 'dhash64-v1:abcdef0123456789',
           },
         ],
       });
@@ -504,6 +506,7 @@ describe('ContentService', () => {
                 width: 100,
                 height: 200,
                 fetchStatus: 'stored',
+                perceptualHash: null,
               },
             ],
           },

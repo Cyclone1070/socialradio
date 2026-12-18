@@ -160,6 +160,12 @@ export const PostMediaSchema = new EntitySchema<PostMedia>({
       nullable: true,
       accessor: true,
     },
+    perceptualHash: {
+      type: 'string',
+      length: 32,
+      nullable: true,
+      accessor: true,
+    },
     width: { type: 'integer', nullable: true, accessor: true },
     height: { type: 'integer', nullable: true, accessor: true },
     fetchStatus: { type: 'string', length: 32, accessor: true },

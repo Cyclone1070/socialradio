@@ -4,7 +4,8 @@
  * invariants (LSH layout, probability ranges) are pinned by the matching spec.
  */
 export const GROUPING_CONSTANTS = {
-  version: 'v1',
+  // Scope for story_match evidence; bump when matcher inputs or logic change.
+  version: 'v2',
   text: {
     shingleSize: 5,
     minhash: {

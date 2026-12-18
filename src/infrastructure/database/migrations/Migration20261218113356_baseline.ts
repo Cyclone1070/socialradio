@@ -1,6 +1,6 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261217133208_baseline extends Migration {
+export class Migration20261218113356_baseline extends Migration {
   override async up(): Promise<void> {
     this.addSql(
       `create table "article" ("id" uuid not null default gen_random_uuid(), "canonical_url" text not null, "title" text not null, "summary" text not null, "content" text null, "publication_name" varchar(255) not null, "author" varchar(255) null, "published_at" timestamptz not null, "first_seen_at" timestamptz not null default now(), constraint "article_pkey" primary key ("id"));`,
@@ -97,7 +97,7 @@ export class Migration20261217133208_baseline extends Migration {
     );
 
     this.addSql(
-      `create table "post_media" ("id" uuid not null default gen_random_uuid(), "post_id" uuid not null, "position" int not null, "media_kind" varchar(32) not null, "source_url" text not null, "stored_path" varchar(1024) null, "sha256" varchar(64) null, "width" int null, "height" int null, "fetch_status" varchar(32) not null default 'stored', constraint "post_media_pkey" primary key ("id"), constraint post_media_media_kind_check check (media_kind in ('image', 'video', 'link_preview')), constraint post_media_fetch_status_check check (fetch_status in ('stored', 'failed', 'metadata_only')), constraint post_media_position_non_negative check (position >= 0));`,
+      `create table "post_media" ("id" uuid not null default gen_random_uuid(), "post_id" uuid not null, "position" int not null, "media_kind" varchar(32) not null, "source_url" text not null, "stored_path" varchar(1024) null, "sha256" varchar(64) null, "perceptual_hash" varchar(32) null, "width" int null, "height" int null, "fetch_status" varchar(32) not null default 'stored', constraint "post_media_pkey" primary key ("id"), constraint post_media_media_kind_check check (media_kind in ('image', 'video', 'link_preview')), constraint post_media_fetch_status_check check (fetch_status in ('stored', 'failed', 'metadata_only')), constraint post_media_position_non_negative check (position >= 0));`,
     );
     this.addSql(
       `create index "post_media_post_id_index" on "post_media" ("post_id");`,

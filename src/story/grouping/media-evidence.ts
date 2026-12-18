@@ -1,4 +1,5 @@
 import type { ContentItem } from '../../content/types/content-item.types';
+import { isValidPerceptualHash } from '../../content/perceptual-hash';
 import { GROUPING_CONSTANTS } from './constants';
 import { GROUPING_METHOD_VERSION, type MatchEvidence } from './match.types';
 
@@ -6,6 +7,14 @@ interface StoredImageRow {
   fetchStatus: 'stored' | 'failed' | 'metadata_only';
   sha256: string | null;
   storedPath: string | null;
+  perceptualHash?: string | null;
+}
+
+export interface StoredImageEntry {
+  position: number;
+  order: number;
+  identity: string;
+  perceptualHash: string | null;
 }
 
 function storedImageIdentity(row: StoredImageRow): string | null {
@@ -16,6 +25,63 @@ function storedImageIdentity(row: StoredImageRow): string | null {
   return storedPath ? storedPath : null;
 }
 
+function storedPerceptualHash(row: StoredImageRow): string | null {
+  return isValidPerceptualHash(row.perceptualHash) ? row.perceptualHash : null;
+}
+
+/**
+ * Ordered unique stored image entries. SHA-256 is the preferred identity, with
+ * storedPath as the stored fallback. Failed, metadata-only and video rows are
+ * ignored, and mirrored post-media/link-snapshot entries are deduped by
+ * identity at their first position. The first valid fingerprint for an
+ * identity is kept when mirrors disagree about its availability.
+ */
+export function storedImageEntries(item: ContentItem): StoredImageEntry[] {
+  if (item.kind !== 'reddit_post') return [];
+
+  const entries: StoredImageEntry[] = [];
+  let order = 0;
+  const add = (
+    position: number,
+    identity: string | null,
+    perceptualHash: string | null,
+  ): void => {
+    if (identity === null) return;
+    entries.push({ position, order, identity, perceptualHash });
+    order += 1;
+  };
+  for (const media of item.material.media) {
+    if (media.mediaKind === 'video') continue;
+    add(
+      media.position,
+      storedImageIdentity(media),
+      storedPerceptualHash(media),
+    );
+  }
+  for (const image of item.material.linkSnapshot?.images ?? []) {
+    add(image.position, storedImageIdentity(image), null);
+  }
+
+  entries.sort(
+    (left, right) => left.position - right.position || left.order - right.order,
+  );
+  const seen = new Map<string, StoredImageEntry>();
+  const unique: StoredImageEntry[] = [];
+  for (const entry of entries) {
+    const existing = seen.get(entry.identity);
+    if (existing) {
+      if (existing.perceptualHash === null && entry.perceptualHash !== null) {
+        existing.perceptualHash = entry.perceptualHash;
+      }
+      continue;
+    }
+    const stored = { ...entry };
+    seen.set(stored.identity, stored);
+    unique.push(stored);
+  }
+  return unique;
+}
+
 /**
  * Ordered unique stored image identities for a Reddit item. SHA-256 is the
  * preferred identity, with storedPath as the stored fallback. Failed and
@@ -24,35 +90,7 @@ function storedImageIdentity(row: StoredImageRow): string | null {
  * image evidence in this slice.
  */
 export function imageHashes(item: ContentItem): string[] {
-  if (item.kind !== 'reddit_post') return [];
-
-  const entries: { position: number; order: number; identity: string }[] = [];
-  let order = 0;
-  for (const media of item.material.media) {
-    if (media.mediaKind === 'video') continue;
-    const identity = storedImageIdentity(media);
-    if (identity === null) continue;
-    entries.push({ position: media.position, order, identity });
-    order += 1;
-  }
-  for (const image of item.material.linkSnapshot?.images ?? []) {
-    const identity = storedImageIdentity(image);
-    if (identity === null) continue;
-    entries.push({ position: image.position, order, identity });
-    order += 1;
-  }
-
-  entries.sort(
-    (left, right) => left.position - right.position || left.order - right.order,
-  );
-  const seen = new Set<string>();
-  const hashes: string[] = [];
-  for (const entry of entries) {
-    if (seen.has(entry.identity)) continue;
-    seen.add(entry.identity);
-    hashes.push(entry.identity);
-  }
-  return hashes;
+  return storedImageEntries(item).map((entry) => entry.identity);
 }
 
 /** Exact-set Jaccard overlap of image identities; 0 for an empty set. */

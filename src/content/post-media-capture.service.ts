@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { StorageService } from '../infrastructure/storage/storage.service';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { detectImageFormat } from './image-dimensions';
+import { computePerceptualHash } from './perceptual-hash';
 import { SafeHttpClient } from './safe-http.client';
 import type {
   CapturedPostMedia,
@@ -66,6 +67,7 @@ export class PostMediaCaptureService {
       width: null,
       height: null,
       fetchStatus: 'failed',
+      perceptualHash: null,
     });
 
     try {
@@ -91,6 +93,7 @@ export class PostMediaCaptureService {
         return failed();
       }
       const sha256 = createHash('sha256').update(response.body).digest('hex');
+      const perceptualHash = computePerceptualHash(response.body);
       const key = `${MEDIA_STORAGE_PREFIX}/${sha256}.${format.extension}`;
       if (!(await this.storage.exists(key))) {
         await this.storage.write({
@@ -108,6 +111,7 @@ export class PostMediaCaptureService {
         width: format.width,
         height: format.height,
         fetchStatus: 'stored',
+        perceptualHash,
       };
     } catch (err: unknown) {
       this.logger.warn(
@@ -133,6 +137,7 @@ export class PostMediaCaptureService {
       width: null,
       height: null,
       fetchStatus: 'metadata_only',
+      perceptualHash: null,
     };
   }
 
