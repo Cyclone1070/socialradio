@@ -1,6 +1,12 @@
 import request from 'supertest';
 import { createApp } from './app';
-import { NothingToSpeakError, Script, Track } from './types';
+import {
+  NothingToSpeakError,
+  Script,
+  TURN_PACES,
+  TURN_STYLES,
+  Track,
+} from './types';
 
 const audio = Buffer.from([0xff, 0xf3, 0x64, 0xc4]);
 
@@ -8,7 +14,14 @@ const script = {
   slotId: 'slot-1',
   kind: 'call_in',
   storyIds: ['story-1'],
-  turns: [{ speaker: 'Nina', text: 'Hello.' }],
+  outline: 'STEP 1: open. STEP 2: call. STEP 3: answer. STEP 4: close.',
+  turns: [
+    {
+      speaker: 'Nina',
+      text: 'Hello.',
+      delivery: { style: 'warm' },
+    },
+  ],
 };
 
 describe('the voice service HTTP surface', () => {
@@ -29,50 +42,103 @@ describe('the voice service HTTP surface', () => {
     // The caller stores this number as the segment's length, so it travels with
     // the audio rather than being recomputed by whoever receives it.
     expect(res.headers['x-duration-seconds']).toBe('2.5');
-    expect(res.headers['x-reporter-voice-id']).toBeUndefined();
     expect(res.headers['x-caller-voice-ids']).toBeUndefined();
     expect(res.body).toEqual(audio);
     expect(synthesize).toHaveBeenCalledWith(script);
   });
 
-  it('returns the chosen reporter voice and caller voices in response headers', async () => {
-    const synthesize = jest.fn<Promise<Track>, [Script]>().mockResolvedValue({
-      audio,
-      seconds: 2.5,
-      reporterVoiceId: 'en-GB-LibbyNeural',
-      callerVoiceIds: ['en-AU-NatashaNeural'],
-    });
+  it('carries every turn delivery across the HTTP boundary', async () => {
+    const synthesize = jest
+      .fn<Promise<Track>, [Script]>()
+      .mockResolvedValue({ audio, seconds: 2.5 });
 
     const res = await request(appWith(synthesize))
       .post('/synthesize')
       .send({
         ...script,
-        cast: { reporterVoiceId: null },
+        turns: [
+          {
+            speaker: 'Nina',
+            text: '<laugh> Hello.',
+            delivery: { style: 'wry', pace: 'slow' },
+          },
+          {
+            speaker: 'Sam',
+            text: 'Glad to be here.',
+            delivery: { style: 'cheerful', pace: 'fast' },
+          },
+        ],
       });
 
     expect(res.status).toBe(200);
-    expect(res.headers['x-reporter-voice-id']).toBe('en-GB-LibbyNeural');
-    expect(res.headers['x-caller-voice-ids']).toBe('en-AU-NatashaNeural');
-    expect(synthesize).toHaveBeenCalledWith({
-      ...script,
-      cast: { reporterVoiceId: null },
-    });
+    expect(synthesize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        turns: [
+          {
+            speaker: 'Nina',
+            text: '<laugh> Hello.',
+            delivery: { style: 'wry', pace: 'slow' },
+          },
+          {
+            speaker: 'Sam',
+            text: 'Glad to be here.',
+            delivery: { style: 'cheerful', pace: 'fast' },
+          },
+        ],
+      }),
+    );
   });
 
-  it('passes a caller-supplied reporter voice through with the request', async () => {
-    const synthesize = jest.fn<Promise<Track>, [Script]>().mockResolvedValue({
-      audio,
-      seconds: 2.5,
-      reporterVoiceId: 'en-US-EricNeural',
-    });
-    const body = { ...script, cast: { reporterVoiceId: 'en-US-EricNeural' } };
+  it('accepts every style and both paces, and an optional pace', async () => {
+    const synthesize = jest
+      .fn<Promise<Track>, [Script]>()
+      .mockResolvedValue({ audio, seconds: 2.5 });
 
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send(body);
+      .send({
+        ...script,
+        turns: TURN_STYLES.map((style, index) => ({
+          speaker: index % 2 === 0 ? 'Nina' : 'Sam',
+          text: `Line ${index + 1}.`,
+          delivery: {
+            style,
+            ...(index === 0 ? { pace: TURN_PACES[0] } : {}),
+            ...(index === 1 ? { pace: TURN_PACES[1] } : {}),
+          },
+        })),
+      });
 
     expect(res.status).toBe(200);
-    expect(synthesize).toHaveBeenCalledWith(body);
+    expect(synthesize).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts the null outline of a news script', async () => {
+    const synthesize = jest
+      .fn<Promise<Track>, [Script]>()
+      .mockResolvedValue({ audio, seconds: 2.5 });
+
+    const res = await request(appWith(synthesize))
+      .post('/synthesize')
+      .send({ ...script, kind: 'news_roundup', outline: null });
+
+    expect(res.status).toBe(200);
+  });
+
+  it('returns the caller voices in response headers', async () => {
+    const synthesize = jest.fn<Promise<Track>, [Script]>().mockResolvedValue({
+      audio,
+      seconds: 2.5,
+      callerVoiceIds: ['sofia'],
+    });
+
+    const res = await request(appWith(synthesize))
+      .post('/synthesize')
+      .send(script);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['x-caller-voice-ids']).toBe('sofia');
+    expect(synthesize).toHaveBeenCalledWith(script);
   });
 
   it.each([
@@ -86,15 +152,83 @@ describe('the voice service HTTP surface', () => {
       {
         slotId: 'slot-1',
         kind: 'call_in',
-        turns: [{ speaker: 'Nina', text: 'Hello.' }],
+        turns: [
+          {
+            speaker: 'Nina',
+            text: 'Hello.',
+            delivery: { style: 'warm' },
+          },
+        ],
       },
     ],
     ['a turn without text', { ...script, turns: [{ speaker: 'Nina' }] }],
-    ['a malformed cast', { ...script, cast: { reporterVoiceId: 42 } }],
     [
-      'an empty reporter voice in cast',
-      { ...script, cast: { reporterVoiceId: '' } },
+      'a turn without delivery',
+      { ...script, turns: [{ speaker: 'Nina', text: 'Hello.' }] },
     ],
+    [
+      'a turn without a style',
+      {
+        ...script,
+        turns: [{ speaker: 'Nina', text: 'Hello.', delivery: {} }],
+      },
+    ],
+    [
+      'a style outside the twelve',
+      {
+        ...script,
+        turns: [
+          {
+            speaker: 'Nina',
+            text: 'Hello.',
+            delivery: { style: 'neutral' },
+          },
+        ],
+      },
+    ],
+    [
+      'a pace outside slow and fast',
+      {
+        ...script,
+        turns: [
+          {
+            speaker: 'Nina',
+            text: 'Hello.',
+            delivery: { style: 'warm', pace: 'medium' },
+          },
+        ],
+      },
+    ],
+    [
+      'an unknown delivery field',
+      {
+        ...script,
+        turns: [
+          {
+            speaker: 'Nina',
+            text: 'Hello.',
+            delivery: { style: 'warm', seed: 7 },
+          },
+        ],
+      },
+    ],
+    [
+      'a writer-supplied voice, language or seed on a turn',
+      {
+        ...script,
+        turns: [
+          {
+            speaker: 'Nina',
+            text: 'Hello.',
+            delivery: { style: 'warm' },
+            voice: 'nina',
+            language: 'en',
+            seed: 7,
+          },
+        ],
+      },
+    ],
+    ['an unknown top-level field', { ...script, extra: true }],
   ])('refuses a body that is not a script: %s', async (_name, body) => {
     const synthesize = jest.fn<Promise<Track>, [Script]>();
 

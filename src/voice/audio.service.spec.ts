@@ -3,13 +3,15 @@ import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { AudioService } from './audio.service';
 import { StorageService } from '../infrastructure/storage/storage.service';
-import { ScriptData } from '../script/types/script.types';
+import { Script, TurnDelivery } from '../script/types/script.types';
 
 /**
  * The app no longer knows how speech is made. It sends the script to the voice
  * service and stores what comes back, along with the length the service measured
  * for that audio. Voices, concatenation and formats live on the other side of this
- * boundary, which is what makes the engine swappable.
+ * boundary, which is what makes the engine swappable. Every turn's writer-chosen
+ * delivery (style, optional pace) travels with the script; voice, language and
+ * seed are the voice service's own.
  */
 describe('AudioService', () => {
   let service: AudioService;
@@ -28,13 +30,37 @@ describe('AudioService', () => {
     }),
   };
 
-  const script: ScriptData = {
+  const script: Script = {
     slotId: 'slot-123',
     kind: 'call_in',
     storyIds: ['story-123', 'story-456'],
+    outline: 'STEP 1: open. STEP 2: call. STEP 3: answer. STEP 4: close.',
     turns: [
-      { speaker: 'Nina', text: 'Welcome to the show.' },
-      { speaker: 'Sam', text: 'Glad to be here.' },
+      {
+        speaker: 'Nina',
+        text: 'Welcome to the show.',
+        delivery: { style: 'warm' },
+      },
+      {
+        speaker: 'Sam',
+        text: 'Glad to be here.',
+        delivery: { style: 'cheerful', pace: 'fast' },
+      },
+      {
+        speaker: 'Caller',
+        text: 'Hello from the road.',
+        delivery: { style: 'excited', pace: 'slow' },
+      },
+      {
+        speaker: 'Nina',
+        text: 'Tell us more.',
+        delivery: { style: 'wry' },
+      },
+      {
+        speaker: 'Sam',
+        text: 'Thanks for listening.',
+        delivery: { style: 'tender' },
+      },
     ],
   };
 
@@ -42,16 +68,12 @@ describe('AudioService', () => {
     ok: boolean;
     status?: number;
     duration?: string | null;
-    reporterVoiceId?: string | null;
     callerVoiceIds?: string[] | null;
     body?: Buffer;
   }): void => {
     const headers = new Headers();
     if (init.duration !== undefined && init.duration !== null) {
       headers.set('x-duration-seconds', init.duration);
-    }
-    if (init.reporterVoiceId !== undefined && init.reporterVoiceId !== null) {
-      headers.set('x-reporter-voice-id', init.reporterVoiceId);
     }
     if (init.callerVoiceIds !== undefined && init.callerVoiceIds !== null) {
       headers.set('x-caller-voice-ids', init.callerVoiceIds.join(','));
@@ -63,6 +85,11 @@ describe('AudioService', () => {
       arrayBuffer: () =>
         Promise.resolve(new Uint8Array(init.body ?? audio).buffer),
     });
+  };
+
+  const sentBody = (): Script => {
+    const firstCall = fetchMock.mock.calls[0] as [string, { body: string }];
+    return JSON.parse(firstCall[1].body) as Script;
   };
 
   beforeEach(async () => {
@@ -113,69 +140,54 @@ describe('AudioService', () => {
     });
   });
 
-  it('forwards the channel reporter voice cast when given', async () => {
+  it("sends every turn's required style and optional pace on the wire", async () => {
     respondWith({ ok: true, duration: '4.632' });
 
-    await service.synthesizeScript(script, 'audio/talk-x.mp3', {
-      reporterVoiceId: 'en-US-EricNeural',
-    });
+    await service.synthesizeScript(script, 'audio/talk-x.mp3');
 
-    expect(fetchMock).toHaveBeenCalledWith('http://voice:3002/synthesize', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        ...script,
-        cast: { reporterVoiceId: 'en-US-EricNeural' },
-      }),
-    });
+    const body = sentBody();
+    expect(body.turns.map((turn) => turn.delivery)).toEqual([
+      { style: 'warm' },
+      { style: 'cheerful', pace: 'fast' },
+      { style: 'excited', pace: 'slow' },
+      { style: 'wry' },
+      { style: 'tender' },
+    ]);
   });
 
-  it('sends a null reporter voice so the voice service can assign one', async () => {
+  it('sends no voice, language or seed: those belong to the voice service', async () => {
     respondWith({ ok: true, duration: '4.632' });
 
-    await service.synthesizeScript(script, 'audio/talk-x.mp3', {
-      reporterVoiceId: null,
-    });
+    await service.synthesizeScript(script, 'audio/talk-x.mp3');
 
-    expect(fetchMock).toHaveBeenCalledWith('http://voice:3002/synthesize', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        ...script,
-        cast: { reporterVoiceId: null },
-      }),
-    });
+    const body = sentBody() as unknown as Record<string, unknown>;
+    expect(body).not.toHaveProperty('voice');
+    expect(body).not.toHaveProperty('language');
+    expect(body).not.toHaveProperty('seed');
+    for (const turn of script.turns) {
+      expect(turn.delivery).not.toHaveProperty('voice');
+      expect(turn.delivery).not.toHaveProperty('language');
+      expect(turn.delivery).not.toHaveProperty('seed');
+    }
   });
 
-  it('returns the reporter voice the voice service chose', async () => {
-    respondWith({
-      ok: true,
-      duration: '4.632',
-      reporterVoiceId: 'en-GB-LibbyNeural',
-    });
+  it('requires a style on every delivery at the type level', () => {
+    // @ts-expect-error style is required, so pace cannot stand alone
+    const delivery: TurnDelivery = { pace: 'slow' };
 
-    const result = await service.synthesizeScript(script, 'audio/talk-x.mp3', {
-      reporterVoiceId: null,
-    });
-
-    expect(result).toEqual({
-      filePath: 'audio/talk-x.mp3',
-      durationSeconds: 4.632,
-      storyIds: ['story-123', 'story-456'],
-      reporterVoiceId: 'en-GB-LibbyNeural',
-    });
+    expect(delivery.pace).toBe('slow');
   });
 
   it('records the caller voices the voice service rotated to', async () => {
     respondWith({
       ok: true,
       duration: '4.632',
-      callerVoiceIds: ['en-AU-NatashaNeural'],
+      callerVoiceIds: ['sofia'],
     });
 
     const result = await service.synthesizeScript(script, 'audio/talk-x.mp3');
 
-    expect(result.callerVoiceIds).toEqual(['en-AU-NatashaNeural']);
+    expect(result.callerVoiceIds).toEqual(['sofia']);
   });
 
   it('fails loudly when the voice service answers with an error', async () => {

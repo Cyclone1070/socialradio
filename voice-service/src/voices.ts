@@ -1,41 +1,60 @@
-import type { ScriptCast, Turn } from './types';
+import { Turn, VOCAL_TAGS } from './types';
 
 /**
  * Who sounds like what, and what the voice should not read out loud.
  *
  * This lives here rather than in the app because it is a property of the speech
  * engine: the app sends speaker names and lines, and casting them is this
- * service's job. These pools are placeholder msedge voices for the locked cast
- * until the Libra/OpenVoice wiring lands.
+ * service's job. The pools hold Libra base voice ids for the locked cast; the
+ * placeholder engine translates them to msedge voice names until the locked
+ * Libra/OpenVoice wiring lands.
  */
 
-/** Approved derived caller voices; one is rotated per request. */
-export const CALLER_VOICE_POOL = [
-  'en-AU-NatashaNeural',
-  'en-GB-MaisieNeural',
-  'en-US-MichelleNeural',
+/** The eight Libra base voice ids from tts/base-voices/manifest.json. */
+export const LIBRA_BASE_VOICE_IDS = [
+  'nina',
+  'sofia',
+  'aliya',
+  'maya',
+  'omar',
+  'jon',
+  'bob',
+  'sam',
 ] as const;
 
-/** Approved reporter voices; a channel persists the one it was assigned. */
-export const REPORTER_VOICE_POOL = [
-  'en-GB-LibbyNeural',
-  'en-US-EricNeural',
-  'en-US-RogerNeural',
-] as const;
+/** Caller targets from the non-host base voices; one is rotated per request. */
+export const CALLER_VOICE_POOL = ['sofia', 'aliya', 'omar', 'jon'] as const;
 
 export const SPEAKER_VOICE_MAP: Record<string, string> = {
-  Nina: 'en-US-JennyNeural',
-  Sam: 'en-US-GuyNeural',
-  Bob: 'en-US-ChristopherNeural',
+  Nina: 'nina',
+  Sam: 'sam',
+  Bob: 'bob',
   Caller: CALLER_VOICE_POOL[0],
-  Reporter: REPORTER_VOICE_POOL[0],
-  // The station itself. A break announcement is not one of the hosts speaking,
-  // so it needs a voice that has never been in the conversation - otherwise the
-  // liner sounds like a host saying goodbye to themselves.
-  Station: 'en-GB-SoniaNeural',
+  // The station has no locked role voice yet. 'maya' is an unused base id, not
+  // a host, so a break announcement still has a voice of its own.
+  Station: 'maya',
 };
 
-export const DEFAULT_VOICE = 'en-US-GuyNeural';
+export const DEFAULT_VOICE = 'sam';
+
+/**
+ * The placeholder msedge engine needs its own voice names; the app/voice layer
+ * speaks in the normalized Libra base ids. This adapter is placeholder-only and
+ * is not a production cast decision.
+ */
+export const MSEDGE_PLACEHOLDER_VOICES: Record<string, string> = {
+  nina: 'en-US-JennyNeural',
+  sam: 'en-US-GuyNeural',
+  bob: 'en-US-ChristopherNeural',
+  sofia: 'en-AU-NatashaNeural',
+  aliya: 'en-GB-MaisieNeural',
+  omar: 'en-US-MichelleNeural',
+  jon: 'en-US-MichelleNeural',
+  maya: 'en-GB-SoniaNeural',
+};
+
+export const msedgeVoiceFor = (voice: string): string =>
+  MSEDGE_PLACEHOLDER_VOICES[voice] ?? voice;
 
 export const voiceForSpeaker = (speaker: string): string =>
   SPEAKER_VOICE_MAP[speaker] || DEFAULT_VOICE;
@@ -43,14 +62,12 @@ export const voiceForSpeaker = (speaker: string): string =>
 /** The cast one request will use and the identities to return to the app. */
 export interface VoiceCasting {
   voiceFor: (speaker: string) => string;
-  reporterVoiceId?: string;
   callerVoiceIds: string[];
 }
 
 /**
- * Per-channel casting state: honors a supplied reporter voice, assigns one from
- * the approved pool on first use, and rotates callers across requests. One
- * caster is reused for the life of the service so rotation is deterministic.
+ * Per-channel casting state: rotates callers across requests. One caster is
+ * reused for the life of the service so rotation is deterministic.
  */
 export class VoiceCaster {
   private nextCallerIndex: number;
@@ -60,17 +77,8 @@ export class VoiceCaster {
     this.nextCallerIndex = ((startCallerIndex % size) + size) % size;
   }
 
-  cast(turns: Turn[], cast: ScriptCast = {}): VoiceCasting {
+  cast(turns: Turn[]): VoiceCasting {
     const speakers = new Set(turns.map((turn) => turn.speaker));
-
-    let reporterVoiceId: string | undefined;
-    if (speakers.has('Reporter')) {
-      const requested = cast.reporterVoiceId;
-      reporterVoiceId =
-        typeof requested === 'string' && requested.length > 0
-          ? requested
-          : REPORTER_VOICE_POOL[0];
-    }
 
     let callerVoice: string | undefined;
     const callerVoiceIds: string[] = [];
@@ -82,12 +90,10 @@ export class VoiceCaster {
     }
 
     const overrides: Record<string, string> = {};
-    if (reporterVoiceId) overrides.Reporter = reporterVoiceId;
     if (callerVoice) overrides.Caller = callerVoice;
 
     return {
       voiceFor: (speaker) => overrides[speaker] ?? voiceForSpeaker(speaker),
-      ...(reporterVoiceId ? { reporterVoiceId } : {}),
       callerVoiceIds,
     };
   }
@@ -96,9 +102,19 @@ export class VoiceCaster {
 export const createVoiceCaster = (startCallerIndex = 0): VoiceCaster =>
   new VoiceCaster(startCallerIndex);
 
-/** Stage directions are for a reader, not a listener. */
+const VOCAL_TAG_SET: ReadonlySet<string> = new Set(VOCAL_TAGS);
+const ANGLE_RUN = /<[^<>\r\n]*>/g;
+
+/**
+ * The placeholder msedge voice cannot perform Libra vocal tags. Remove only the
+ * official tag literals; an arbitrary angle-bracket run is not ours to eat.
+ */
+export const stripVocalTags = (text: string): string =>
+  text.replace(ANGLE_RUN, (raw) => (VOCAL_TAG_SET.has(raw) ? '' : raw));
+
+/** Stage directions and vocal tags are for a reader, not a listener. */
 export const cleanSpokenText = (text: string): string =>
-  text
+  stripVocalTags(text)
     .replace(/\[.*?\]/g, '')
     .replace(/\(.*?\)/g, '')
     .replace(/\s+/g, ' ')

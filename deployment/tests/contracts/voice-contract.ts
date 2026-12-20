@@ -1,8 +1,9 @@
 /**
  * Tier 2 probe: does the real speech service answer the way this backend requires?
  *
- * It posts a toy two-turn script to the service the app itself calls, and checks the
- * audio that comes back and the length the service reports for it. The frame walk
+ * It posts a toy script to the service the app itself calls, and checks the audio
+ * that comes back, the length the service reports and that every turn's delivery
+ * is required on the wire. The frame walk
  * below is deliberately a second implementation of the measurement, not an import of
  * the service's: a check that shares the code under test verifies nothing.
  *
@@ -11,8 +12,6 @@
  * Without that variable, or when the engine is unreachable, it reports SKIP and
  * exits 0: a third-party endpoint being down is availability, not a broken contract.
  */
-import { REPORTER_VOICE_POOL } from '../../../voice-service/src/voices';
-
 const base = process.env.VOICE_SERVICE_URL;
 
 let failures = 0;
@@ -32,8 +31,12 @@ const skip = (reason: string): never => {
 
 /** MPEG-1/2/2.5 Layer III only: enough to measure what this service produces. */
 function audioSeconds(audio: Buffer): number {
-  const bitratesV1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
-  const bitratesV2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+  const bitratesV1 = [
+    0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0,
+  ];
+  const bitratesV2 = [
+    0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0,
+  ];
   const ratesV1 = [44100, 48000, 32000, 0];
   const ratesV2 = [22050, 24000, 16000, 0];
   const ratesV25 = [11025, 12000, 8000, 0];
@@ -74,12 +77,25 @@ function audioSeconds(audio: Buffer): number {
 
 const SCRIPT = {
   slotId: 'probe-slot',
-  kind: 'news_roundup',
+  kind: 'call_in',
   storyIds: ['probe-story'],
+  outline: 'STEP 1: open. STEP 2: question. STEP 3: answer. STEP 4: close.',
   turns: [
-    { speaker: 'Nina', text: 'This is a contract probe.' },
-    { speaker: 'Sam', text: 'Nothing more than a few words.' },
-    { speaker: 'Reporter', text: 'Reporting from the contract desk.' },
+    {
+      speaker: 'Nina',
+      text: 'This is a contract probe. <laugh>',
+      delivery: { style: 'wry', pace: 'slow' },
+    },
+    {
+      speaker: 'Sam',
+      text: 'Nothing more than a few words.',
+      delivery: { style: 'warm' },
+    },
+    {
+      speaker: 'Caller',
+      text: 'Reporting from the contract desk.',
+      delivery: { style: 'cheerful', pace: 'fast' },
+    },
   ],
 };
 
@@ -121,15 +137,10 @@ async function main(): Promise<void> {
     `the reported duration is a positive number (${header})`,
   );
 
-  const reporterVoice = response.headers.get('x-reporter-voice-id');
+  const callerVoiceIds = response.headers.get('x-caller-voice-ids');
   check(
-    reporterVoice !== null && reporterVoice.trim().length > 0,
-    `a Reporter turn comes back with a reporter voice id (${reporterVoice ?? 'missing'})`,
-  );
-  check(
-    reporterVoice !== null &&
-      (REPORTER_VOICE_POOL as readonly string[]).includes(reporterVoice),
-    `the reporter voice comes from the approved pool (${reporterVoice ?? 'missing'})`,
+    callerVoiceIds !== null && callerVoiceIds.trim().length > 0,
+    `a Caller turn comes back with caller voice ids (${callerVoiceIds ?? 'missing'})`,
   );
 
   let measured = 0;
@@ -137,7 +148,10 @@ async function main(): Promise<void> {
     measured = audioSeconds(audio);
     check(true, `the answer decodes to ${measured.toFixed(3)}s of MPEG audio`);
   } catch (err) {
-    check(false, `the answer does not decode as MPEG audio: ${(err as Error).message}`);
+    check(
+      false,
+      `the answer does not decode as MPEG audio: ${(err as Error).message}`,
+    );
   }
 
   if (measured > 0 && Number.isFinite(reported)) {
@@ -149,22 +163,19 @@ async function main(): Promise<void> {
     );
   }
 
-  if (reporterVoice !== null && reporterVoice.trim().length > 0) {
-    const pinned = await fetch(`${base}/synthesize`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        ...SCRIPT,
-        cast: { reporterVoiceId: reporterVoice },
-      }),
-    });
-    const returned = pinned.headers.get('x-reporter-voice-id');
-    await pinned.arrayBuffer();
-    check(
-      pinned.ok && returned === reporterVoice,
-      `the assigned reporter voice is stable when sent back (${returned ?? 'missing'})`,
-    );
-  }
+  const withoutDelivery = await fetch(`${base}/synthesize`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...SCRIPT,
+      turns: SCRIPT.turns.map(({ delivery: _delivery, ...turn }) => turn),
+    }),
+  });
+  check(
+    withoutDelivery.status === 400,
+    `a turn without delivery is refused with ${withoutDelivery.status}`,
+  );
+  await withoutDelivery.arrayBuffer();
 
   const refused = await fetch(`${base}/synthesize`, {
     method: 'POST',

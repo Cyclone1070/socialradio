@@ -14,13 +14,11 @@ const logger = pino({
     : {}),
 });
 
-// One caster for the process so caller voices rotate across requests; the app
-// passes the channel's persisted reporter voice in script.cast.
+// One caster for the process so caller voices rotate across requests.
 const caster = createVoiceCaster();
 
 createApp(
-  (script) =>
-    synthesizeTrack(script.turns, undefined, { caster, cast: script.cast }),
+  (script) => synthesizeTrack(script, undefined, { caster, logger }),
   logger,
 ).listen(port, () => {
   logger.info({ port }, 'voice-service listening');

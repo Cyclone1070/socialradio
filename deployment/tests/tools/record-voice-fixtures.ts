@@ -35,7 +35,9 @@ const measureSeconds = (file: string): number => {
   ).trim();
   const seconds = Number(out);
   if (!Number.isFinite(seconds) || seconds <= 0) {
-    throw new Error(`ffprobe could not measure ${file}: ${JSON.stringify(out)}`);
+    throw new Error(
+      `ffprobe could not measure ${file}: ${JSON.stringify(out)}`,
+    );
   }
   return seconds;
 };
@@ -61,11 +63,17 @@ async function main(): Promise<void> {
   };
 
   const chunks = [];
-  for (const turn of TURNS) {
+  for (const [index, turn] of TURNS.entries()) {
     const voice = SPEAKER_VOICE_MAP[turn.speaker];
     if (!voice) throw new Error(`no voice mapped for ${turn.speaker}`);
 
-    const audio = await synthesizeTurnWithLibrary(turn.text, voice);
+    const audio = await synthesizeTurnWithLibrary({
+      text: turn.text,
+      voice,
+      language: 'en',
+      style: 'warm',
+      seed: index,
+    });
     const file = `turn-${voice}.mp3`;
     writeFileSync(join(OUT_DIR, file), audio);
     chunks.push(audio);

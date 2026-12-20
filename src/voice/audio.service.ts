@@ -3,14 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { StorageService } from '../infrastructure/storage/storage.service';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { VoiceContract } from './voice.contract';
-import { ScriptData } from '../script/types/script.types';
-import { TalkData } from './types/audio.types';
-
-/** A response header that may be absent or blank. */
-function optionalHeader(response: Response, name: string): string | undefined {
-  const value = response.headers.get(name)?.trim();
-  return value ? value : undefined;
-}
+import { Script } from '../script/types/script.types';
+import { TalkData, VoiceSynthesisRequest } from './types/audio.types';
 
 /** Comma-separated caller voice ids, or empty when the service sent none. */
 function callerVoiceIdsFrom(response: Response): string[] {
@@ -29,7 +23,8 @@ function callerVoiceIdsFrom(response: Response): string[] {
  * Nothing here knows about voices, formats, concatenation or bitrates - all of that
  * is the service's business. Swapping speech engines means pointing
  * VOICE_SERVICE_URL at a different service, with no change to this file or to any
- * caller.
+ * caller. The writer's delivery on each turn travels with the script; the
+ * voice service adds the voice, language and seed it owns.
  */
 @Injectable()
 export class AudioService implements VoiceContract {
@@ -41,9 +36,8 @@ export class AudioService implements VoiceContract {
   ) {}
 
   async synthesizeScript(
-    script: ScriptData,
+    script: Script,
     outputPath: string,
-    cast?: { reporterVoiceId?: string | null },
   ): Promise<TalkData> {
     const baseUrl = this.configService.get<string>('VOICE_SERVICE_URL');
     if (!baseUrl) {
@@ -51,7 +45,7 @@ export class AudioService implements VoiceContract {
     }
 
     const startMs = Date.now();
-    const body = cast === undefined ? script : { ...script, cast };
+    const body: VoiceSynthesisRequest = script;
     const response = await fetch(`${baseUrl}/synthesize`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -74,7 +68,6 @@ export class AudioService implements VoiceContract {
       );
     }
 
-    const reporterVoiceId = optionalHeader(response, 'x-reporter-voice-id');
     const callerVoiceIds = callerVoiceIdsFrom(response);
 
     const audio = Buffer.from(await response.arrayBuffer());
@@ -96,7 +89,6 @@ export class AudioService implements VoiceContract {
       filePath: outputPath,
       durationSeconds,
       storyIds: script.storyIds,
-      ...(reporterVoiceId ? { reporterVoiceId } : {}),
       ...(callerVoiceIds.length > 0 ? { callerVoiceIds } : {}),
     };
   }

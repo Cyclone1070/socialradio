@@ -19,23 +19,68 @@ const meta = JSON.parse(readFileSync(join(DIR, 'track.json'), 'utf8')) as {
   seconds: number;
 };
 
-/** Deterministic placeholder cast, matching the approved pools in voice-service. */
-const REPORTER_VOICE = 'en-GB-LibbyNeural';
-const CALLER_VOICE = 'en-AU-NatashaNeural';
+/** Deterministic placeholder cast, matching the approved caller pool in voice-service. */
+const CALLER_VOICE = 'sofia';
 
 const SCRIPT_FIELDS = new Set([
   'slotId',
   'kind',
   'storyIds',
-  'reporterStoryId',
   'turns',
   'outline',
-  'cast',
 ]);
+
+const TURN_STYLES = new Set([
+  'warm',
+  'cheerful',
+  'excited',
+  'sad',
+  'frightened',
+  'calm',
+  'serious',
+  'wry',
+  'tender',
+  'whispering',
+  'dramatic',
+  'documentary',
+]);
+
+const TURN_PACES = new Set(['slow', 'fast']);
+
+const VOCAL_TAGS = new Set([
+  '<laugh>',
+  '<chuckle>',
+  '<giggle>',
+  '<snicker>',
+  '<sigh>',
+  '<gasp>',
+  '<breath>',
+  '<heavy breath>',
+  '<exhales>',
+  '<phew>',
+  '<short pause>',
+  '<long pause>',
+  '<cough>',
+  '<throat-clearing>',
+  '<sneeze>',
+  '<yawn>',
+  '<sob>',
+  '<cry>',
+  '<whimper>',
+  '<groan>',
+  '<tsk>',
+  '<shout>',
+]);
+
+interface TurnDelivery {
+  style: string;
+  pace?: string;
+}
 
 interface Turn {
   speaker: string;
   text: string;
+  delivery: TurnDelivery;
 }
 
 interface ScriptBody {
@@ -43,7 +88,7 @@ interface ScriptBody {
   kind: 'call_in' | 'news_roundup';
   storyIds: string[];
   turns: Turn[];
-  cast?: { reporterVoiceId?: string | null };
+  outline?: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -51,6 +96,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const nonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
+
+const isDelivery = (value: unknown): value is TurnDelivery => {
+  if (!isRecord(value)) return false;
+  if (Object.keys(value).some((key) => key !== 'style' && key !== 'pace')) {
+    return false;
+  }
+  if (typeof value.style !== 'string' || !TURN_STYLES.has(value.style)) {
+    return false;
+  }
+  return (
+    value.pace === undefined ||
+    (typeof value.pace === 'string' && TURN_PACES.has(value.pace))
+  );
+};
 
 /** The script schema the real voice service enforces, without its engine call. */
 const isScript = (value: unknown): value is ScriptBody => {
@@ -65,35 +124,23 @@ const isScript = (value: unknown): value is ScriptBody => {
     return false;
   }
   if (
-    value.reporterStoryId !== undefined &&
-    !nonEmptyString(value.reporterStoryId)
+    value.outline !== undefined &&
+    value.outline !== null &&
+    typeof value.outline !== 'string'
   ) {
     return false;
-  }
-  if (value.outline !== undefined && typeof value.outline !== 'string') {
-    return false;
-  }
-  if (value.cast !== undefined) {
-    if (!isRecord(value.cast)) return false;
-    if (Object.keys(value.cast).some((key) => key !== 'reporterVoiceId')) {
-      return false;
-    }
-    const reporter = value.cast.reporterVoiceId;
-    if (
-      reporter !== undefined &&
-      reporter !== null &&
-      !(typeof reporter === 'string' && reporter.trim().length > 0)
-    ) {
-      return false;
-    }
   }
   if (
     !Array.isArray(value.turns) ||
     !value.turns.every(
       (turn) =>
         isRecord(turn) &&
+        Object.keys(turn).every((key) =>
+          ['speaker', 'text', 'delivery'].includes(key),
+        ) &&
         nonEmptyString(turn.speaker) &&
-        typeof turn.text === 'string',
+        typeof turn.text === 'string' &&
+        isDelivery(turn.delivery),
     )
   ) {
     return false;
@@ -104,7 +151,11 @@ const isScript = (value: unknown): value is ScriptBody => {
 /** What a voice could say: the same rule the real service applies. */
 const speakable = (turns: Turn[]): boolean =>
   turns.some(
-    (turn) => turn.text.replace(/\[.*?\]|\(.*?\)/g, '').trim().length > 0,
+    (turn) =>
+      turn.text
+        .replace(/<[^<>\r\n]*>/g, (raw) => (VOCAL_TAGS.has(raw) ? '' : raw))
+        .replace(/\[.*?\]|\(.*?\)/g, '')
+        .trim().length > 0,
   );
 
 const readBody = (req: IncomingMessage): Promise<unknown> =>
@@ -154,18 +205,13 @@ createServer(async (req, res) => {
     'content-length': track.length,
     'x-duration-seconds': String(meta.seconds),
   };
-  if (speakers.has('Reporter')) {
-    const requested = body.cast?.reporterVoiceId;
-    headers['x-reporter-voice-id'] =
-      typeof requested === 'string' && requested.trim()
-        ? requested.trim()
-        : REPORTER_VOICE;
-  }
   if (speakers.has('Caller')) {
     headers['x-caller-voice-ids'] = CALLER_VOICE;
   }
   res.writeHead(200, headers);
   res.end(track);
 }).listen(PORT, '0.0.0.0', () => {
-  process.stdout.write(`voice mock listening on ${PORT} with ${track.length} bytes\n`);
+  process.stdout.write(
+    `voice mock listening on ${PORT} with ${track.length} bytes\n`,
+  );
 });

@@ -1,16 +1,14 @@
-import { ScriptData } from '../script/types/script.types';
+import { Script } from '../script/types/script.types';
 import { TalkData } from './types/audio.types';
 
 /**
- * Turn a script into a stored audio segment. The words come from script; the
- * voice, the format and the measured length are this slice's business. The
- * caller may pass the channel's persisted reporter voice as cast; the returned
- * TalkData carries the reporter voice identity the service used.
+ * Turn a script into a stored audio segment. The words and each turn's delivery
+ * come from the script; the voice, the format and the measured length are this
+ * slice's business. Voice, language and seed belong to the voice service.
  */
 export abstract class VoiceContract {
   abstract synthesizeScript(
-    script: ScriptData,
+    script: Script,
     outputPath: string,
-    cast?: { reporterVoiceId?: string | null },
   ): Promise<TalkData>;
 }
