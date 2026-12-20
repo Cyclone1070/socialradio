@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { LlmService } from './llm.service';
 import * as aiModule from 'ai';
 import { z } from 'zod';
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { createDeepSeek } from '@ai-sdk/deepseek';
 
 jest.mock('ai', () => {
   const actualAi = jest.requireActual<typeof import('ai')>('ai');
@@ -19,10 +19,6 @@ jest.mock('ai', () => {
 
 jest.mock('@ai-sdk/deepseek', () => ({
   createDeepSeek: jest.fn(() => jest.fn(() => ({}))),
-}));
-
-jest.mock('@ai-sdk/openai-compatible', () => ({
-  createOpenAICompatible: jest.fn(() => jest.fn(() => ({}))),
 }));
 
 describe('LlmService', () => {
@@ -106,20 +102,25 @@ describe('LlmService', () => {
     expect(aiModule.Output.object).toHaveBeenCalledWith({ schema });
   });
 
-  it('sends stored image bytes as multimodal user content for structured calls', async () => {
+  it('sends stored image bytes to the explicit vision model for structured calls', async () => {
     const schema = z.object({ verdict: z.enum(['good', 'bad']) });
     mockGenerateText.mockResolvedValue({ output: { verdict: 'good' } });
+    mockConfigService.get.mockImplementation((key: string) =>
+      key === 'LLM_VISION_MODEL'
+        ? 'deepseek-v4-flash-vision-exp'
+        : defaultConfigGet(key),
+    );
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
     await service.generateStructured('gate system', 'gate user', schema, [
       { mediaType: 'image/png', dataBase64: bytes.toString('base64') },
     ]);
 
-    expect(createOpenAICompatible).toHaveBeenCalledWith({
-      name: 'gate-decision',
+    expect(createDeepSeek).toHaveBeenCalledWith({
       apiKey: 'test-key',
       baseURL: 'https://opencode.ai/zen/v1',
     });
+    expect(createDeepSeek).toHaveBeenCalledTimes(1);
     expect(mockGenerateText).toHaveBeenCalledWith(
       expect.objectContaining({
         system: 'gate system',
@@ -134,6 +135,31 @@ describe('LlmService', () => {
         ],
       }),
     );
+  });
+
+  it('refuses image input unless a vision model is explicitly configured', async () => {
+    const schema = z.object({ verdict: z.enum(['good', 'bad']) });
+    const images = [{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }];
+
+    await expect(
+      service.generateStructured('gate system', 'gate user', schema, images),
+    ).rejects.toThrow(
+      'LLM vision model name is not configured (set LLM_VISION_MODEL)',
+    );
+    expect(mockGenerateText).not.toHaveBeenCalled();
+  });
+
+  it('refuses a configured model that is not on the vision capability list', async () => {
+    const schema = z.object({ verdict: z.enum(['good', 'bad']) });
+    mockConfigService.get.mockImplementation((key: string) =>
+      key === 'LLM_VISION_MODEL' ? 'deepseek-chat' : defaultConfigGet(key),
+    );
+    const images = [{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }];
+
+    await expect(
+      service.generateStructured('gate system', 'gate user', schema, images),
+    ).rejects.toThrow('not a vision-capable DeepSeek model');
+    expect(mockGenerateText).not.toHaveBeenCalled();
   });
 
   it('surfaces a structured generation failure', async () => {

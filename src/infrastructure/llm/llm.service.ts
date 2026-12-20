@@ -8,9 +8,14 @@ import {
   LanguageModel,
 } from 'ai';
 import { createDeepSeek } from '@ai-sdk/deepseek';
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { ZodType } from 'zod';
 import type { ModelImageInput } from './model-image-input';
+
+export const DEEPSEEK_VISION_MODELS = ['deepseek-v4-flash-vision-exp'] as const;
+
+export function isDeepSeekVisionModel(modelName: string): boolean {
+  return (DEEPSEEK_VISION_MODELS as readonly string[]).includes(modelName);
+}
 
 export class StructuredGenerationError extends Error {
   constructor(
@@ -47,7 +52,10 @@ export class LlmService {
     return `${label} is not configured (set ${alternatives})`;
   }
 
-  private getMultimodalLanguageModel(): LanguageModel {
+  private getLanguageModelFor(
+    modelSuffix: 'MODEL' | 'VISION_MODEL',
+    label: 'LLM model name' | 'LLM vision model name',
+  ): LanguageModel {
     const apiKey = this.setting('API_KEY');
     if (!apiKey) {
       throw new Error(this.missingSettingMessage('LLM API key', 'API_KEY'));
@@ -59,42 +67,31 @@ export class LlmService {
     const baseUrl = rawBaseUrl.endsWith('/')
       ? rawBaseUrl.slice(0, -1)
       : rawBaseUrl;
-    const modelName = this.setting('MODEL');
+    const modelName = this.setting(modelSuffix)?.trim();
     if (!modelName) {
-      throw new Error(this.missingSettingMessage('LLM model name', 'MODEL'));
+      throw new Error(this.missingSettingMessage(label, modelSuffix));
     }
-    const provider = createOpenAICompatible({
-      name: 'gate-decision',
-      apiKey,
-      baseURL: baseUrl,
-    });
-    return provider(modelName);
-  }
-
-  private getLanguageModel(): LanguageModel {
-    const apiKey = this.setting('API_KEY');
-    if (!apiKey) {
-      throw new Error(this.missingSettingMessage('LLM API key', 'API_KEY'));
+    if (modelSuffix === 'VISION_MODEL' && !isDeepSeekVisionModel(modelName)) {
+      throw new Error(
+        `LLM vision model "${modelName}" is not a vision-capable DeepSeek model (supported: ${DEEPSEEK_VISION_MODELS.join(', ')})`,
+      );
     }
-
-    const rawBaseUrl = this.setting('BASE_URL');
-    if (!rawBaseUrl) {
-      throw new Error(this.missingSettingMessage('LLM base URL', 'BASE_URL'));
-    }
-    const baseUrl = rawBaseUrl.endsWith('/')
-      ? rawBaseUrl.slice(0, -1)
-      : rawBaseUrl;
-
-    const modelName = this.setting('MODEL');
-    if (!modelName) {
-      throw new Error(this.missingSettingMessage('LLM model name', 'MODEL'));
-    }
-
     const deepseek = createDeepSeek({
       apiKey,
       baseURL: baseUrl,
     });
     return deepseek(modelName);
+  }
+
+  private getLanguageModel(): LanguageModel {
+    return this.getLanguageModelFor('MODEL', 'LLM model name');
+  }
+
+  private getVisionLanguageModel(): LanguageModel {
+    // Image input has its own explicit setting: the normal text model is
+    // usually not vision-capable. The allowlist mirrors DeepSeek's published
+    // model capability matrix and is checked before any image is attached.
+    return this.getLanguageModelFor('VISION_MODEL', 'LLM vision model name');
   }
 
   async generateStructured<T>(
@@ -125,7 +122,7 @@ export class LlmService {
       const result = await generateText({
         model:
           images.length > 0
-            ? this.getMultimodalLanguageModel()
+            ? this.getVisionLanguageModel()
             : this.getLanguageModel(),
         system: systemPrompt,
         ...content,
