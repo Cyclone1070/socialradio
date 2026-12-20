@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 What SocialRadio needs and does not have yet. Last verified against the code:
-**2026-12-18**.
+**2026-12-20**.
 
 This is the one place a "not built yet" belongs. Completed implementation logs
 live in [../archive/](../archive/); current architecture is
@@ -10,6 +10,15 @@ the content pipeline's built scope and validation gaps are in
 [../content-pipeline-low-level-design.md](../content-pipeline-low-level-design.md).
 
 Every entry says what it blocks, because that decides the order.
+
+## Deferred to v2
+
+### Field reporter
+
+**Decided 2026-12-19; removal completed 2026-12-20.** The field reporter is not in the MVP: no reporter question in the gate, no Reporter speaker, no reporter selection/story and no reporter voice pool or voice continuity. The reporter path was deleted from the code in the script contract v2 rework. See [the decision record](../content-pipeline-decisions.md).
+
+- **Blocks:** nothing in the MVP.
+- **v2 scope:** the optional field reporter inside a news roundup, its suitability decision, reporter story selection, script role, voice and voice continuity.
 
 ## 1. Built, but not wired
 
@@ -148,7 +157,7 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (124 suites / 1,251 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (129 suites / 1,264 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and Pi writer/reviewer,
 `deployment/mocks/content-server.mts` serves RSS and media, and
@@ -235,9 +244,9 @@ bytes are passed to gate/writer/reviewer models that accept image input (see
 
 `voice-service` synthesizes with `msedge-tts` — Microsoft's consumer Edge endpoint.
 Its current placeholder role map in `voice-service/src/voices.ts` covers
-Nina/Sam/Bob/Caller/Reporter/Station with derived caller/reporter placeholder
-pools; the app persists the channel's reporter voice and receives the rotating
-caller voice ids from the response.
+Nina/Sam/Bob/Caller/Station with a placeholder caller pool. No reporter voice
+map or continuity exists. The app receives rotating caller voice ids from the
+response; reporter continuity remains a v2 idea only.
 
 - **Blocks:** commercial use. The msedge mapping is unofficial, carries no licence
   and no SLA, and can change or disappear.
@@ -246,8 +255,9 @@ caller voice ids from the response.
   role/continuity behaviour preserved.
 - **Current work:** pipeline locked to **Libra-TTS + OpenVoice V2**; see
   [../tts/README.md](../tts/README.md) and [../tts/pipeline.md](../tts/pipeline.md).
-  Hosts are Nina + Sam (call-in talk show) and Bob (news); the field reporter and
-  callers use a derived pool built from the eight Libra base voices
+  Hosts are Nina + Sam (call-in talk show) and Bob (news); callers use a derived
+  pool built from the eight Libra base voices. The field reporter is deferred to
+  v2 and is not part of the MVP code.
   ([../tts/cast.md](../tts/cast.md)). Base samples and approved quality gates
   exist; the derived manifest, batch runner, and `voice-service` wiring are next.
 
@@ -263,18 +273,21 @@ no Reddit credentials anywhere.
 
 ### 3.3 The language model
 
-Model calls are split by role. The quality gate uses the typed decision adapter with
-`GATE_LLM_API_KEY`, `GATE_LLM_BASE_URL` and `GATE_LLM_MODEL`, each falling back
-to the matching `LLM_*` setting; `.env.example` sets a free OpenRouter model
-(`inclusionai/ling-3.0-flash-sante:free`) for that fallback. The Pi writer and
-reviewer are configured separately by `PI_WRITER_PROVIDER`/`PI_WRITER_MODEL` and
+Model calls are split by role. The quality gate uses `LlmService` with the
+official `@ai-sdk/deepseek` provider. It reads `GATE_LLM_API_KEY`,
+`GATE_LLM_BASE_URL`, `GATE_LLM_MODEL` and, for image-bearing calls,
+`GATE_LLM_VISION_MODEL`, each falling back to the matching `LLM_*` setting.
+`.env.example` uses DeepSeek's API URL and `deepseek-chat`; image input stays
+off until both `GATE_LLM_IMAGE_INPUT=true` and the allowlisted vision model
+are set. The Pi writer and reviewer are configured separately by
+`PI_WRITER_PROVIDER`/`PI_WRITER_MODEL` and
 `PI_REVIEWER_PROVIDER`/`PI_REVIEWER_MODEL`, with no silent default and no
 `LLM_MODEL`-only path. A Pi provider key comes from that provider's environment
 (for example `OPENROUTER_API_KEY`).
 
-- **Blocks:** predictable cost and availability. The shared free pool returns 429s;
-  a gate outage leaves the story open and retries later, and a Pi provider outage
-  stops the slot fill and releases its holds.
+- **Blocks:** predictable cost and availability. There is no live-provider
+  contract test; a gate outage leaves the story open and retries later, and a Pi
+  provider outage stops the slot fill and releases its holds.
 - **Done means:** a paid first-party provider (or per-role providers) with a
   contract test, which is also when the deferred second-provider fallback becomes
   worth building.

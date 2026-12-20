@@ -186,6 +186,7 @@ h1 em{font-style:italic;color:var(--accent)}
     </div>
     <h1>How a story gets to <em>air.</em></h1>
     <p class="lede">Content is generated on demand, not pre-built around the clock or tied to a timetable. When the show needs more, it fills the next slot on the line-up: gather posts, comments, images, links and articles, group exact repeats and near-copies into stories by one shared pipeline, check each ready story once, choose what fits, then write, review and voice it. Grouping uses exact identity, near-duplicate fingerprints and image matching; there is no embedding stage or LLM judge in v1, and uncertain pairs stay separate. Version 1 has two kinds of slot: a call-in (Reddit only) and a news roundup (RSS feeds only). The pipeline is implemented in code (slices 0–3) and Tier 1 is migrated to those contracts against deterministic mocks; the local-feature slice regenerated the baseline migration and bumped the grouping-version assertion to `v4`; the full Tier 1 stack is green with that migration and the OCR-enabled runner image. The low-level design records the open locked TTS wiring and the limits of exact, perceptual-hash, local OCR-text (`tesseract` runtime) and local-feature (OpenCV.js ORB WASM, rotated/heavily cropped copies with bounded pixels/features/payload, ratio test both sides, deterministic similarity verification and 12-inlier floor) image matching. Stored image bytes reach vision-capable models. Click any box to read the fuller explanation in place.</p>
+    <p class="lede" role="note"><strong>Script contract v2 — 20 December 2026:</strong> the field reporter was removed from the MVP code in the accepted rework. It remains a v2 idea only. The writer and reviewer now use strict structured turns with delivery, issue-only review with three code-owned rounds, and a version-2 stored script.</p>
     <dl class="terms" aria-label="Key terms">
       <div><dt>Slot</dt><dd>One entry on the line-up: a piece of content to generate when the show needs it — e.g., a call-in.</dd></div>
       <div><dt>Kind</dt><dd>Call-in or news roundup — the two kinds of slot in version 1.</dd></div>
@@ -346,7 +347,7 @@ h1 em{font-style:italic;color:var(--accent)}
       <div class="slots-head">
         <span class="section-label">Kinds of slot</span>
         <h2 id="slots-title">Same flow, different job.</h2>
-        <p>Every slot has a kind. Version 1 has two fixed kinds: a call-in and a news roundup. The kind decides where material comes from, what counts as a good story, how many stories the picking step takes, and what the writer is asked to produce. It does not change how items are grouped: one shared pipeline groups similar items for both. A field-reporter piece is an optional extra inside a news roundup, not a third kind of slot.</p>
+        <p>Every slot has a kind. Version 1 has two fixed kinds: a call-in and a news roundup. The kind decides where material comes from, what counts as a good story, how many stories the picking step takes, and what the writer is asked to produce. It does not change how items are grouped: one shared pipeline groups similar items for both. A field-reporter piece was removed from the MVP code (it is a v2 idea only).</p>
       </div>
       <div class="slot-grid">
         <article class="slot-card">
@@ -364,19 +365,19 @@ h1 em{font-style:italic;color:var(--accent)}
         <article class="slot-card">
           <div class="slot-top"><span class="slot-no">KIND 02</span><span class="slot-tag">News roundup</span></div>
           <h3>News roundup</h3>
-          <p class="slot-tagline">Host Bob walks through a few of the day’s stories, with an optional short piece from a field reporter.</p>
+          <p class="slot-tagline">Host Bob walks through a few of the day’s stories, with field-reporter pieces deferred to v2 and not part of the MVP.</p>
           <dl class="slot-facts">
             <div><dt>Where from</dt><dd>RSS news feeds only. Every article keeps the publication’s name, headline, summary, publish time and link so it can be credited.</dd></div>
             <div><dt>Good if</dt><dd>Recent, important, clear, from a named publication, and safe to credit. Not a rumour, an old event or a duplicate.</dd></div>
-            <div><dt>How many</dt><dd>One or a few fresh RSS articles per news roundup slot — one is enough for a short roundup, and no stockpile is needed. One may be marked for a field reporter.</dd></div>
-            <div><dt>Written as</dt><dd>Host Bob introduces each story, credits where it came from and links them smoothly. An optional short field-reporter piece can sit inside the same script.</dd></div>
-            <div><dt>Voices</dt><dd>Bob, plus an occasional reporter voice from the approved set of guest voices, with an on-location effect — the same voice if the reporter returns.</dd></div>
+            <div><dt>How many</dt><dd>One or a few fresh RSS articles per news roundup slot — one is enough for a short roundup, and no stockpile is needed. Reporter selection is deferred to v2.</dd></div>
+            <div><dt>Written as</dt><dd>Host Bob introduces each story, credits where it came from and links them smoothly. Field-reporter pieces are deferred to v2.</dd></div>
+            <div><dt>Voices</dt><dd>Bob, using his own voice. Reporter voices are deferred to v2.</dd></div>
           </dl>
         </article>
         <article class="slot-card slot-card--insert">
-          <div class="slot-top"><span class="slot-no">EXTRA</span><span class="slot-tag">Inside news · optional</span></div>
-          <h3>Field reporter</h3>
-          <p class="slot-tagline">An occasional short piece from the scene. Not its own slot, and not a new host.</p>
+          <div class="slot-top"><span class="slot-no">EXTRA</span><span class="slot-tag">Inside news · v2</span></div>
+          <h3>Field reporter (v2 — deferred)</h3>
+          <p class="slot-tagline">Deferred to v2 and not part of the MVP. It was planned as a short piece inside a news roundup, not its own slot or a new host.</p>
           <dl class="slot-facts">
             <div><dt>Where</dt><dd>Inside a news roundup. A reporter piece is never a separate slot on the line-up.</dd></div>
             <div><dt>When</dt><dd>The picking step may mark one chosen story for a reporter if the news roundup slot allows it and the story has a strong scene, detail or quote.</dd></div>
@@ -390,7 +391,7 @@ h1 em{font-style:italic;color:var(--accent)}
       <div class="slots-meta">
         <div class="meta-note">
           <h4>Fixed for now</h4>
-          <p>Version 1 has two fixed kinds of slot, plus the optional reporter piece. For each slot you can choose where its material comes from and a few simple settings: focus, length, number of stories, and whether a reporter can appear. New kinds of slot and custom instructions are on hold until these two are working well.</p>
+          <p>Version 1 (the MVP) has two fixed kinds of slot. The optional field reporter is deferred to v2. For each slot you can choose where its material comes from and a few simple settings: focus, length and number of stories. New kinds of slot and custom instructions are on hold until these two are working well.</p>
         </div>
         <div class="meta-note">
           <h4>Outside this flow</h4>
@@ -410,8 +411,8 @@ h1 em{font-style:italic;color:var(--accent)}
   <p class="detail-lede">The line-up is the show’s plan for what to generate next: a list of slots. Each slot has a kind, a length and a job to do. The order of the slots is shuffled each time through the loop. It is not a timetable — slots have no fixed times, and the next one is filled only when the show needs more content.</p>
   <h3>How it works</h3>
   <ul class="how-list">
-    <li>Version 1 has two kinds of slot: a <strong>call-in</strong>, where one caller’s story starts a conversation with the hosts, and a <strong>news roundup</strong>, where the host walks through a few of the day’s stories. A field reporter is an optional extra inside a news roundup, not a third kind of slot.</li>
-    <li>For each slot you choose the basics: where its stories come from, how long it runs, how many stories it needs, and whether a reporter may appear.</li>
+    <li>Version 1 has two kinds of slot: a <strong>call-in</strong>, where one caller’s story starts a conversation with the hosts, and a <strong>news roundup</strong>, where the host walks through a few of the day’s stories. A field reporter was planned as an optional extra inside a news roundup but is deferred to v2 and is not part of the MVP.</li>
+    <li>For each slot you choose the basics: where its stories come from, how long it runs and how many stories it needs. Reporter settings are deferred to v2.</li>
     <li>The order of the slots is shuffled on every pass through the line-up, so the news roundup does not sit in the same place each time. Counts, lengths and breaks stay the same.</li>
     <li>Nothing is generated around the clock: the next slot is made only when the show needs it.</li>
     <li>You cannot write your own kind of slot in version 1. New kinds will be added carefully once these two are working well.</li>
@@ -419,7 +420,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
     <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Who hosts, which Reddit communities it draws from, and how long it runs.</p></div>
-    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Which RSS news feeds it draws from, how many articles to cover, and whether a field reporter can appear.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Which RSS news feeds it draws from and how many articles to cover. Reporter settings are deferred to v2.</p></div>
   </div>
   <p class="leaves"><strong>What it hands on:</strong> the next slot to fill — its kind, its sources, its voices and its limits.</p>
 </template>
@@ -484,7 +485,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>How it works</h3>
   <ul class="how-list">
     <li>Quick, deterministic checks come first: a usable link, fresh enough, substantial enough and the right item kinds. Only stories that pass reach the decision model.</li>
-    <li>The gate receives the full stored post or article text, every collected comment and stored images where its model accepts image input — never an excerpt, a top-comments subset or an AI-written digest. It returns a typed verdict, score, reason codes with a short reason and, for news, reporter suitability under the kind’s rubric.</li>
+    <li>The gate receives the full stored post or article text, every collected comment and stored images when it is explicitly configured with an allowed DeepSeek vision model — never an excerpt, a top-comments subset or an AI-written digest. It returns a typed good/bad verdict, score, the verdict’s reason codes and a short reason. There is no reporter suitability field.</li>
     <li>One answer is stored per material version. A story that grows is judged again only when it changes meaningfully or its answer is missing. A failed story is set aside with its reason; a provider or format outage backs off and retries without guessing.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
@@ -537,14 +538,14 @@ h1 em{font-style:italic;color:var(--accent)}
   <ul class="how-list">
     <li>It only considers stories that fit the slot: they must come from the sources chosen for that slot, be recent enough, and have not already gone out, been held for another slot, or been used too recently.</li>
     <li><strong>Call-in:</strong> it takes one story. Higher-scoring and fresher stories are more likely to be chosen, with some randomness so the show stays varied — or simply random when several good options are available. It also tries not to repeat the same source or theme in consecutive slots.</li>
-    <li><strong>News roundup:</strong> it takes the fresh RSS stories it needs for this roundup: one is enough, a few make it fuller. It may mark one story as suitable for the field reporter. Stories are ordered by simple rules: how recent they are, how well they scored, and how well they mix when several feeds are configured.</li>
+    <li><strong>News roundup:</strong> it takes the fresh RSS stories it needs for this roundup: one is enough, a few make it fuller. Reporter selection is deferred to v2. Stories are ordered by simple rules: how recent they are, how well they scored, and how well they mix when several feeds are configured.</li>
     <li>The chosen stories are held for this slot and marked as in use, so no other slot can pick them. No AI is called. If the script is later rejected, the next attempt can choose again without judging the stories a second time.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
     <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One approved story becomes one caller’s story. Choosing at random, with a nudge towards higher-scoring and fresher stories, keeps the show varied without AI.</p></div>
-    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>A few fresh RSS articles become one roundup, with an optional reporter piece. A mix of publications matters when several feeds are configured.</p></div>
-    <div class="slot-note"><span class="slot-pill report">Field reporter</span><p>Only when the news roundup slot allows it: one chosen story may be marked for a reporter if it has a strong scene, detail or quote to report from.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>A few fresh RSS articles become one roundup, with reporter pieces deferred to v2. A mix of publications matters when several feeds are configured.</p></div>
+    <div class="slot-note"><span class="slot-pill report">Field reporter</span><p>Deferred to v2 and not part of the MVP. It was planned only when the news roundup slot allowed it and one chosen story had a strong scene, detail or quote.</p></div>
   </div>
   <p class="leaves"><strong>What it hands on:</strong> the chosen stories, held for this slot, on their way to the writer.</p>
 </template>
@@ -555,15 +556,15 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>How it works</h3>
   <ul class="how-list">
     <li><strong>Call-in:</strong> the whole group becomes one believable caller and a natural back-and-forth. The caller’s situation is drawn from the whole group, not just the first post. Both hosts get a distinct angle, and the caller can push back.</li>
-    <li><strong>News roundup:</strong> the host introduces the selected stories and clearly says where each one came from. If a field reporter was picked, the host introduces them, they deliver a short piece, and the host picks the thread back up afterwards.</li>
+    <li><strong>News roundup:</strong> the host introduces the selected stories and clearly says where each one came from. Field-reporter pieces are deferred to v2.</li>
     <li><strong>Inputs stay whole.</strong> The writer gets the slot brief (kind, voices, length, focus), the continuity directive and the picked stories’ full stored text, every collected comment, link-snapshot text and image references; images reach a writer model that accepts them. It never sees rejected stories, excerpts, a selected top-comments subset or an AI-written summary. The agents have no tools, web, filesystem or database access, and no link is fetched live during writing.</li>
-    <li><strong>Review and rewrite.</strong> A hard validator checks structure, voices, length and handover first. The separate reviewer sees the slot brief, the same full material, the full script and its own earlier reviews, but not the writer’s hidden reasoning or outline. It returns a structured verdict, score and severity-tagged issues. Code sends blocking issues back to the writer, then validates and re-reviews.</li>
-    <li><strong>Stop rules.</strong> The loop stops when the reviewer is satisfied and validation passes, when progress stalls, or when the emergency budget is hit. A provider outage is retried as an outage; a script that ends without a satisfied review is rejected and never reaches audio. Two script rejections set the story aside without re-judging it.</li>
+    <li><strong>Review and rewrite.</strong> A hard validator checks structure, voices, length and handover first. The separate reviewer sees the slot brief, the same full material, the current script and its own earlier issues, but not the writer’s hidden reasoning or outline. It returns issues only, each marked hard blocker, should-fix or nitpick (with an optional suggestion/story id). Code sends hard or should-fix issues back to the writer, then validates and re-reviews; nitpicks alone can be returned as remaining issues.</li>
+    <li><strong>Stop rules.</strong> There are at most three review rounds. A final-round hard blocker rejects the script; otherwise it is accepted with any remaining issues. Hard validation gets at most two attempts per draft, and the token/time limits are 250,000 tokens and 10 minutes. Exceeding a limit or a provider/reviewer-format failure is a run error, not a script rejection. There is no score or stalled-progress rule. Two script rejections set the story aside without re-judging it.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
     <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Two hosts and one caller. The material is raw inspiration, not a script to read aloud; the hosts can pick up viewpoints from the comments without listing them.</p></div>
-    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Host Bob and the selected news stories, plus an optional field-reporter piece. Everything said is credited to where it came from, and no facts or quotes are invented.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Host Bob and the selected news stories. Field-reporter pieces are deferred to v2. Everything said is credited to where it came from, and no facts or quotes are invented.</p></div>
   </div>
   <p class="leaves"><strong>What it hands on:</strong> a finished, checked script with its voices and timing, plus the stories it was written from.</p>
 </template>
@@ -574,14 +575,14 @@ h1 em{font-style:italic;color:var(--accent)}
   <p class="detail-lede">This step turns the finished script into sound, using the voices already chosen for the show. The writer does not pick voices; each role in the script is matched to the right voice from the approved set.</p>
   <h3>How it works</h3>
   <ul class="how-list">
-    <li>Each role is matched to a voice. The regular hosts use their own established voices. Callers and field reporters use voices from a small, pre-approved set of guest voices, with a phone-line or on-location effect.</li>
-    <li><strong>Call-in:</strong> Nina and Sam host; one caller gets a guest voice with a phone-line treatment. <strong>News roundup:</strong> Bob hosts; an optional reporter gets a voice with an on-location treatment and keeps the same voice if they return.</li>
+    <li>Each role is matched to a voice. The regular hosts use their own established voices. Callers use voices from a small, pre-approved set of guest voices, with a phone-line effect. Reporter voices are deferred to v2.</li>
+    <li><strong>Call-in:</strong> Nina and Sam host; one caller gets a guest voice with a phone-line treatment. <strong>News roundup:</strong> Bob hosts; reporter voices are deferred to v2.</li>
     <li>The sound goes through the approved voice system and its automated quality checks, with a person listening as the final test. No new hosts, voices or voice systems are introduced here.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
     <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Nina and Sam use their own voices; the caller uses an approved guest voice with a phone-line effect. One caller voice per segment keeps the scene easy to follow.</p></div>
-    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Bob uses his own voice; a reporter uses an approved voice with an on-location effect. The reporter appears occasionally and keeps the same voice each time. Bob is always the host.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Bob uses his own voice. Reporter voices are deferred to v2. Bob is always the host.</p></div>
   </div>
   <p class="leaves"><strong>What it hands on:</strong> finished audio for the segment, ready for the queue.</p>
 </template>
@@ -598,7 +599,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
     <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One story is used up, and its material is held back for a 72-hour cooldown. A new angle on the same situation needs fresh material and must pass the quality check on its own.</p></div>
-    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>The selected stories are used up and each is marked as used. A reporter piece stays attached to the story it covered.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>The selected stories are used up and each is marked as used. Reporter pieces are deferred to v2.</p></div>
   </div>
   <p class="leaves"><strong>What it hands on:</strong> a finished segment and an up-to-date record of what has been used — the part this one-way diagram doesn’t show.</p>
 </template>

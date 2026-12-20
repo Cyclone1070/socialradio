@@ -61,8 +61,9 @@ stories are managed through the HTTP API below.
 A station needs rows in the music, break liner and jingle tables before it sounds like anything
 — with an empty library the queue still fills, but every filler points at the placeholder key
 `jingles/station-id.mp3`, which nothing uploads. `voice-service` still speaks with an
-`msedge-tts` placeholder mapping for the Nina/Sam/Bob/Caller/Reporter/Station roles; it is not
-wired to the locked Libra-TTS + OpenVoice V2 engine yet.
+`msedge-tts` placeholder engine over Libra base voice ids for Nina/Sam/Bob/Caller/Station; reporter voice is
+removed from the MVP code (v2 only). The placeholder is not wired to the locked
+Libra-TTS + OpenVoice V2 engine yet.
 
 ## HTTP surface
 
@@ -120,7 +121,7 @@ sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mo
 sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-`npm run gate` is green today: **124 suites / 1,251 tests** plus **CLI 7 suites / 43 tests**.
+`npm run gate` is green today: **129 suites / 1,264 tests** plus **CLI 7 suites / 43 tests**.
 It covers the content pipeline, story lifecycle, grouping, typed gate, Pi writer/reviewer loop,
 line-up and slot filling, script validation, voice casting contract and architecture guardrails.
 
@@ -170,7 +171,7 @@ known gaps, and a task → doc map.
 - [docs/script-format.md](docs/script-format.md) — cast, Pi writer/reviewer loop and validation
 - [docs/reddit.md](docs/reddit.md) — the fetcher contract, per-source comment order, embed flag, and one-fetcher rule
 - [docs/tts/README.md](docs/tts/README.md) — locked Libra-TTS + OpenVoice V2 pipeline; current state
-- [docs/tts/cast.md](docs/tts/cast.md) — Nina + Sam (talk show), Bob (news), field reporter and the derived caller pool
+- [docs/tts/cast.md](docs/tts/cast.md) — Nina + Sam (talk show), Bob (news), caller pool; reporter voices are v2 only (removed from the MVP code)
 - [docs/tts/pipeline.md](docs/tts/pipeline.md) — render, conversion, costs, and gaps
 - [docs/tts/quality-gates.md](docs/tts/quality-gates.md) — approved gates and how to run them
 - [docs/operations/scaling.md](docs/operations/scaling.md) — multi-instance safety, claims and deadlines

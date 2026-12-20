@@ -63,7 +63,7 @@ pipeline-worker (same app image, no HTTP port, poll-only)
    `content/types/content-item.types.ts` and `content/types/source.types.ts` are
    the content shapes; `story/types/story.types.ts` carries `StoryMaterial`
    and `SlotPick`; `script/types/script.types.ts` carries `ScriptRequest`,
-   `ScriptData` and `ScriptRejection`. Consumers import them along an allowed edge.
+   `Script`, `ScriptOutcome`, `ScriptRejection` and `ScriptRunError`. Consumers import them along an allowed edge.
 5. **Entities use scalar IDs across slices.**
    An entity never imports a peer slice's entity. Cross-slice references are
    `<name>Id: string`.

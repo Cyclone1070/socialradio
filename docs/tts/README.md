@@ -1,6 +1,8 @@
 # TTS: locked pipeline
 
-Last verified: **2026-12-18**. Status: **locked 2026-12-15** (the current voice-service mapping is a placeholder, not the locked engine).
+Last verified: **2026-12-20**. Status: **locked 2026-12-15** (the current voice-service mapping is a placeholder, not the locked engine).
+
+**MVP scope — 2026-12-20: the field reporter was removed from the MVP code in the script contract v2 rework.** It is a v2 idea only: no reporter field, speaker, voice map, pool or channel voice persistence exists.
 
 Late Line TTS is two models:
 
@@ -17,10 +19,10 @@ No other TTS model or paid API is in scope. External/web reference voices are no
 | Call-in co-host | **Sam** (Libra) | Libra direct |
 | News | **Bob** (Libra) | Libra direct |
 | Guest / caller | rotating derived pool | Libra source performance → OpenVoice target |
-| Field reporter | rotating derived pool; one voice per channel, persisted by the app | Libra source performance → OpenVoice target |
+| Field reporter — v2 only, removed from MVP code | not implemented | — |
 | Break-liner announcement | Station; not a host role | Current placeholder only; not part of the locked host cast |
 
-**Nina + Sam** host the call-in talk show; **Bob** reads the news. Hosts keep their base timbre so listeners can recognise them across episodes. Guests, callers and field reporters use a rotating pool derived from Libra's eight base voices; see [cast.md](cast.md) for the base-8 rule, rotation, and mic FX. The app persists the channel's reporter voice and receives rotating caller voice ids from the speech contract.
+**Nina + Sam** host the call-in talk show; **Bob** reads the news. Hosts keep their base timbre so listeners can recognise them across episodes. Guests and callers use a rotating pool derived from Libra's eight base voices; see [cast.md](cast.md) for the base-8 rule, rotation, and mic FX. The app receives rotating caller voice ids from the speech contract. Reporter continuity is deferred to v2.
 
 ## Pipeline
 
@@ -36,11 +38,11 @@ script line → Libra base render → terminal-frame repair
 
 ## Current state
 
-- The decision is locked and the base-8 samples + gate package exist. **`voice-service` still runs `msedge-tts`** and is not wired to this pipeline. Its placeholder role mapping covers Nina/Sam/Bob/Caller/Reporter/Station with placeholder caller/reporter pools (`voice-service/src/voices.ts`); the app-side cast passes and persists the reporter voice (`src/voice/audio.service.ts`, `src/channel/slot-filler.service.ts`).
+- The decision is locked and the base-8 samples + gate package exist. **`voice-service` still runs `msedge-tts`** and is not wired to this pipeline. Its placeholder role mapping covers Nina/Sam/Bob/Caller/Station with a placeholder caller pool (`voice-service/src/voices.ts`); no Reporter mapping, pool or app-side reporter voice persistence exists. Every accepted turn carries `delivery` (style and optional pace), and the voice service passes a validated `LibraSpeechRequest` with a deterministic seed to its synthesizer.
 - `tts/base-voices/`: eight Libra base samples, manifest, and a passing terminal-frame gate.
 - `tts/pipeline/`: Libra base sampler and the tested OpenVoice V2 runner.
 - `tts/quality/`: approved structural-v1 gate, Libra terminal-frame gate, echo/comb gate, and calibration evidence.
-- The derived guest/caller/reporter manifest and a multi-voice batch runner are the next build; the current msedge caller/reporter pools are placeholders, not the locked derived cast. See [cast.md](cast.md) and [pipeline.md](pipeline.md).
+- The derived guest/caller manifest (reporter voices are v2) and a multi-voice batch runner are the next build; the current msedge caller pool is a placeholder, not the locked derived cast. See [cast.md](cast.md) and [pipeline.md](pipeline.md).
 - `tts/auditions/vc-male-web/`: the approved 2026-12-15 reference-range audition. It used external targets, is historical evidence only, and is not production cast.
 
 The earlier model-selection docs (candidate lists, old cast, prototype, costs, and style research) were removed when the pipeline was locked.

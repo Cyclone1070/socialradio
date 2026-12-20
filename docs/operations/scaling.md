@@ -1,6 +1,6 @@
 # Running more than one app instance
 
-Last verified: **2026-12-18** (first audited 2026-10-01). Verdict: several app,
+Last verified: **2026-12-20** (first audited 2026-10-01). Verdict: several app,
 scrape-worker and pipeline-worker processes can run against the same database
 without corrupting channel, queue, source or story state. Paid work is serialized
 per channel (buffer fill, story preparation) and per RSS feed by database claims.
@@ -134,13 +134,13 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-18): 124 suites / 1,251 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-20): 129 suites / 1,264 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
   reuse and negative persistence, stored image extraction/loading, Pi and gate
-  image-message transport (OpenAI-compatible AI SDK for gate images, Pi content parts), story picker holds, RSS fetch claims, watchdog
+  image-message transport (official `@ai-sdk/deepseek` for gate images, Pi content parts), story picker holds, RSS fetch claims, watchdog
   filler, pipeline sweeps and the seed race.
-- **Tier 1 Docker is migrated to the current contracts (2026-12-18).** The nine black-box
+- **Tier 1 Docker is migrated to the current contracts (re-verified 2026-12-20).** The nine black-box
   suites and `deployment/mocks/` exercise the current line-up/story/Pi/RSS
   contracts against the real app, workers, database and storage. The two-instance
   harness in the test compose file (two app containers on one database) is part
@@ -149,8 +149,8 @@ doubles the rate the pacer exists to hold down.
   negatives, and writes fresh positive/negative outcomes; old or partial rows
   recompute, so bump `GROUPING_CONSTANTS.version` when matchers change. Tier 1
   seeds a stored PNG and asserts gate/writer/reviewer requests carry image parts;
-  `GATE_LLM_IMAGE_INPUT=true` confirms mock gate support and Pi capability comes
-  from builtin catalog metadata. Acceptance is against deterministic mocks only:
+  `GATE_LLM_IMAGE_INPUT=true` and the explicit allowlisted `GATE_LLM_VISION_MODEL`
+  cover the gate; Pi capability comes from builtin catalog metadata. Acceptance is against deterministic mocks only:
   voice replays a placeholder recording; the locked TTS wiring remains
   unimplemented. Exact, perceptual-hash, local OCR text and local-feature
   (OpenCV.js ORB WASM, nullable `post_media.local_features`, 0.75 both-direction
@@ -205,7 +205,7 @@ doubles the rate the pacer exists to hold down.
   `PI_WRITER_PROVIDER`, `PI_WRITER_MODEL`, `PI_REVIEWER_PROVIDER` and
   `PI_REVIEWER_MODEL` with **no silent default** (`resolvePiModelConfig`);
   missing settings throw a configuration error. Each slot script attempt is capped
-  at 3 reviewer verdicts, 250,000 tokens and 10 minutes, with 2 hard-validation
+  at 3 review rounds, 250,000 tokens and 10 minutes, with 2 hard-validation
   attempts (see [docs/script-format.md](../script-format.md)).
 - **Media and link fetch:** image downloads and link snapshots use the same
   safe-fetch envelope. Defaults are **15000 ms**, **2,000,000** decompressed bytes
