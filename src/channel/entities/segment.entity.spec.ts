@@ -4,6 +4,38 @@ import {
   JingleSegment,
   BreakLinerSegment,
 } from './segment.entity';
+import {
+  InvalidStoredScriptError,
+  encodeScript,
+} from '../../script/script-document';
+import type { Script } from '../../script/types/script.types';
+
+const sampleScript: Script = {
+  slotId: 'slot-1',
+  kind: 'call_in',
+  storyIds: ['story-1'],
+  outline:
+    '## STEP 1: OPEN\n## STEP 2: CALL\n## STEP 3: TALK\n## STEP 4: CLOSE',
+  turns: [
+    { speaker: 'Nina', text: 'Hello there.', delivery: { style: 'warm' } },
+    { speaker: 'Sam', text: 'Hi there.', delivery: { style: 'cheerful' } },
+    {
+      speaker: 'Caller',
+      text: 'This is my story.',
+      delivery: { style: 'tender' },
+    },
+    {
+      speaker: 'Nina',
+      text: 'Thanks for sharing.',
+      delivery: { style: 'calm' },
+    },
+    { speaker: 'Sam', text: 'Goodbye.', delivery: { style: 'serious' } },
+  ],
+};
+
+function storedScript() {
+  return encodeScript(sampleScript);
+}
 
 describe('Segment Entities Invariants & Encapsulation', () => {
   describe('Base Segment Invariants', () => {
@@ -120,24 +152,54 @@ describe('Segment Entities Invariants & Encapsulation', () => {
       }).toThrow('Invalid segment status');
     });
 
-    it('encapsulates script property and deeply freezes script turns', () => {
+    it('stores a versioned script document and returns a fresh decoded copy on every read', () => {
       const talk = new TalkSegment();
       expect(talk.script).toBeNull();
-      talk.script = [{ speaker: 'host', text: 'Welcome back' }];
-      expect(talk.script).toHaveLength(1);
-      expect(talk.script?.[0].text).toBe('Welcome back');
+      const document = storedScript();
+      talk.script = document;
+      expect(talk.script).toEqual(document);
+      expect(talk.script.version).toBe(2);
+      expect(talk.script.outline).toContain('STEP 1');
+      expect('outline' in talk).toBe(false);
+
+      talk.script.turns[0].text = 'Changed in the caller';
+      expect(talk.script.turns[0].text).toBe('Hello there.');
     });
 
-    it('validates script turns structure', () => {
+    it('refuses the old bare turn array and a malformed document at the setter boundary', () => {
       const talk = new TalkSegment();
       expect(() => {
-        // @ts-expect-error runtime invalid type
-        talk.script = 'not-an-array';
-      }).toThrow('script must be an array or null');
-
+        // @ts-expect-error old storage shape must not be accepted
+        talk.script = [{ speaker: 'Nina', text: 'Welcome back' }];
+      }).toThrow(InvalidStoredScriptError);
       expect(() => {
-        talk.script = [{ speaker: '  ', text: 'hello' }];
-      }).toThrow('Each script turn must have a non-empty speaker and text');
+        talk.script = {
+          ...storedScript(),
+          turns: storedScript().turns.filter(
+            (turn) => turn.speaker !== 'Caller',
+          ),
+        };
+      }).toThrow(InvalidStoredScriptError);
+      expect(() => {
+        talk.script = {
+          ...storedScript(),
+          turns: storedScript().turns.map((turn) => ({
+            speaker: turn.speaker,
+            text: turn.text,
+          })),
+        } as never;
+      }).toThrow(InvalidStoredScriptError);
+    });
+
+    it('throws at read time when a stored row is corrupt', () => {
+      const talk = new TalkSegment();
+      Object.assign(talk, {
+        _script: {
+          ...storedScript(),
+          turns: storedScript().turns.slice(0, 4),
+        },
+      });
+      expect(() => talk.script).toThrow(InvalidStoredScriptError);
     });
   });
 
@@ -172,21 +234,5 @@ describe('BreakLinerSegment', () => {
     expect(() => {
       segment.durationSeconds = 0;
     }).toThrow('durationSeconds must be > 0 and <= 7200');
-  });
-});
-
-describe('TalkSegment outline', () => {
-  it('keeps the outline the conversation was written from, and treats blank as absent', () => {
-    const segment = new TalkSegment(undefined, 'ready');
-    expect(segment.outline).toBeNull();
-
-    segment.outline = '  ## STEP 1: COLD OPEN  ';
-    expect(segment.outline).toBe('## STEP 1: COLD OPEN');
-
-    segment.outline = '   ';
-    expect(segment.outline).toBeNull();
-
-    segment.outline = null;
-    expect(segment.outline).toBeNull();
   });
 });

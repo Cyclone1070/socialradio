@@ -8,10 +8,12 @@ import type {
   StoryMaterial,
 } from '../story/types/story.types';
 import type {
-  ScriptData,
+  Script,
   ScriptOutcome,
   ScriptRequest,
+  ScriptTurn,
 } from '../script/types/script.types';
+import { encodeScript } from '../script/script-document';
 import type { TalkData } from '../voice/types/audio.types';
 import { ContentContract } from '../content/content.contract';
 import type { LineupSlotDto } from './dto/lineup-response.dto';
@@ -29,7 +31,6 @@ function makeSlot(overrides: Partial<LineupSlotDto> = {}): LineupSlotDto {
     durationSeconds: 900,
     storyCount: 1,
     focus: null,
-    allowFieldReporter: false,
     maxItemsPerSource: null,
     sources: [{ kind: 'reddit', id: 'sub-1' }],
     ...overrides,
@@ -50,14 +51,54 @@ function makeStory(
   };
 }
 
-function makeScript(overrides: Partial<ScriptData> = {}): ScriptData {
+const VALID_CALL_IN_TURNS: ScriptTurn[] = [
+  { speaker: 'Nina', text: 'Hello there.', delivery: { style: 'warm' } },
+  { speaker: 'Sam', text: 'Hi there.', delivery: { style: 'cheerful' } },
+  {
+    speaker: 'Caller',
+    text: 'This is my story.',
+    delivery: { style: 'tender' },
+  },
+  { speaker: 'Nina', text: 'Thanks for sharing.', delivery: { style: 'calm' } },
+  { speaker: 'Sam', text: 'Goodbye.', delivery: { style: 'serious' } },
+];
+
+const VALID_NEWS_TURNS: ScriptTurn[] = Array.from({ length: 5 }, () => ({
+  speaker: 'Bob' as const,
+  text: 'A short news line for the stored document.',
+  delivery: { style: 'documentary' as const },
+}));
+
+const VALID_OUTLINE =
+  '## STEP 1: OPEN\n## STEP 2: CALL\n## STEP 3: TALK\n## STEP 4: CLOSE';
+
+interface ScriptOverrides {
+  slotId?: string;
+  kind?: 'call_in' | 'news_roundup';
+  storyIds?: string[];
+  outline?: string | null;
+  turns?: ScriptTurn[];
+}
+
+function makeScript(overrides: ScriptOverrides = {}): Script {
+  const kind = overrides.kind ?? 'call_in';
+  const common = {
+    slotId: overrides.slotId ?? 'slot-1',
+    storyIds: overrides.storyIds ?? ['story-1'],
+  };
+  if (kind === 'news_roundup') {
+    return {
+      ...common,
+      kind,
+      outline: null,
+      turns: overrides.turns ?? VALID_NEWS_TURNS,
+    };
+  }
   return {
-    slotId: 'slot-1',
-    kind: 'call_in',
-    storyIds: ['story-1'],
-    turns: [{ speaker: 'Nina', text: 'Hello there.' }],
-    outline: 'OUTLINE',
-    ...overrides,
+    ...common,
+    kind,
+    outline: overrides.outline ?? VALID_OUTLINE,
+    turns: overrides.turns ?? VALID_CALL_IN_TURNS,
   };
 }
 
@@ -147,6 +188,7 @@ describe('SlotFillerService', () => {
     });
     scriptContract.writeScript.mockResolvedValue({
       kind: 'ready',
+      remainingIssues: [],
       script: makeScript(),
     });
 
@@ -168,7 +210,6 @@ describe('SlotFillerService', () => {
       kind: slot.kind,
       storyCount: slot.storyCount,
       maxItemsPerSource: slot.maxItemsPerSource,
-      allowFieldReporter: slot.allowFieldReporter,
       sources: slot.sources,
     };
   }
@@ -216,7 +257,6 @@ describe('SlotFillerService', () => {
         position: 2,
         kind: 'news_roundup',
         storyCount: 2,
-        allowFieldReporter: true,
         sources: [
           { kind: 'rss', id: 'feed-1' },
           { kind: 'rss', id: 'feed-2' },
@@ -255,6 +295,7 @@ describe('SlotFillerService', () => {
         (request: ScriptRequest): Promise<ScriptOutcome> =>
           Promise.resolve({
             kind: 'ready',
+            remainingIssues: [],
             script: makeScript({
               slotId: request.slot.id,
               kind: request.slot.kind,
@@ -313,10 +354,12 @@ describe('SlotFillerService', () => {
       scriptContract.writeScript
         .mockResolvedValueOnce({
           kind: 'ready',
+          remainingIssues: [],
           script: makeScript(),
         })
         .mockResolvedValueOnce({
           kind: 'ready',
+          remainingIssues: [],
           script: makeScript({ storyIds: ['story-2'] }),
         });
 
@@ -349,7 +392,6 @@ describe('SlotFillerService', () => {
         durationSeconds: 870,
         storyCount: 1,
         focus: 'work culture',
-        allowFieldReporter: false,
         maxItemsPerSource: null,
         sources: [
           { kind: 'reddit', id: 'sub-1' },
@@ -362,12 +404,12 @@ describe('SlotFillerService', () => {
         slotId: 'slot-1',
         kind: 'call_in',
         storyIds: ['story-1'],
-        outline: '## STEP 1',
-        turns: [{ speaker: 'Nina', text: 'Welcome.' }],
+        outline: VALID_OUTLINE,
       });
       storyContract.pickForSlot.mockResolvedValue({ stories: [story] });
       scriptContract.writeScript.mockResolvedValue({
         kind: 'ready',
+        remainingIssues: [],
         script,
       });
       voiceContract.synthesizeScript.mockResolvedValue(
@@ -390,19 +432,15 @@ describe('SlotFillerService', () => {
           kind: 'call_in',
           durationSeconds: 870,
           focus: 'work culture',
-          allowFieldReporter: false,
         },
         stories: [story],
         continuityDirective: expect.stringContaining(
           'first conversation',
         ) as string,
       });
-      const firstCall = scriptContract.writeScript.mock.calls[0] as unknown[];
-      expect(firstCall[0]).not.toHaveProperty('reporterStoryId');
       expect(voiceContract.synthesizeScript).toHaveBeenCalledWith(
         script,
         expect.stringMatching(/^audio\/talk-[A-Za-z0-9-]+\.mp3$/),
-        { reporterVoiceId: null },
       );
       expect(result.specs).toEqual([
         {
@@ -413,8 +451,7 @@ describe('SlotFillerService', () => {
           storyIds: ['story-1'],
           audioUrl: 'audio/talk-custom.mp3',
           durationSeconds: 870,
-          script: script.turns,
-          outline: '## STEP 1',
+          script: encodeScript(script),
         },
       ]);
       expect(storyContract.releaseHolds).not.toHaveBeenCalled();
@@ -432,7 +469,7 @@ describe('SlotFillerService', () => {
       expect(request.slot).not.toHaveProperty('focus');
     });
 
-    it('maps a news slot with multiple stories, the reporter story and the field-reporter flag', async () => {
+    it('maps a news slot with multiple stories', async () => {
       const slot = makeSlot({
         id: 'slot-2',
         position: 2,
@@ -440,7 +477,6 @@ describe('SlotFillerService', () => {
         durationSeconds: 1200,
         storyCount: 2,
         focus: 'local politics',
-        allowFieldReporter: true,
         maxItemsPerSource: 1,
         sources: [
           { kind: 'rss', id: 'feed-1' },
@@ -454,14 +490,13 @@ describe('SlotFillerService', () => {
         slotId: 'slot-2',
         kind: 'news_roundup',
         storyIds: ['story-1', 'story-2'],
-        reporterStoryId: 'story-2',
       });
       storyContract.pickForSlot.mockResolvedValue({
         stories: [first, second],
-        reporterStoryId: 'story-2',
       });
       scriptContract.writeScript.mockResolvedValue({
         kind: 'ready',
+        remainingIssues: [],
         script,
       });
 
@@ -478,10 +513,8 @@ describe('SlotFillerService', () => {
           kind: 'news_roundup',
           durationSeconds: 1200,
           focus: 'local politics',
-          allowFieldReporter: true,
         },
         stories: [first, second],
-        reporterStoryId: 'story-2',
         continuityDirective: expect.stringContaining(
           'first conversation',
         ) as string,
@@ -492,109 +525,7 @@ describe('SlotFillerService', () => {
         slotKind: 'news_roundup',
         slotPosition: 2,
         storyIds: ['story-1', 'story-2'],
-        reporterStoryId: 'story-2',
       });
-    });
-
-    it('passes an existing reporter voice to synthesis and persists a returned one guarded by the claim', async () => {
-      lineup.nextSlot.mockResolvedValue(makeNextSlot(makeSlot(), null));
-      const script = makeScript({ reporterStoryId: undefined });
-      scriptContract.writeScript.mockResolvedValue({
-        kind: 'ready',
-        script,
-      });
-      voiceContract.synthesizeScript.mockResolvedValue(
-        makeTalkData({ reporterVoiceId: 'reporter-voice-1' }),
-      );
-
-      await service.fillBlock('chan-1', lease);
-
-      expect(voiceContract.synthesizeScript).toHaveBeenCalledWith(
-        script,
-        expect.any(String),
-        { reporterVoiceId: null },
-      );
-      expect(channelRepo.nativeUpdate).toHaveBeenCalledWith(
-        {
-          id: 'chan-1',
-          bufferClaimId: 'tok-1',
-          reporterVoiceId: null,
-        },
-        { reporterVoiceId: 'reporter-voice-1' },
-      );
-    });
-
-    it('uses the stored reporter voice and does not try to persist another', async () => {
-      channel.reporterVoiceId = 'existing-voice';
-      lineup.nextSlot.mockResolvedValue(makeNextSlot(makeSlot(), null));
-      voiceContract.synthesizeScript.mockResolvedValue(
-        makeTalkData({ reporterVoiceId: 'other-voice' }),
-      );
-
-      await service.fillBlock('chan-1', lease);
-
-      expect(voiceContract.synthesizeScript).toHaveBeenCalledWith(
-        expect.any(Object),
-        expect.any(String),
-        { reporterVoiceId: 'existing-voice' },
-      );
-      expect(channelRepo.nativeUpdate).not.toHaveBeenCalledWith(
-        expect.objectContaining({ reporterVoiceId: null }),
-        expect.anything(),
-      );
-    });
-
-    it('passes a reporter voice returned in the first slot to the second slot in the block', async () => {
-      const first = makeSlot({ id: 'slot-1', position: 1, kind: 'call_in' });
-      const second = makeSlot({
-        id: 'slot-2',
-        position: 2,
-        kind: 'news_roundup',
-        storyCount: 1,
-        allowFieldReporter: true,
-        sources: [{ kind: 'rss', id: 'feed-1' }],
-      });
-      lineup.nextSlot
-        .mockResolvedValueOnce(makeNextSlot(first, 2, [1, 2]))
-        .mockResolvedValueOnce(makeNextSlot(second, null, [1, 2]));
-      storyContract.pickForSlot
-        .mockResolvedValueOnce({ stories: [makeStory('story-1')] })
-        .mockResolvedValueOnce({ stories: [makeStory('story-2')] });
-      scriptContract.writeScript
-        .mockResolvedValueOnce({
-          kind: 'ready',
-          script: makeScript(),
-        })
-        .mockResolvedValueOnce({
-          kind: 'ready',
-          script: makeScript({
-            slotId: 'slot-2',
-            kind: 'news_roundup',
-            storyIds: ['story-2'],
-          }),
-        });
-      voiceContract.synthesizeScript
-        .mockResolvedValueOnce(
-          makeTalkData({ reporterVoiceId: 'reporter-voice-1' }),
-        )
-        .mockResolvedValueOnce(makeTalkData());
-
-      const result = await service.fillBlock('chan-1', lease);
-
-      expect(result.specs).toHaveLength(2);
-      expect(voiceContract.synthesizeScript).toHaveBeenNthCalledWith(
-        1,
-        expect.any(Object),
-        expect.any(String),
-        { reporterVoiceId: null },
-      );
-      expect(voiceContract.synthesizeScript).toHaveBeenNthCalledWith(
-        2,
-        expect.any(Object),
-        expect.any(String),
-        { reporterVoiceId: 'reporter-voice-1' },
-      );
-      expect(channelRepo.nativeUpdate).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -674,6 +605,7 @@ describe('SlotFillerService', () => {
         .mockResolvedValueOnce({
           kind: 'rejected',
           rejection: {
+            cause: 'hard_validation',
             reason: 'missing STEP 4',
             slotId: 'slot-1',
             storyIds: ['story-1'],
@@ -681,6 +613,7 @@ describe('SlotFillerService', () => {
         })
         .mockResolvedValueOnce({
           kind: 'ready',
+          remainingIssues: [],
           script: makeScript({ storyIds: ['story-2'] }),
         });
 
@@ -704,7 +637,6 @@ describe('SlotFillerService', () => {
         position: 1,
         kind: 'news_roundup',
         storyCount: 2,
-        allowFieldReporter: true,
         sources: [{ kind: 'rss', id: 'feed-1' }],
       });
       lineup.nextSlot.mockResolvedValue(makeNextSlot(news, null));
@@ -714,13 +646,13 @@ describe('SlotFillerService', () => {
             makeStory('story-1', { kind: 'news_roundup' }),
             makeStory('story-2', { kind: 'news_roundup' }),
           ],
-          reporterStoryId: 'story-2',
         })
         .mockResolvedValueOnce({ stories: [] });
       scriptContract.writeScript.mockResolvedValue({
         kind: 'rejected',
         rejection: {
-          reason: 'bad reporter line',
+          cause: 'hard_validation',
+          reason: 'bad line',
           slotId: 'slot-1',
           storyIds: ['story-1', 'story-2'],
           storyId: 'story-1',
@@ -756,6 +688,7 @@ describe('SlotFillerService', () => {
           Promise.resolve({
             kind: 'rejected',
             rejection: {
+              cause: 'hard_validation',
               reason: 'still bad',
               slotId: request.slot.id,
               storyIds: request.stories.map((item) => item.id),
@@ -781,6 +714,7 @@ describe('SlotFillerService', () => {
       scriptContract.writeScript.mockResolvedValue({
         kind: 'rejected',
         rejection: {
+          cause: 'hard_validation',
           reason: 'bad',
           slotId: 'slot-1',
           storyIds: ['story-1'],
@@ -807,6 +741,7 @@ describe('SlotFillerService', () => {
       scriptContract.writeScript.mockResolvedValue({
         kind: 'rejected',
         rejection: {
+          cause: 'hard_validation',
           reason: 'bad',
           slotId: 'slot-1',
           storyIds: ['story-1'],
@@ -890,6 +825,7 @@ describe('SlotFillerService', () => {
         (request: ScriptRequest): Promise<ScriptOutcome> =>
           Promise.resolve({
             kind: 'ready',
+            remainingIssues: [],
             script: makeScript({
               slotId: request.slot.id,
               storyIds: request.stories.map((item) => item.id),
@@ -932,7 +868,9 @@ describe('SlotFillerService', () => {
     it('picks up the thread of the last talk segment outline', async () => {
       segmentRepo.findOne.mockResolvedValue({
         type: 'talk',
-        outline: '## STEP 4: VERDICT',
+        script: encodeScript(
+          makeScript({ outline: '## STEP 4: VERDICT\n' + VALID_OUTLINE }),
+        ),
       });
       lineup.nextSlot.mockResolvedValue(makeNextSlot(makeSlot(), null));
 
@@ -959,14 +897,16 @@ describe('SlotFillerService', () => {
       scriptContract.writeScript
         .mockResolvedValueOnce({
           kind: 'ready',
-          script: makeScript({ outline: '## FIRST OUTLINE' }),
+          remainingIssues: [],
+          script: makeScript({ outline: '## FIRST OUTLINE\n' + VALID_OUTLINE }),
         })
         .mockResolvedValueOnce({
           kind: 'ready',
+          remainingIssues: [],
           script: makeScript({
             slotId: 'slot-2',
             storyIds: ['story-2'],
-            outline: '## SECOND OUTLINE',
+            outline: '## SECOND OUTLINE\n' + VALID_OUTLINE,
           }),
         });
 
@@ -984,7 +924,7 @@ describe('SlotFillerService', () => {
     });
 
     it('welcomes listeners back after a non-talk segment', async () => {
-      segmentRepo.findOne.mockResolvedValue({ type: 'music', outline: null });
+      segmentRepo.findOne.mockResolvedValue({ type: 'music', script: null });
       lineup.nextSlot.mockResolvedValue(makeNextSlot(makeSlot(), null));
 
       await service.fillBlock('chan-1', lease);

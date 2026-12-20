@@ -72,7 +72,6 @@ interface SlotInfo {
   maxWords: number;
   continuityKind:
     'open-the-show' | 'welcome-back' | 'pick-up-the-thread' | undefined;
-  reporterRequired: boolean;
   credits: string[];
   titles: string[];
 }
@@ -180,23 +179,22 @@ const classifyRequest = (messages: ChatMessage[]): RequestKind => {
   const system = systemText(messages);
   const user = lastUserText(messages);
   if (
-    system.includes('SocialRadio story quality gate') ||
+    system.includes('Social Radio story gate') ||
     user.includes('Judge the complete stored material for exactly one story')
   ) {
     return 'gate';
   }
   if (
-    system.includes('independent script reviewer') ||
+    system.includes('Social Radio script reviewer') ||
     user.includes('=== SCRIPT TO REVIEW ===')
   ) {
     return 'reviewer';
   }
   if (
-    system.includes('script writer for Social Radio') ||
+    system.includes('Social Radio script writer') ||
     user.includes('=== SLOT BRIEF ===') ||
     user.includes('=== CALL-IN OUTLINE TASK ===') ||
-    user.includes('=== NEWS ROUNDUP SCRIPT TASK ===') ||
-    user.includes('=== SCRIPT REWRITE TASK ===')
+    user.includes('=== SCRIPT WRITING TASK ===')
   ) {
     return 'writer';
   }
@@ -226,7 +224,6 @@ const gateDecision = (
         ? ['rumour', 'unclear']
         : ['thin_material', 'unclear'],
       reason: 'The stored material is too thin or unclear to carry a segment.',
-      reporterSuitable: false,
     });
   }
   if (isNews) {
@@ -239,11 +236,9 @@ const gateDecision = (
         'clear',
         'named_publication',
         'safe_to_credit',
-        'strong_reporter_scene',
       ],
       reason:
-        'The stored reporting is recent, clear, credited to a named publication and has a concrete scene.',
-      reporterSuitable: true,
+        'The stored reporting is recent, clear and credited to a named publication.',
     });
   }
   return JSON.stringify({
@@ -257,7 +252,6 @@ const gateDecision = (
     ],
     reason:
       'The stored thread has clear stakes, a concrete dilemma and enough detail for a caller to carry.',
-    reporterSuitable: false,
   });
 };
 
@@ -310,14 +304,6 @@ const parseSlot = (user: string, system: string): SlotInfo => {
       ? rawContinuityKind
       : undefined;
 
-  const reporterStory = /^Reporter story: (.+)$/m.exec(user)?.[1]?.trim();
-  const reporterAllowed = /^field reporter allowed: yes\s*$/m.test(user);
-  const reporterRequired =
-    reporterAllowed &&
-    reporterStory !== undefined &&
-    reporterStory.length > 0 &&
-    reporterStory !== '(none)';
-
   const credits: string[] = [];
   const titles: string[] = [];
   const storyPieces = user.split(/^=== STORY /m).slice(1);
@@ -340,7 +326,6 @@ const parseSlot = (user: string, system: string): SlotInfo => {
     minWords,
     maxWords,
     continuityKind,
-    reporterRequired,
     credits,
     titles,
   };
@@ -483,18 +468,10 @@ const buildDialogue = (
       },
     ];
     fitWordBudget(turns, slot);
-    return turns;
+    return turns.map((turn) => ({ ...turn, delivery: { style: 'warm' } }));
   }
 
   const credits = slot.credits.length > 0 ? slot.credits : ['our news desk'];
-  const reporterLine = slot.reporterRequired
-    ? [
-        {
-          speaker: 'Reporter',
-          text: `I have been following this story for ${credits[0]}, and the scene is moving quickly.`,
-        },
-      ]
-    : [];
   const turns = [
     {
       speaker: 'Bob',
@@ -504,7 +481,6 @@ const buildDialogue = (
       speaker: 'Bob',
       text: `We begin with reporting from ${credits.join(', ')}.`,
     },
-    ...reporterLine,
     {
       speaker: 'Bob',
       text: 'The report gives us a clear picture of what changed and why it matters today.',
@@ -513,21 +489,13 @@ const buildDialogue = (
       speaker: 'Bob',
       text: 'The wider context matters too, so let us look at what happens next.',
     },
-    ...(slot.reporterRequired
-      ? [
-          {
-            speaker: 'Reporter',
-            text: 'People I spoke with say the next few days will be important for everyone affected.',
-          },
-        ]
-      : []),
     {
       speaker: 'Bob',
       text: 'Thank you for listening, and we will see you next time.',
     },
   ];
   fitWordBudget(turns, slot);
-  return turns;
+  return turns.map((turn) => ({ ...turn, delivery: { style: 'warm' } }));
 };
 
 const writerContent = (
@@ -536,10 +504,7 @@ const writerContent = (
 ): { status: number; content?: string } => {
   const slot = parseSlot(user, system);
   const isOutline = user.includes('=== CALL-IN OUTLINE TASK ===');
-  const isDialogue =
-    user.includes('=== CALL-IN DIALOGUE TASK ===') ||
-    user.includes('=== NEWS ROUNDUP SCRIPT TASK ===') ||
-    user.includes('=== SCRIPT REWRITE TASK ===');
+  const isDialogue = user.includes('=== SCRIPT WRITING TASK ===');
   let mode: 'normal' | 'contradict' | 'invalid' | 'error' =
     writerMode === 'contradict' ||
     writerMode === 'invalid' ||
@@ -563,7 +528,10 @@ const writerContent = (
     return { status: 200, content: 'I cannot write that script right now.' };
   }
   if (isOutline) {
-    return { status: 200, content: buildOutline(slot) };
+    return {
+      status: 200,
+      content: JSON.stringify({ outline: buildOutline(slot) }),
+    };
   }
   return {
     status: 200,
@@ -587,11 +555,9 @@ const activeReviewerMode = ():
 
 const reviewNeedsRevision = (): string =>
   JSON.stringify({
-    verdict: 'needs_revision',
-    score: 62,
     issues: [
       {
-        severity: 'blocking',
+        severity: 'should_fix',
         issue:
           'The script should name the credited publication more clearly in the opening turns.',
         suggestion:
@@ -616,8 +582,22 @@ const reviewerContent = (
   }
   return {
     status: 200,
-    content: JSON.stringify({ verdict: 'satisfied', score: 92, issues: [] }),
+    content: JSON.stringify({ issues: [] }),
   };
+};
+
+const requestedToolName = (
+  raw: Record<string, unknown>,
+): string | undefined => {
+  if (!Array.isArray(raw.tools)) return undefined;
+  for (const entry of raw.tools) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const fn = (entry as { function?: unknown }).function;
+    if (typeof fn !== 'object' || fn === null) continue;
+    const name = (fn as { name?: unknown }).name;
+    if (typeof name === 'string' && name.length > 0) return name;
+  }
+  return undefined;
 };
 
 const sendCompletion = (
@@ -625,6 +605,7 @@ const sendCompletion = (
   model: string,
   stream: boolean,
   content: string,
+  toolName?: string,
 ): void => {
   const id = `mock-completion-${Date.now()}`;
   const created = Math.floor(Date.now() / 1000);
@@ -638,8 +619,20 @@ const sendCompletion = (
       choices: [
         {
           index: 0,
-          finish_reason: 'stop',
-          message: { role: 'assistant', content },
+          finish_reason: toolName ? 'tool_calls' : 'stop',
+          message: toolName
+            ? {
+                role: 'assistant',
+                content: null,
+                tool_calls: [
+                  {
+                    id: `mock-call-${Date.now()}`,
+                    type: 'function',
+                    function: { name: toolName, arguments: content },
+                  },
+                ],
+              }
+            : { role: 'assistant', content },
         },
       ],
       usage,
@@ -659,23 +652,44 @@ const sendCompletion = (
       `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices, ...extra })}\n\n`,
     );
   };
-  if (content.length > 0) {
-    const size = Math.max(1, Math.ceil(content.length / 3));
-    for (let offset = 0; offset < content.length; offset += size) {
-      const piece = content.slice(offset, offset + size);
-      chunk([
-        {
-          index: 0,
-          delta: {
-            role: offset === 0 ? 'assistant' : undefined,
-            content: piece,
-          },
-          finish_reason: null,
+  if (toolName) {
+    chunk([
+      {
+        index: 0,
+        delta: {
+          role: 'assistant',
+          tool_calls: [
+            {
+              index: 0,
+              id: `mock-call-${Date.now()}`,
+              type: 'function',
+              function: { name: toolName, arguments: content },
+            },
+          ],
         },
-      ]);
+        finish_reason: null,
+      },
+    ]);
+    chunk([{ index: 0, delta: {}, finish_reason: 'tool_calls' }]);
+  } else {
+    if (content.length > 0) {
+      const size = Math.max(1, Math.ceil(content.length / 3));
+      for (let offset = 0; offset < content.length; offset += size) {
+        const piece = content.slice(offset, offset + size);
+        chunk([
+          {
+            index: 0,
+            delta: {
+              role: offset === 0 ? 'assistant' : undefined,
+              content: piece,
+            },
+            finish_reason: null,
+          },
+        ]);
+      }
     }
+    chunk([{ index: 0, delta: {}, finish_reason: 'stop' }]);
   }
-  chunk([{ index: 0, delta: {}, finish_reason: 'stop' }]);
   chunk([], { usage });
   res.write('data: [DONE]\n\n');
   res.end();
@@ -815,6 +829,7 @@ createServer((req, res) => {
     const messages = normalizeMessages(raw.messages);
     const model = typeof raw.model === 'string' ? raw.model : DEFAULT_MODEL;
     const stream = raw.stream === true;
+    const toolName = requestedToolName(raw);
     const kind = classifyRequest(messages);
     const user = lastUserText(messages);
     const system = systemText(messages);
@@ -853,7 +868,7 @@ createServer((req, res) => {
           },
         });
       }
-      return sendCompletion(res, model, stream, result.content);
+      return sendCompletion(res, model, stream, result.content, toolName);
     }
 
     if (kind === 'reviewer') {
@@ -869,7 +884,7 @@ createServer((req, res) => {
           },
         });
       }
-      return sendCompletion(res, model, stream, result.content);
+      return sendCompletion(res, model, stream, result.content, toolName);
     }
 
     return json(res, 400, {

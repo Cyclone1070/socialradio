@@ -86,36 +86,41 @@ const request: ScriptRequest = {
     kind: 'call_in',
     durationSeconds: 60,
     focus: 'Rent fairness',
-    allowFieldReporter: false,
   },
   stories: [story],
   continuityDirective: '[welcome-back] Continue naturally after the break.',
 };
 
 const turns: ScriptTurn[] = [
-  { speaker: 'Nina', text: 'Welcome back to the rent conversation.' },
-  { speaker: 'Sam', text: 'The lease says fifty fifty.' },
+  {
+    speaker: 'Nina',
+    text: 'Welcome back to the rent conversation.',
+    delivery: { style: 'warm' },
+  },
+  {
+    speaker: 'Sam',
+    text: 'The lease says fifty fifty.',
+    delivery: { style: 'serious' },
+  },
 ];
 
 describe('reviewer prompts', () => {
-  it('keeps a fixed system prompt that forbids tools and fixes the output schema', () => {
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('no tools');
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('satisfied');
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('needs_revision');
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('blocking');
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('non_blocking');
-    expect(REVIEWER_PROMPT_VERSION).toBe('reviewer-v1');
+  it('uses the agreed issues-only reviewer system prompt and a bumped version', () => {
+    expect(REVIEWER_SYSTEM_PROMPT).toContain('Report every issue you find.');
+    expect(REVIEWER_SYSTEM_PROMPT).toContain('hard_blocker:');
+    expect(REVIEWER_SYSTEM_PROMPT).toContain('should_fix:');
+    expect(REVIEWER_SYSTEM_PROMPT).toContain('nitpick:');
+    expect(REVIEWER_SYSTEM_PROMPT).not.toContain('satisfied');
+    expect(REVIEWER_SYSTEM_PROMPT).not.toContain('"issues"');
+    expect(REVIEWER_PROMPT_VERSION).toContain('v2');
   });
 
-  it('includes slot brief, complete material, full script and prior reviews', () => {
+  it('includes slot brief, complete material, readable script with delivery and prior findings', () => {
     const priorReview = {
-      verdict: 'needs_revision' as const,
-      score: 40,
       issues: [
-        { severity: 'blocking' as const, issue: 'Prior blocking issue.' },
+        { severity: 'hard_blocker' as const, issue: 'Prior blocking issue.' },
       ],
     };
-
     const prompt = buildReviewPrompt(request, turns, [priorReview]);
 
     expect(prompt).toContain('call_in');
@@ -131,18 +136,19 @@ describe('reviewer prompts', () => {
     expect(prompt).toContain('Full link snapshot text the reviewer must see.');
     expect(prompt).toContain('media/a.jpg');
     expect(prompt).toContain('media/link.jpg');
-    expect(prompt).toContain('Nina: Welcome back to the rent conversation.');
-    expect(prompt).toContain('Sam: The lease says fifty fifty.');
+    expect(prompt).toContain(
+      'Nina (style warm): Welcome back to the rent conversation.',
+    );
+    expect(prompt).toContain(
+      'Sam (style serious): The lease says fifty fifty.',
+    );
     expect(prompt).toContain('Prior blocking issue.');
+    expect(prompt).toContain('same standard every round');
   });
 
-  it('does not include writer outline, hidden reasoning or story/gate/match scores', () => {
+  it('does not include writer outline, hidden reasoning, gate scores or review JSON', () => {
     const prompt = buildReviewPrompt(request, turns, [
-      {
-        verdict: 'needs_revision',
-        score: 40,
-        issues: [{ severity: 'blocking', issue: 'Fix it.' }],
-      },
+      { issues: [{ severity: 'nitpick', issue: 'Fix it.' }] },
     ]);
 
     expect(prompt).not.toContain('STEP 1');
@@ -150,7 +156,8 @@ describe('reviewer prompts', () => {
     expect(prompt).not.toContain('HIDDEN_REASONING');
     expect(prompt).not.toMatch(/quality[_ ]?score/i);
     expect(prompt).not.toMatch(/gate[_ ]?(score|reason)/i);
-    expect(prompt).not.toContain('"score":84');
+    expect(prompt).not.toContain('"verdict"');
+    expect(prompt).not.toContain('"score"');
   });
 
   it('says when there are no prior reviews', () => {

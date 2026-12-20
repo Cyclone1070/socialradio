@@ -1,8 +1,10 @@
 import type { ConfigService } from '@nestjs/config';
+import { z } from 'zod';
 import type {
-  PiAgentReply,
   PiAgentRuntime,
   PiAgentSession,
+  PiAgentStructuredReply,
+  PiStructuredAnswerSpec,
 } from '../../infrastructure/pi/pi-agent-runtime';
 import { resolvePiModelConfig } from '../pi-model-config';
 import type { ModelImageInput } from '../../infrastructure/llm/model-image-input';
@@ -10,6 +12,13 @@ import {
   REVIEWER_PROMPT_VERSION,
   REVIEWER_SYSTEM_PROMPT,
 } from './reviewer-prompts';
+import { parseScriptReview, scriptReviewSchema } from './review.schema';
+import type { ScriptReview } from './review.schema';
+
+const reviewAnswerSpec: PiStructuredAnswerSpec<ScriptReview> = {
+  jsonSchema: z.toJSONSchema(scriptReviewSchema),
+  parse: (value) => parseScriptReview(value),
+};
 
 export class PiReviewerAgent {
   readonly supportsImages: boolean;
@@ -24,20 +33,17 @@ export class PiReviewerAgent {
     this.supportsImages = session.supportsImages === true;
   }
 
-  prompt(
+  promptReview(
     input: string,
     images?: readonly ModelImageInput[],
-  ): Promise<PiAgentReply> {
+  ): Promise<PiAgentStructuredReply<ScriptReview>> {
     return images?.length
-      ? this.session.prompt(input, images)
-      : this.session.prompt(input);
+      ? this.session.promptStructured(input, reviewAnswerSpec, images)
+      : this.session.promptStructured(input, reviewAnswerSpec);
   }
 }
 
-/**
- * Opens the one reviewer Agent for a slot attempt. The reviewer session is
- * separate from the writer session and is always built without tools.
- */
+/** Opens a fresh reviewer Agent for one review. */
 export class PiScriptReviewer {
   constructor(
     private readonly runtime: PiAgentRuntime,

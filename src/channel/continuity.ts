@@ -3,17 +3,19 @@
  * cases are computed here, in code, from what actually aired - never asked of the
  * model, which would happily invent a thread that nobody was holding.
  */
+import type { StoredScript } from '../script/script-document';
+
 export type Continuity =
   'open-the-show' | 'welcome-back' | 'pick-up-the-thread';
 
 export interface AiredSegment {
   type: string;
-  outline: string | null;
+  script: Pick<StoredScript, 'outline'> | null;
 }
 
 export function continuityFor(previous: AiredSegment | null): Continuity {
   if (previous === null) return 'open-the-show';
-  const outline = previous.outline?.trim();
+  const outline = previous.script?.outline?.trim();
   if (previous.type === 'talk' && outline) return 'pick-up-the-thread';
   return 'welcome-back';
 }

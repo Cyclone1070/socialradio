@@ -1,7 +1,7 @@
 import type { StoryMaterial } from '../story/types/story.types';
-import type { ScriptRequest, ScriptTurn } from './types/script.types';
+import type { ScriptRequest } from './types/script.types';
 import { readContinuityDirective } from './opening';
-import { wordBudgetForDuration } from './script-validator';
+import { allowedSpeakersForRequest } from './script-validator';
 
 type StoryItemPayload = StoryMaterial['items'][number]['payload'];
 type LinkSnapshotValue = NonNullable<StoryItemPayload['linkSnapshot']>;
@@ -10,16 +10,12 @@ type MediaEntry = StoryItemPayload['media'][number];
 export function formatSlotBrief(request: ScriptRequest): string {
   const { slot } = request;
   const continuity = readContinuityDirective(request.continuityDirective);
-  const budget = wordBudgetForDuration(slot.durationSeconds);
   return [
     '=== SLOT BRIEF ===',
     `Slot id: ${slot.id}`,
     `Kind: ${slot.kind}`,
     `Duration: ${slot.durationSeconds} seconds`,
-    `Target spoken words: ${budget.targetWords} (acceptable range ${budget.minWords}-${budget.maxWords})`,
     `Focus: ${slot.focus?.trim() ? slot.focus.trim() : '(none)'}`,
-    `field reporter allowed: ${slot.allowFieldReporter ? 'yes' : 'no'}`,
-    `Reporter story: ${request.reporterStoryId ?? '(none)'}`,
     `Continuity directive${continuity.kind ? ` [${continuity.kind}]` : ''}: ${
       continuity.directive ?? '(none)'
     }`,
@@ -118,11 +114,6 @@ export function formatStoryMaterial(story: StoryMaterial): string {
 
 export function formatStoryMaterials(request: ScriptRequest): string {
   const lines = ['=== COMPLETE PICKED STORY MATERIAL ==='];
-  if (request.reporterStoryId) {
-    lines.push(
-      `Reporter story: ${request.reporterStoryId} (the field reporter covers this picked story)`,
-    );
-  }
   for (const story of request.stories) {
     lines.push('');
     lines.push(...formatStoryMaterial(story).split('\n'));
@@ -130,6 +121,6 @@ export function formatStoryMaterials(request: ScriptRequest): string {
   return lines.join('\n');
 }
 
-export function formatTurns(turns: ScriptTurn[]): string {
-  return turns.map((turn) => `${turn.speaker}: ${turn.text}`).join('\n');
+export function formatAllowedSpeakers(request: ScriptRequest): string {
+  return allowedSpeakersForRequest(request).join(', ');
 }

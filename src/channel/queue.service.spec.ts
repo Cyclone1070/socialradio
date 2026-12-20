@@ -17,6 +17,7 @@ import {
   SlotSchema,
 } from '../infrastructure/database/schemas/channel.schema';
 import { StorySchema } from '../infrastructure/database/schemas/story.schema';
+import { encodeScript } from '../script/script-document';
 
 const BREAK_LINER: BlockSegmentSpec = {
   kind: 'break_liner',
@@ -32,6 +33,44 @@ const MUSIC: BlockSegmentSpec = {
   durationSeconds: 180,
 };
 
+function makeScriptDocument(kind: 'call_in' | 'news_roundup' = 'call_in') {
+  if (kind === 'news_roundup') {
+    return encodeScript({
+      slotId: 'slot-1',
+      kind: 'news_roundup',
+      storyIds: ['story-1'],
+      outline: null,
+      turns: Array.from({ length: 5 }, () => ({
+        speaker: 'Bob' as const,
+        text: 'A short news line for the stored document.',
+        delivery: { style: 'documentary' as const },
+      })),
+    });
+  }
+  return encodeScript({
+    slotId: 'slot-1',
+    kind: 'call_in',
+    storyIds: ['story-1'],
+    outline:
+      '## STEP 1: OPEN\n## STEP 2: CALL\n## STEP 3: TALK\n## STEP 4: CLOSE',
+    turns: [
+      { speaker: 'Nina', text: 'Hello there.', delivery: { style: 'warm' } },
+      { speaker: 'Sam', text: 'Hi there.', delivery: { style: 'cheerful' } },
+      {
+        speaker: 'Caller',
+        text: 'This is my story.',
+        delivery: { style: 'tender' },
+      },
+      {
+        speaker: 'Nina',
+        text: 'Thanks for sharing.',
+        delivery: { style: 'calm' },
+      },
+      { speaker: 'Sam', text: 'Goodbye.', delivery: { style: 'serious' } },
+    ],
+  });
+}
+
 function talkSpec(overrides: Partial<BlockSegmentSpec> = {}): BlockSegmentSpec {
   return {
     kind: 'talk',
@@ -41,8 +80,7 @@ function talkSpec(overrides: Partial<BlockSegmentSpec> = {}): BlockSegmentSpec {
     storyIds: ['story-1'],
     audioUrl: 'audio/talk-1.mp3',
     durationSeconds: 900,
-    script: [{ speaker: 'Nina', text: 'Hello there.' }],
-    outline: '## OUTLINE',
+    script: makeScriptDocument(overrides.slotKind ?? 'call_in'),
     ...overrides,
   };
 }
@@ -54,7 +92,6 @@ function makeSlot(
   overrides: {
     storyCount?: number;
     focus?: string | null;
-    allowFieldReporter?: boolean;
     maxItemsPerSource?: number | null;
   } = {},
 ): Slot {
@@ -62,9 +99,6 @@ function makeSlot(
   if (overrides.storyCount !== undefined)
     slot.storyCount = overrides.storyCount;
   if (overrides.focus !== undefined) slot.focus = overrides.focus;
-  if (overrides.allowFieldReporter !== undefined) {
-    slot.allowFieldReporter = overrides.allowFieldReporter;
-  }
   if (overrides.maxItemsPerSource !== undefined) {
     slot.maxItemsPerSource = overrides.maxItemsPerSource;
   }
@@ -76,7 +110,6 @@ function defaultSlots(): Slot[] {
     makeSlot('slot-1', 'call_in', 1),
     makeSlot('slot-2', 'news_roundup', 2, {
       storyCount: 2,
-      allowFieldReporter: true,
       maxItemsPerSource: 1,
     }),
     makeSlot('slot-3', 'call_in', 3),
@@ -314,14 +347,15 @@ describe('QueueService', () => {
       expect(talk.status).toBe('ready');
       expect(talk.audioUrl).toBe('audio/talk-1.mp3');
       expect(talk.durationSeconds).toBe(900);
-      expect(talk.script).toEqual([{ speaker: 'Nina', text: 'Hello there.' }]);
-      expect(talk.outline).toBe('## OUTLINE');
+      expect(talk.script).toEqual(makeScriptDocument());
+      expect(talk.script!.outline).toContain('STEP 1');
+      expect(talk.script!.version).toBe(2);
       expect(h.storyContract.commitAired).toHaveBeenCalledWith(
         {
           channelId: 'chan-1',
           segmentId: talk.id,
           holdToken: 'tok-1',
-          stories: [{ storyId: 'story-1', reporterPiece: false }],
+          storyIds: ['story-1'],
         },
         h.em,
       );
@@ -332,7 +366,7 @@ describe('QueueService', () => {
       expect(h.persistedInTransaction.every((inside) => inside)).toBe(true);
     });
 
-    it('commits two talk specs in order and marks the reporter story', async () => {
+    it('commits two talk specs in order', async () => {
       const h = buildHarness({
         stories: [
           heldStory('story-1', { heldBySlotId: 'slot-1' }),
@@ -348,7 +382,6 @@ describe('QueueService', () => {
           slotKind: 'news_roundup',
           slotPosition: 2,
           storyIds: ['story-2', 'story-3'],
-          reporterStoryId: 'story-3',
           audioUrl: 'audio/talk-2.mp3',
         }),
         BREAK_LINER,
@@ -373,7 +406,7 @@ describe('QueueService', () => {
           channelId: 'chan-1',
           segmentId: first.id,
           holdToken: 'tok-1',
-          stories: [{ storyId: 'story-1', reporterPiece: false }],
+          storyIds: ['story-1'],
         },
         h.em,
       );
@@ -383,10 +416,7 @@ describe('QueueService', () => {
           channelId: 'chan-1',
           segmentId: second.id,
           holdToken: 'tok-1',
-          stories: [
-            { storyId: 'story-2', reporterPiece: false },
-            { storyId: 'story-3', reporterPiece: true },
-          ],
+          storyIds: ['story-2', 'story-3'],
         },
         h.em,
       );
@@ -402,7 +432,6 @@ describe('QueueService', () => {
           makeSlot('slot-1', 'call_in', 1),
           makeSlot('slot-2', 'news_roundup', 2, {
             storyCount: 1,
-            allowFieldReporter: true,
           }),
         ],
         stories: [
@@ -727,49 +756,6 @@ describe('QueueService', () => {
       it('aborts when a story row is missing', async () => {
         const h = buildHarness();
         await expectAborted(h, [talkSpec()]);
-      });
-
-      it('aborts when reporterStoryId is used on a call-in slot', async () => {
-        const h = buildHarness({ stories: [heldStory()] });
-        await expectAborted(h, [talkSpec({ reporterStoryId: 'story-1' })]);
-      });
-
-      it('aborts when reporterStoryId is used on a news slot that disallows field reporters', async () => {
-        const h = buildHarness({
-          nextSlotPosition: 2,
-          stories: [heldStory('story-1', { heldBySlotId: 'slot-2' })],
-        });
-        h.slots[1] = makeSlot('slot-2', 'news_roundup', 2, {
-          storyCount: 1,
-          allowFieldReporter: false,
-        });
-        await expectAborted(h, [
-          talkSpec({
-            slotId: 'slot-2',
-            slotKind: 'news_roundup',
-            slotPosition: 2,
-            reporterStoryId: 'story-1',
-          }),
-        ]);
-      });
-
-      it('aborts when reporterStoryId is not one of the talk spec stories', async () => {
-        const h = buildHarness({
-          nextSlotPosition: 2,
-          stories: [heldStory('story-1', { heldBySlotId: 'slot-2' })],
-        });
-        h.slots[1] = makeSlot('slot-2', 'news_roundup', 2, {
-          storyCount: 2,
-          allowFieldReporter: true,
-        });
-        await expectAborted(h, [
-          talkSpec({
-            slotId: 'slot-2',
-            slotKind: 'news_roundup',
-            slotPosition: 2,
-            reporterStoryId: 'story-other',
-          }),
-        ]);
       });
 
       it('aborts a talk block without a claim token without releasing anything', async () => {

@@ -16,10 +16,12 @@ import {
 import { StoryContract } from '../story/story.contract';
 import type { SlotPick, SlotPickResult } from '../story/types/story.types';
 import { ScriptContract } from '../script/script.contract';
+import { encodeScript } from '../script/script-document';
 import type {
   ScriptOutcome,
   ScriptRequest,
 } from '../script/types/script.types';
+import type { StoredScript } from '../script/script-document';
 import { VoiceContract } from '../voice/voice.contract';
 import { ContentContract } from '../content/content.contract';
 import type { SourceRef } from '../content/types/source.types';
@@ -53,7 +55,7 @@ export interface SlotFillResult {
 
 interface AiredTail {
   type: string;
-  outline: string | null;
+  script: StoredScript | null;
 }
 
 /**
@@ -93,7 +95,6 @@ export class SlotFillerService {
       return { specs: [], stopReason: 'no-lineup' };
     }
 
-    let reporterVoiceId: string | null = channel.reporterVoiceId ?? null;
     let lastAired: AiredTail | null = await this.readTail(channelId);
     const specs: BlockSegmentSpec[] = [];
     const blockStoryIds: string[] = [];
@@ -176,14 +177,7 @@ export class SlotFillerService {
           stopReason = 'no-stories';
           break;
         }
-        const reporterStoryId =
-          picked.reporterStoryId &&
-          fresh.some((story) => story.id === picked.reporterStoryId)
-            ? picked.reporterStoryId
-            : undefined;
-        picked = reporterStoryId
-          ? { stories: fresh, reporterStoryId }
-          : { stories: fresh };
+        picked = { stories: fresh };
       }
 
       if (picked.stories.length === 0) {
@@ -207,15 +201,11 @@ export class SlotFillerService {
           ...(slot.focus === null || slot.focus === undefined
             ? {}
             : { focus: slot.focus }),
-          allowFieldReporter: slot.allowFieldReporter,
         },
         stories: picked.stories,
-        ...(picked.reporterStoryId
-          ? { reporterStoryId: picked.reporterStoryId }
-          : {}),
         continuityDirective: buildDirective(
           continuityFor(lastAired),
-          lastAired?.outline ?? null,
+          lastAired?.script?.outline ?? null,
         ),
       };
 
@@ -294,13 +284,13 @@ export class SlotFillerService {
         return { specs: [], stopReason: 'claim-lost' };
       }
 
+      const scriptDocument = encodeScript(scriptObj);
       const filePath = `audio/talk-${randomUUID()}.mp3`;
       let voiceTrack;
       try {
         voiceTrack = await this.voiceContract.synthesizeScript(
           scriptObj,
           filePath,
-          { reporterVoiceId },
         );
       } catch (err) {
         this.logger.warn(
@@ -320,34 +310,21 @@ export class SlotFillerService {
         return { specs: [], stopReason: 'claim-lost' };
       }
 
-      if (voiceTrack.reporterVoiceId && reporterVoiceId === null) {
-        await this.persistReporterVoiceId(
-          channelId,
-          lease.token,
-          voiceTrack.reporterVoiceId,
-        );
-        reporterVoiceId = voiceTrack.reporterVoiceId;
-      }
-
-      const reporterStoryId =
-        scriptObj.reporterStoryId ?? picked.reporterStoryId;
       const spec: BlockSegmentSpec = {
         kind: 'talk',
         slotId: slot.id,
         slotKind: slot.kind,
         slotPosition: slot.position,
         storyIds: pickedIds,
-        ...(reporterStoryId ? { reporterStoryId } : {}),
         audioUrl: voiceTrack.filePath,
         durationSeconds: voiceTrack.durationSeconds,
-        script: scriptObj.turns,
-        outline: scriptObj.outline,
+        script: scriptDocument,
       };
       specs.push(spec);
       blockStoryIds.push(...pickedIds);
       lastAired = {
         type: 'talk',
-        outline: spec.outline?.trim() || null,
+        script: scriptDocument,
       };
 
       if (current.nextCursor === null) {
@@ -378,7 +355,6 @@ export class SlotFillerService {
       kind: slot.kind,
       storyCount: slot.storyCount,
       maxItemsPerSource: slot.maxItemsPerSource,
-      allowFieldReporter: slot.allowFieldReporter,
       sources: slot.sources.map((ref) => ({ kind: ref.kind, id: ref.id })),
     };
   }
@@ -389,9 +365,8 @@ export class SlotFillerService {
       { orderBy: { playOrder: 'DESC' } },
     );
     if (!tail) return null;
-    const outline =
-      tail.type === 'talk' ? ((tail as TalkSegment).outline ?? null) : null;
-    return { type: tail.type, outline };
+    const outline = tail.type === 'talk' ? (tail as TalkSegment).script : null;
+    return { type: tail.type, script: outline };
   }
 
   private async ensureSourcesCollected(
@@ -427,31 +402,6 @@ export class SlotFillerService {
           err: err instanceof Error ? err.message : String(err),
         },
         'failed to request story preparation',
-      );
-    }
-  }
-
-  private async persistReporterVoiceId(
-    channelId: string,
-    holdToken: string,
-    reporterVoiceId: string,
-  ): Promise<void> {
-    try {
-      await this.channelRepo.nativeUpdate(
-        {
-          id: channelId,
-          bufferClaimId: holdToken,
-          reporterVoiceId: null,
-        },
-        { reporterVoiceId },
-      );
-    } catch (err) {
-      this.logger.warn(
-        {
-          channelId,
-          err: err instanceof Error ? err.message : String(err),
-        },
-        'failed to persist reporter voice',
       );
     }
   }

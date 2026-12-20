@@ -1,11 +1,12 @@
 import type { StoryMaterial } from '../story/types/story.types';
 import type { ScriptRequest } from './types/script.types';
 import {
+  formatAllowedSpeakers,
   formatSlotBrief,
   formatStoryMaterial,
   formatStoryMaterials,
-  formatTurns,
 } from './script-prompt-material';
+import { formatTurns } from './script-prompt-render';
 
 const fullStory: StoryMaterial = {
   id: 'story-full-1',
@@ -161,7 +162,6 @@ function request(overrides: Partial<ScriptRequest> = {}): ScriptRequest {
       kind: 'call_in',
       durationSeconds: 900,
       focus: 'Rent fairness',
-      allowFieldReporter: false,
     },
     stories: [fullStory],
     continuityDirective: '[welcome-back] Continue the rent conversation.',
@@ -214,53 +214,40 @@ describe('prompt material formatting', () => {
   });
 
   it('does not include the gate score or unpicked stories', () => {
-    const text = formatStoryMaterials(
-      request({
-        stories: [fullStory],
-        reporterStoryId: undefined,
-      }),
-    );
+    const text = formatStoryMaterials(request({ stories: [fullStory] }));
 
     expect(text).not.toContain('story-rss-1');
     expect(text).not.toContain('Harbor Gazette');
     expect(text).not.toMatch(/\b77\b/);
   });
 
-  it('marks the reporter story context when one is picked', () => {
-    const text = formatStoryMaterials(
-      request({
-        slot: {
-          id: 'slot-news-1',
-          kind: 'news_roundup',
-          durationSeconds: 900,
-          allowFieldReporter: true,
-        },
-        stories: [rssStory],
-        reporterStoryId: 'story-rss-1',
-      }),
-    );
-
-    expect(text).toContain('Reporter story: story-rss-1');
-  });
-
-  it('formats the slot brief with kind, duration, focus, reporter rule and word budget', () => {
+  it('formats the slot brief with kind, duration, focus and continuity but no old rules or word counts', () => {
     const brief = formatSlotBrief(request());
 
     expect(brief).toContain('call_in');
     expect(brief).toContain('900');
     expect(brief).toContain('Rent fairness');
-    expect(brief).toContain('2250');
-    expect(brief).toContain('field reporter');
     expect(brief).toContain('welcome-back');
     expect(brief).toContain('Continue the rent conversation.');
+    expect(brief).not.toContain('2250');
+    expect(brief).not.toMatch(/field reporter/i);
+    expect(brief).not.toMatch(/target spoken words/i);
   });
 
-  it('formats dialogue turns with speaker prefixes', () => {
+  it('passes allowed speakers as data, not cast rules', () => {
+    expect(formatAllowedSpeakers(request())).toContain('Nina, Sam, Caller');
+  });
+
+  it('formats dialogue turns with speaker, style and optional pace prefixes', () => {
     expect(
       formatTurns([
-        { speaker: 'Nina', text: 'Hello.' },
-        { speaker: 'Sam', text: 'Hi.' },
+        { speaker: 'Nina', text: 'Hello.', delivery: { style: 'warm' } },
+        {
+          speaker: 'Sam',
+          text: 'Hi.',
+          delivery: { style: 'wry', pace: 'slow' },
+        },
       ]),
-    ).toBe('Nina: Hello.\nSam: Hi.');
+    ).toBe('Nina (style warm): Hello.\nSam (style wry, pace slow): Hi.');
   });
 });

@@ -1,51 +1,50 @@
 import { Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PiAgentRuntime } from '../infrastructure/pi/pi-agent-runtime';
-import type { PiAgentReply } from '../infrastructure/pi/pi-agent-runtime';
+import {
+  PiAgentRuntime,
+  PiStructuredAnswerError,
+} from '../infrastructure/pi/pi-agent-runtime';
+import type {
+  PiAgentReply,
+  PiAgentStructuredReply,
+} from '../infrastructure/pi/pi-agent-runtime';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { ModelImageLoader } from '../infrastructure/llm/model-image-loader.service';
 import type { ModelImageInput } from '../infrastructure/llm/model-image-input';
 import { storyImagePaths } from '../story/stored-story-images';
 import { PiScriptWriter } from './writers/pi-script-writer';
+import type { PiWriterAgent } from './writers/pi-script-writer';
 import { PiScriptReviewer } from './reviewer/pi-script-reviewer';
+import type { PiReviewerAgent } from './reviewer/pi-script-reviewer';
 import {
-  buildCallInDialoguePrompt,
-  buildCallInOutlinePrompt,
-  buildNewsScriptPrompt,
-  buildRewritePrompt,
+  buildOutlinePrompt,
+  buildScriptPrompt,
+  type WriterRepairNote,
   writerPromptVersionFor,
 } from './writers/writer-prompts';
 import {
   REVIEW_SCHEMA_VERSION,
-  ScriptReviewFormatError,
-  blockingIssues,
-  parseScriptReview,
-  sameBlockingIssues,
+  unknownStoryIds,
+  type ScriptReview,
 } from './reviewer/review.schema';
-import type { ScriptReview } from './reviewer/review.schema';
 import {
   REVIEWER_PROMPT_VERSION,
   buildReviewPrompt,
 } from './reviewer/reviewer-prompts';
 import {
-  ScriptParseError,
-  parseOutlineOutput,
-  parseWriterScriptOutput,
-} from './script-parser';
-import type { ParsedWriterScript } from './script-parser';
-import {
-  allowedSpeakersForRequest,
+  buildScriptFromReply,
   describeOutlineProblem,
   describeRequestProblems,
-  normalizeSpeakerForCast,
-  validateScript,
 } from './script-validator';
+import { decideAfterReview } from './script-review-policy';
+import { ScriptRequestError, ScriptRunError } from './types/script.types';
 import type {
-  ScriptData,
+  Script,
   ScriptOutcome,
   ScriptRejection,
   ScriptRequest,
   ScriptTurn,
+  WriterScriptReply,
 } from './types/script.types';
 
 export interface ScriptClock {
@@ -57,24 +56,11 @@ export const SYSTEM_SCRIPT_CLOCK: ScriptClock = {
 };
 
 export const SCRIPT_LOOP_LIMITS = {
-  maxReviewerVerdicts: 3,
+  maxReviewRounds: 3,
   maxTotalTokens: 250_000,
   maxWallClockMs: 10 * 60 * 1000,
   maxHardValidationAttempts: 2,
 } as const;
-
-type LoopLimitLabel =
-  'budget_exhausted' | 'review_rounds_exhausted' | 'stalled_progress';
-
-class LoopLimitError extends Error {
-  constructor(
-    readonly label: LoopLimitLabel,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'LoopLimitError';
-  }
-}
 
 class HardValidationFailedError extends Error {
   constructor(message: string) {
@@ -83,22 +69,11 @@ class HardValidationFailedError extends Error {
   }
 }
 
-interface HardValidDraft {
-  turns: ScriptTurn[];
-  outline?: string;
-  script: ScriptData;
-}
-
-interface AuditedDraft {
-  draft: HardValidDraft;
-  score?: number;
-}
-
-type DraftMode =
-  { kind: 'initial' } | { kind: 'rewrite'; review: ScriptReview };
-
-function tokenCountForReply(reply: PiAgentReply, inputChars: number): number {
-  const usage = reply.usage;
+function tokenCountForReply(
+  usage: PiAgentReply['usage'] | undefined,
+  inputChars: number,
+  outputChars: number,
+): number {
   const total = usage?.totalTokens;
   if (typeof total === 'number' && Number.isFinite(total) && total > 0) {
     return total;
@@ -108,14 +83,16 @@ function tokenCountForReply(reply: PiAgentReply, inputChars: number): number {
   if (Number.isFinite(input + output) && input + output > 0) {
     return input + output;
   }
-  return Math.ceil((inputChars + reply.text.length) / 4);
+  return Math.ceil((inputChars + outputChars) / 4);
 }
 
+const rejectionMessage = (messages: string[]): string => messages.join('; ');
+
 /**
- * Code-owned Pi writer/reviewer loop for one slot attempt. It builds the
- * complete material prompts, owns hard validation and stop rules, and counts
- * provider usage/time against the locked limits. Provider errors propagate as
- * outages; loop failures and invalid content end as ScriptRejection.
+ * Code-owned Pi writer/reviewer loop for one slot attempt. Every model prompt
+ * gets a fresh session; the loop only orchestrates, validates and applies the
+ * pure review policy. Provider errors, malformed reviewer replies and
+ * guardrails throw ScriptRunError; only failed content becomes a rejection.
  */
 export class ScriptWritingOrchestrator {
   private readonly logger = createServiceLogger(ScriptWritingOrchestrator.name);
@@ -141,12 +118,7 @@ export class ScriptWritingOrchestrator {
 
     const requestProblems = describeRequestProblems(request);
     if (requestProblems.length > 0) {
-      const reason = `script request is invalid: ${requestProblems.join('; ')}`;
-      const rejection: ScriptRejection = {
-        reason,
-        slotId: request.slot.id,
-        storyIds: pickedIds,
-      };
+      const message = `script request is invalid: ${rejectionMessage(requestProblems)}`;
       this.logger.error(
         {
           failure: 'invalid_request',
@@ -157,77 +129,77 @@ export class ScriptWritingOrchestrator {
           reviewerPromptVersion,
           reviewerSchemaVersion,
         },
-        reason,
+        message,
       );
-      return { kind: 'rejected', rejection };
+      throw new ScriptRequestError(message);
     }
 
-    const writer = this.writerFactory.open(request);
-    const reviewer = this.reviewerFactory.open();
+    let totalTokens = 0;
+    const elapsedMs = (): number => this.clock.now() - startedAt;
+    const priorReviews: ScriptReview[] = [];
     const imagePaths = storyImagePaths(
       request.stories.flatMap((story) => story.items),
     );
-    const modelImages: readonly ModelImageInput[] =
-      imagePaths.length > 0 &&
-      this.imageLoader !== undefined &&
-      (writer.supportsImages || reviewer.supportsImages)
-        ? await this.imageLoader.load(imagePaths)
-        : [];
-    let totalTokens = 0;
-    let reviewerVerdicts = 0;
-    const priorReviews: ScriptReview[] = [];
-    let lastReview: ScriptReview | undefined;
-    let bestDraft: AuditedDraft | null = null;
-    const elapsedMs = (): number => this.clock.now() - startedAt;
+    let loadedImages: readonly ModelImageInput[] | undefined;
 
     const checkBeforeCall = (): void => {
       if (elapsedMs() >= SCRIPT_LOOP_LIMITS.maxWallClockMs) {
-        throw new LoopLimitError(
-          'budget_exhausted',
+        throw new ScriptRunError(
           `wall-clock limit of ${SCRIPT_LOOP_LIMITS.maxWallClockMs} ms exceeded (${elapsedMs()} ms elapsed)`,
+          'guardrail',
         );
       }
       if (totalTokens >= SCRIPT_LOOP_LIMITS.maxTotalTokens) {
-        throw new LoopLimitError(
-          'budget_exhausted',
+        throw new ScriptRunError(
           `token budget of ${SCRIPT_LOOP_LIMITS.maxTotalTokens} exhausted (${totalTokens} used)`,
+          'guardrail',
         );
       }
     };
 
-    const recordUsage = (
+    const charge = (
+      usage: PiAgentReply['usage'] | undefined,
       systemPrompt: string,
-      input: string,
-      reply: PiAgentReply,
-      images: readonly ModelImageInput[] = [],
+      prompt: string,
+      images: readonly ModelImageInput[],
+      outputChars: number,
     ): void => {
       const imageChars = images.reduce(
         (total, image) => total + image.dataBase64.length,
         0,
       );
-      const tokens = tokenCountForReply(
-        reply,
-        systemPrompt.length + input.length + imageChars,
+      totalTokens += tokenCountForReply(
+        usage,
+        systemPrompt.length + prompt.length + imageChars,
+        outputChars,
       );
-      totalTokens += tokens;
       if (totalTokens > SCRIPT_LOOP_LIMITS.maxTotalTokens) {
-        throw new LoopLimitError(
-          'budget_exhausted',
+        throw new ScriptRunError(
           `token budget of ${SCRIPT_LOOP_LIMITS.maxTotalTokens} exceeded (${totalTokens} used)`,
+          'guardrail',
         );
       }
       if (elapsedMs() > SCRIPT_LOOP_LIMITS.maxWallClockMs) {
-        throw new LoopLimitError(
-          'budget_exhausted',
+        throw new ScriptRunError(
           `wall-clock limit of ${SCRIPT_LOOP_LIMITS.maxWallClockMs} ms exceeded (${elapsedMs()} ms elapsed)`,
+          'guardrail',
         );
       }
     };
 
-    const providerOutage = (
-      role: 'writer' | 'reviewer',
-      error: unknown,
-    ): Error => {
+    const imagesFor = async (
+      supportsImages: boolean,
+    ): Promise<readonly ModelImageInput[]> => {
+      if (!supportsImages || imagePaths.length === 0 || !this.imageLoader) {
+        return [];
+      }
+      if (loadedImages === undefined) {
+        loadedImages = await this.imageLoader.load(imagePaths);
+      }
+      return loadedImages;
+    };
+
+    const providerFailure = (role: 'writer' | 'reviewer', error: unknown) => {
       const failure = error instanceof Error ? error : new Error(String(error));
       this.logger.error(
         {
@@ -243,127 +215,148 @@ export class ScriptWritingOrchestrator {
         },
         `Pi ${role} provider call failed; this is an outage, not a script rejection`,
       );
-      return failure;
+      return new ScriptRunError(
+        `Pi ${role} provider call failed: ${failure.message}`,
+        'provider',
+        { cause: error },
+      );
     };
 
-    const callWriter = async (prompt: string): Promise<PiAgentReply> => {
+    const promptWriter = async <T>(
+      prompt: string,
+      call: (
+        agent: PiWriterAgent,
+        images?: readonly ModelImageInput[],
+      ) => Promise<PiAgentStructuredReply<T>>,
+    ): Promise<PiAgentStructuredReply<T>> => {
       checkBeforeCall();
-      const images = writer.supportsImages ? modelImages : [];
-      let reply: PiAgentReply;
+      const agent = this.writerFactory.open(request);
+      const images = await imagesFor(agent.supportsImages);
+      let reply: PiAgentStructuredReply<T>;
       try {
         reply =
-          images.length > 0
-            ? await writer.prompt(prompt, images)
-            : await writer.prompt(prompt);
+          images.length > 0 ? await call(agent, images) : await call(agent);
       } catch (error) {
-        throw providerOutage('writer', error);
+        if (error instanceof PiStructuredAnswerError) {
+          charge(
+            error.usage,
+            agent.systemPrompt,
+            prompt,
+            images,
+            error.answerText?.length ?? 0,
+          );
+          throw error;
+        }
+        throw providerFailure('writer', error);
       }
-      recordUsage(writer.systemPrompt, prompt, reply, images);
+      charge(
+        reply.usage,
+        agent.systemPrompt,
+        prompt,
+        images,
+        JSON.stringify(reply.value).length,
+      );
       return reply;
     };
 
-    const callReviewer = async (prompt: string): Promise<PiAgentReply> => {
+    const promptReviewer = async (prompt: string): Promise<ScriptReview> => {
       checkBeforeCall();
-      const images = reviewer.supportsImages ? modelImages : [];
-      let reply: PiAgentReply;
+      const agent: PiReviewerAgent = this.reviewerFactory.open();
+      const images = await imagesFor(agent.supportsImages);
+      let reply: PiAgentStructuredReply<ScriptReview>;
       try {
         reply =
           images.length > 0
-            ? await reviewer.prompt(prompt, images)
-            : await reviewer.prompt(prompt);
+            ? await agent.promptReview(prompt, images)
+            : await agent.promptReview(prompt);
       } catch (error) {
-        throw providerOutage('reviewer', error);
+        if (error instanceof PiStructuredAnswerError) {
+          charge(
+            error.usage,
+            agent.systemPrompt,
+            prompt,
+            images,
+            error.answerText?.length ?? 0,
+          );
+          this.logger.error(
+            {
+              failure: 'reviewer_format_failure',
+              slotId: request.slot.id,
+              kind: request.slot.kind,
+              storyIds: pickedIds,
+              writerPromptVersion,
+              reviewerPromptVersion,
+              reviewerSchemaVersion,
+            },
+            `reviewer output was invalid: ${error.message}`,
+          );
+          throw new ScriptRunError(
+            `reviewer output was invalid: ${error.message}`,
+            'reviewer_format',
+            { cause: error },
+          );
+        }
+        throw providerFailure('reviewer', error);
       }
-      recordUsage(reviewer.systemPrompt, prompt, reply, images);
-      return reply;
+      charge(
+        reply.usage,
+        agent.systemPrompt,
+        prompt,
+        images,
+        JSON.stringify(reply.value).length,
+      );
+      return reply.value;
     };
 
-    const bestDraftForLog = (): Record<string, unknown> | undefined => {
-      if (!bestDraft) return undefined;
-      return {
-        turns: bestDraft.draft.turns,
-        ...(bestDraft.draft.outline !== undefined
-          ? { outline: bestDraft.draft.outline }
-          : {}),
-        ...(bestDraft.score !== undefined ? { score: bestDraft.score } : {}),
-      };
-    };
-
-    const namedStoryForReview = (
-      review: ScriptReview | undefined,
-    ): string | undefined => {
-      if (!review || request.slot.kind !== 'news_roundup') return undefined;
-      const picked = new Set(pickedIds);
+    const namedStoryForReview = (review: ScriptReview): string | undefined => {
       const named = new Set<string>();
-      for (const issue of blockingIssues(review)) {
-        if (issue.storyId && picked.has(issue.storyId)) {
+      for (const issue of review.issues) {
+        if (issue.severity === 'hard_blocker' && issue.storyId !== undefined) {
           named.add(issue.storyId);
         }
       }
       return named.size === 1 ? [...named][0] : undefined;
     };
 
-    const rejectWithFailure = (
-      label: string,
+    const contentRejection = (
+      cause: ScriptRejection['cause'],
       reason: string,
-      options: { review?: ScriptReview; extra?: Record<string, unknown> } = {},
+      review?: ScriptReview,
     ): ScriptOutcome => {
-      const namedStoryId = namedStoryForReview(options.review);
       const rejection: ScriptRejection = {
+        cause,
         reason,
         slotId: request.slot.id,
         storyIds: pickedIds,
       };
-      if (namedStoryId) rejection.storyId = namedStoryId;
+      const named = review ? namedStoryForReview(review) : undefined;
+      if (named !== undefined) rejection.storyId = named;
       this.logger.error(
         {
-          failure: label,
+          failure:
+            cause === 'hard_validation'
+              ? 'hard_validation_failed'
+              : 'review_hard_blocker',
           slotId: request.slot.id,
           kind: request.slot.kind,
           storyIds: pickedIds,
-          reviewerVerdicts,
+          reviewRounds: priorReviews.length,
           totalTokens,
           elapsedMs: elapsedMs(),
           writerPromptVersion,
           reviewerPromptVersion,
           reviewerSchemaVersion,
-          bestDraft: bestDraftForLog(),
-          ...(namedStoryId ? { namedStoryId } : {}),
-          ...(options.extra ?? {}),
+          ...(named ? { namedStoryId: named } : {}),
         },
         reason,
       );
       return { kind: 'rejected', rejection };
     };
 
-    const allowed = allowedSpeakersForRequest(request);
-    const parseOptions = {
-      allowedSpeakers: allowed,
-      normalizeSpeaker: (speaker: string) =>
-        normalizeSpeakerForCast(speaker, allowed),
-      minTurns: 1,
-    };
-
-    const buildDraft = (
-      turns: ScriptTurn[],
-      outline?: string,
-    ): HardValidDraft => {
-      const script: ScriptData = {
-        slotId: request.slot.id,
-        kind: request.slot.kind,
-        storyIds: pickedIds,
-        ...(request.reporterStoryId !== undefined
-          ? { reporterStoryId: request.reporterStoryId }
-          : {}),
-        turns,
-        ...(outline !== undefined ? { outline } : {}),
-      };
-      const draft: HardValidDraft = { turns, script };
-      if (outline !== undefined) draft.outline = outline;
-      return draft;
-    };
-
-    const repairNote = (problem: string | undefined, rejectedOutput: string) =>
+    const repairNote = (
+      problem: string | undefined,
+      rejectedOutput: string,
+    ): WriterRepairNote | undefined =>
       problem === undefined ? undefined : { reason: problem, rejectedOutput };
 
     const generateOutline = async (): Promise<string> => {
@@ -374,27 +367,37 @@ export class ScriptWritingOrchestrator {
         attempt <= SCRIPT_LOOP_LIMITS.maxHardValidationAttempts;
         attempt++
       ) {
-        const prompt = buildCallInOutlinePrompt(
+        const prompt = buildOutlinePrompt(
           request,
           repairNote(problem, rejectedOutput),
         );
-        const reply = await callWriter(prompt);
-        rejectedOutput = reply.text;
+        let reply: PiAgentStructuredReply<{ outline: string }>;
         try {
-          const outline = parseOutlineOutput(reply.text);
-          const outlineProblem = describeOutlineProblem(outline);
-          if (outlineProblem !== null) {
-            problem = `outline is invalid: ${outlineProblem}`;
-          } else {
-            return outline;
-          }
+          reply = await promptWriter(prompt, (agent, images) =>
+            agent.promptOutline(prompt, images),
+          );
         } catch (error) {
-          if (error instanceof ScriptParseError) {
-            problem = error.message;
-          } else {
-            throw error;
+          if (error instanceof PiStructuredAnswerError) {
+            problem = `outline answer was invalid: ${error.message}`;
+            rejectedOutput = error.answerText ?? '';
+            this.logger.warn(
+              {
+                role: 'writer',
+                phase: 'call-in-outline',
+                attempt,
+                problem,
+                slotId: request.slot.id,
+              },
+              'Call-in outline failed hard validation',
+            );
+            continue;
           }
+          throw error;
         }
+        problem = describeOutlineProblem(reply.value.outline) ?? undefined;
+        if (problem === undefined) return reply.value.outline;
+        problem = `outline is invalid: ${problem}`;
+        rejectedOutput = reply.value.outline;
         this.logger.warn(
           {
             role: 'writer',
@@ -402,7 +405,6 @@ export class ScriptWritingOrchestrator {
             attempt,
             problem,
             slotId: request.slot.id,
-            writerPromptVersion,
           },
           'Call-in outline failed hard validation',
         );
@@ -412,10 +414,10 @@ export class ScriptWritingOrchestrator {
       );
     };
 
-    const generateCallInDialogue = async (
-      outline: string,
-      mode: DraftMode,
-    ): Promise<HardValidDraft> => {
+    const generateDialogue = async (
+      outline: string | undefined,
+      previous?: { review: ScriptReview; currentDraft: readonly ScriptTurn[] },
+    ): Promise<Script> => {
       let problem: string | undefined;
       let rejectedOutput = '';
       for (
@@ -423,180 +425,110 @@ export class ScriptWritingOrchestrator {
         attempt <= SCRIPT_LOOP_LIMITS.maxHardValidationAttempts;
         attempt++
       ) {
-        const repair = repairNote(problem, rejectedOutput);
-        const prompt =
-          mode.kind === 'initial'
-            ? buildCallInDialoguePrompt(request, outline, repair)
-            : buildRewritePrompt(request, mode.review, repair);
-        const reply = await callWriter(prompt);
-        rejectedOutput = reply.text;
-        let parsed: ParsedWriterScript;
+        const prompt = buildScriptPrompt({
+          request,
+          ...(outline !== undefined ? { outline } : {}),
+          ...(previous
+            ? {
+                currentDraft: previous.currentDraft,
+                review: previous.review,
+              }
+            : {}),
+          ...(repairNote(problem, rejectedOutput)
+            ? { repair: repairNote(problem, rejectedOutput) }
+            : {}),
+        });
+        let reply: PiAgentStructuredReply<WriterScriptReply>;
         try {
-          parsed = parseWriterScriptOutput(reply.text, parseOptions);
+          reply = await promptWriter(prompt, (agent, images) =>
+            agent.promptScript(prompt, images),
+          );
         } catch (error) {
-          if (error instanceof ScriptParseError) {
-            problem = error.message;
+          if (error instanceof PiStructuredAnswerError) {
+            problem = `script answer was invalid: ${error.message}`;
+            rejectedOutput = error.answerText ?? '';
             this.logger.warn(
               {
                 role: 'writer',
-                phase: 'call-in-dialogue',
+                phase: request.slot.kind,
                 attempt,
                 problem,
                 slotId: request.slot.id,
-                writerPromptVersion,
               },
-              'Call-in dialogue failed hard validation',
+              'Script failed hard validation',
             );
             continue;
           }
           throw error;
         }
-        const validation = validateScript({
+        const result = buildScriptFromReply({
           request,
-          turns: parsed.turns,
-          outline,
-          claimedStoryIds: parsed.storyIds,
+          reply: reply.value,
+          ...(outline !== undefined ? { outline } : {}),
         });
-        if (!validation.valid) {
-          problem = validation.problems.join('; ');
-          this.logger.warn(
-            {
-              role: 'writer',
-              phase: 'call-in-dialogue',
-              attempt,
-              problem,
-              slotId: request.slot.id,
-              writerPromptVersion,
-            },
-            'Call-in dialogue failed hard validation',
-          );
-          continue;
-        }
-        return buildDraft(parsed.turns, outline);
+        if (result.valid) return result.script;
+        problem = result.problems.join('; ');
+        rejectedOutput = JSON.stringify(reply.value, null, 2);
+        this.logger.warn(
+          {
+            role: 'writer',
+            phase: request.slot.kind,
+            attempt,
+            problem,
+            slotId: request.slot.id,
+          },
+          'Script failed hard validation',
+        );
       }
       throw new HardValidationFailedError(
-        `hard validation failed after ${SCRIPT_LOOP_LIMITS.maxHardValidationAttempts} attempts: call-in dialogue rejected: ${problem ?? 'unknown error'}`,
-      );
-    };
-
-    const generateNews = async (mode: DraftMode): Promise<HardValidDraft> => {
-      let problem: string | undefined;
-      let rejectedOutput = '';
-      for (
-        let attempt = 1;
-        attempt <= SCRIPT_LOOP_LIMITS.maxHardValidationAttempts;
-        attempt++
-      ) {
-        const repair = repairNote(problem, rejectedOutput);
-        const prompt =
-          mode.kind === 'initial'
-            ? buildNewsScriptPrompt(request, repair)
-            : buildRewritePrompt(request, mode.review, repair);
-        const reply = await callWriter(prompt);
-        rejectedOutput = reply.text;
-        let parsed: ParsedWriterScript;
-        try {
-          parsed = parseWriterScriptOutput(reply.text, parseOptions);
-        } catch (error) {
-          if (error instanceof ScriptParseError) {
-            problem = error.message;
-            this.logger.warn(
-              {
-                role: 'writer',
-                phase: 'news',
-                attempt,
-                problem,
-                slotId: request.slot.id,
-                writerPromptVersion,
-              },
-              'News script failed hard validation',
-            );
-            continue;
-          }
-          throw error;
-        }
-        const validation = validateScript({
-          request,
-          turns: parsed.turns,
-          claimedStoryIds: parsed.storyIds,
-        });
-        if (!validation.valid) {
-          problem = validation.problems.join('; ');
-          this.logger.warn(
-            {
-              role: 'writer',
-              phase: 'news',
-              attempt,
-              problem,
-              slotId: request.slot.id,
-              writerPromptVersion,
-            },
-            'News script failed hard validation',
-          );
-          continue;
-        }
-        return buildDraft(parsed.turns);
-      }
-      throw new HardValidationFailedError(
-        `hard validation failed after ${SCRIPT_LOOP_LIMITS.maxHardValidationAttempts} attempts: news script rejected: ${problem ?? 'unknown error'}`,
+        `hard validation failed after ${SCRIPT_LOOP_LIMITS.maxHardValidationAttempts} attempts: ${request.slot.kind} script rejected: ${problem ?? 'unknown error'}`,
       );
     };
 
     try {
-      let draft: HardValidDraft;
+      let draft: Script;
       let callInOutline: string | undefined;
       if (request.slot.kind === 'call_in') {
         callInOutline = await generateOutline();
-        draft = await generateCallInDialogue(callInOutline, {
-          kind: 'initial',
-        });
+        draft = await generateDialogue(callInOutline);
       } else {
-        draft = await generateNews({ kind: 'initial' });
+        draft = await generateDialogue(undefined);
       }
-      bestDraft = { draft };
 
-      for (;;) {
-        if (reviewerVerdicts >= SCRIPT_LOOP_LIMITS.maxReviewerVerdicts) {
-          throw new LoopLimitError(
-            'review_rounds_exhausted',
-            `reviewer verdict limit of ${SCRIPT_LOOP_LIMITS.maxReviewerVerdicts} reached`,
-          );
-        }
+      for (
+        let round = 1;
+        round <= SCRIPT_LOOP_LIMITS.maxReviewRounds;
+        round++
+      ) {
         const reviewPrompt = buildReviewPrompt(
           request,
           draft.turns,
           priorReviews,
         );
-        const reply = await callReviewer(reviewPrompt);
-        let review: ScriptReview;
-        try {
-          review = parseScriptReview(reply.text);
-        } catch (error) {
-          if (error instanceof ScriptReviewFormatError) {
-            return rejectWithFailure(
-              'reviewer_output_invalid',
-              `reviewer output was invalid: ${error.message}`,
-            );
-          }
-          throw error;
+        const review = await promptReviewer(reviewPrompt);
+        const unknown = unknownStoryIds(review, pickedIds);
+        if (unknown.length > 0) {
+          throw new ScriptRunError(
+            `reviewer named story id(s) not in the picked set: ${unknown.join(', ')}`,
+            'reviewer_format',
+          );
         }
-        reviewerVerdicts++;
         priorReviews.push(review);
-        lastReview = review;
-        if (
-          !bestDraft ||
-          bestDraft.score === undefined ||
-          review.score > bestDraft.score
-        ) {
-          bestDraft = { draft, score: review.score };
-        }
+        const issueCounts = {
+          hard_blocker: review.issues.filter(
+            (issue) => issue.severity === 'hard_blocker',
+          ).length,
+          should_fix: review.issues.filter(
+            (issue) => issue.severity === 'should_fix',
+          ).length,
+          nitpick: review.issues.filter((issue) => issue.severity === 'nitpick')
+            .length,
+        };
         this.logger.info(
           {
             role: 'reviewer',
-            verdict: review.verdict,
-            score: review.score,
-            blockingIssues: blockingIssues(review).map((issue) => issue.issue),
-            reviewerVerdicts,
+            reviewRound: round,
+            issueCounts,
             totalTokens,
             elapsedMs: elapsedMs(),
             slotId: request.slot.id,
@@ -608,71 +540,62 @@ export class ScriptWritingOrchestrator {
           },
           'Pi script review recorded',
         );
-        if (review.verdict === 'satisfied') {
+
+        const action = decideAfterReview(
+          review,
+          round,
+          SCRIPT_LOOP_LIMITS.maxReviewRounds,
+        );
+        if (action.kind === 'accept') {
           this.logger.info(
             {
               slotId: request.slot.id,
               kind: request.slot.kind,
               storyIds: pickedIds,
               turns: draft.turns.length,
-              reviewerVerdicts,
-              score: review.score,
+              reviewRounds: round,
+              remainingIssues: action.remainingIssues.length,
               totalTokens,
               elapsedMs: elapsedMs(),
               writerPromptVersion,
               reviewerPromptVersion,
               reviewerSchemaVersion,
             },
-            'Pi writer/reviewer loop produced a satisfied script',
+            'Pi writer/reviewer loop accepted the script',
           );
-          return { kind: 'ready', script: draft.script };
+          return {
+            kind: 'ready',
+            script: draft,
+            remainingIssues: action.remainingIssues,
+          };
         }
-        if (reviewerVerdicts >= SCRIPT_LOOP_LIMITS.maxReviewerVerdicts) {
-          const blocking = blockingIssues(review)
+        if (action.kind === 'reject') {
+          const blockers = review.issues
+            .filter((issue) => issue.severity === 'hard_blocker')
             .map((issue) => issue.issue)
             .join('; ');
-          throw new LoopLimitError(
-            'review_rounds_exhausted',
-            `reviewer verdict limit of ${SCRIPT_LOOP_LIMITS.maxReviewerVerdicts} reached with blocking issues remaining: ${blocking}`,
+          return contentRejection(
+            'review_hard_blocker',
+            `final review contains hard blocker(s): ${blockers}`,
+            review,
           );
         }
-        const previous =
-          priorReviews.length >= 2
-            ? priorReviews[priorReviews.length - 2]
-            : undefined;
-        if (previous) {
-          const same = sameBlockingIssues(previous, review);
-          const scoreStalled = review.score <= previous.score;
-          if (same || scoreStalled) {
-            const detail = same
-              ? 'blocking issues are unchanged'
-              : `review score did not improve (${previous.score} -> ${review.score})`;
-            throw new LoopLimitError(
-              'stalled_progress',
-              `reviewer loop stalled after ${reviewerVerdicts} verdict(s): ${detail}`,
-            );
-          }
-        }
-        if (request.slot.kind === 'call_in') {
-          if (callInOutline === undefined) {
-            throw new Error('call-in outline missing during rewrite');
-          }
-          draft = await generateCallInDialogue(callInOutline, {
-            kind: 'rewrite',
-            review,
-          });
-        } else {
-          draft = await generateNews({ kind: 'rewrite', review });
-        }
+
+        draft =
+          request.slot.kind === 'call_in'
+            ? await generateDialogue(callInOutline, {
+                review,
+                currentDraft: draft.turns,
+              })
+            : await generateDialogue(undefined, {
+                review,
+                currentDraft: draft.turns,
+              });
       }
+      throw new Error('review loop ended without a decision');
     } catch (error) {
-      if (error instanceof LoopLimitError) {
-        return rejectWithFailure(error.label, error.message, {
-          review: lastReview,
-        });
-      }
       if (error instanceof HardValidationFailedError) {
-        return rejectWithFailure('hard_validation_failed', error.message);
+        return contentRejection('hard_validation', error.message);
       }
       throw error;
     }

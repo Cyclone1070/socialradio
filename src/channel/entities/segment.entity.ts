@@ -1,4 +1,7 @@
-import { ScriptTurn } from '../../script/types/script.types';
+import {
+  decodeStoredScript,
+  type StoredScript,
+} from '../../script/script-document';
 import { SLOT_KINDS, type SlotKind } from './slot.entity';
 
 export abstract class Segment {
@@ -174,8 +177,7 @@ export class MusicSegment extends Segment {
 export class TalkSegment extends Segment {
   readonly type = 'talk' as const;
   private _status: 'generating' | 'ready' | 'failed' = 'generating';
-  private _script: ScriptTurn[] | null = null;
-  private _outline: string | null = null;
+  private _script: StoredScript | null = null;
 
   constructor(
     slotId?: string | null,
@@ -207,46 +209,16 @@ export class TalkSegment extends Segment {
     this._status = value;
   }
 
-  get outline(): string | null {
-    return this._outline;
+  get script(): StoredScript | null {
+    return this._script ? decodeStoredScript(this._script) : null;
   }
 
-  set outline(value: string | null | undefined) {
-    const trimmed = value?.trim();
-    this._outline = trimmed ? trimmed : null;
-  }
-
-  get script(): readonly ScriptTurn[] | null {
-    return this._script
-      ? Object.freeze(this._script.map((t) => Object.freeze({ ...t })))
-      : null;
-  }
-
-  set script(value: ScriptTurn[] | null) {
+  set script(value: StoredScript | null | undefined) {
     if (value === null || value === undefined) {
       this._script = null;
       return;
     }
-    if (!Array.isArray(value)) {
-      throw new Error('script must be an array or null');
-    }
-    for (const turn of value) {
-      if (
-        !turn ||
-        typeof turn.speaker !== 'string' ||
-        !turn.speaker.trim() ||
-        typeof turn.text !== 'string' ||
-        !turn.text.trim()
-      ) {
-        throw new Error(
-          'Each script turn must have a non-empty speaker and text',
-        );
-      }
-    }
-    this._script = value.map((t) => ({
-      speaker: t.speaker.trim(),
-      text: t.text.trim(),
-    }));
+    this._script = decodeStoredScript(value);
   }
 }
 

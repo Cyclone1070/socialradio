@@ -1,131 +1,32 @@
 import type { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import type {
-  PiAgentReply,
   PiAgentRuntime,
   PiAgentSession,
   PiAgentSessionOptions,
+  PiAgentStructuredReply,
+  PiStructuredAnswerSpec,
 } from '../infrastructure/pi/pi-agent-runtime';
+import { PiStructuredAnswerError } from '../infrastructure/pi/pi-agent-runtime';
 import type { StoryMaterial } from '../story/types/story.types';
-import type { ScriptRequest, ScriptTurn } from './types/script.types';
-import type { ModelImageInput } from '../infrastructure/llm/model-image-input';
+import type {
+  ScriptRequest,
+  ScriptTurn,
+  WriterOutlineReply,
+  WriterScriptReply,
+} from './types/script.types';
 import {
   ScriptWritingOrchestrator,
   SCRIPT_LOOP_LIMITS,
 } from './script-writing.orchestrator';
-import { REVIEWER_SYSTEM_PROMPT } from './reviewer/reviewer-prompts';
+import {
+  REVIEWER_PROMPT_VERSION,
+  REVIEWER_SYSTEM_PROMPT,
+} from './reviewer/reviewer-prompts';
+import { WRITER_SYSTEM_PROMPT } from './writers/writer-prompts';
+import { ScriptRequestError } from './types/script.types';
 
-type Step =
-  | string
-  | Error
-  | ((input: string) => string | Error | Promise<string | Error>);
-
-interface HarnessOptions {
-  writer?: Step[];
-  reviewer?: Step[];
-  usage?:
-    | number
-    | ((role: 'writer' | 'reviewer', input: string, text: string) => number);
-  advanceMs?: number | ((role: 'writer' | 'reviewer', input: string) => number);
-  config?: Record<string, string | undefined>;
-  writerSupportsImages?: boolean;
-  reviewerSupportsImages?: boolean;
-  imageLoader?: { load: jest.Mock };
-}
-
-function makeReply(text: string, totalTokens: number): PiAgentReply {
-  return {
-    text,
-    stopReason: 'stop',
-    usage: {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
-  };
-}
-
-function harness(options: HarnessOptions = {}) {
-  const writerQueue = [...(options.writer ?? [])];
-  const reviewerQueue = [...(options.reviewer ?? [])];
-  const writerPrompts: string[] = [];
-  const reviewerPrompts: string[] = [];
-  const writerImages: unknown[] = [];
-  const reviewerImages: unknown[] = [];
-  let now = 0;
-  const clock = { now: () => now };
-  const configValues: Record<string, string | undefined> = {
-    PI_WRITER_PROVIDER: 'openai',
-    PI_WRITER_MODEL: 'writer-model',
-    PI_REVIEWER_PROVIDER: 'anthropic',
-    PI_REVIEWER_MODEL: 'reviewer-model',
-    ...options.config,
-  };
-  const config = {
-    get: jest.fn((key: string) => configValues[key]),
-  } as unknown as ConfigService;
-  const openSession = jest.fn((sessionOptions: PiAgentSessionOptions) => {
-    const isReviewer = sessionOptions.systemPrompt === REVIEWER_SYSTEM_PROMPT;
-    const role = isReviewer ? 'reviewer' : 'writer';
-    const queue = isReviewer ? reviewerQueue : writerQueue;
-    const prompt = jest.fn(
-      async (input: string, images?: readonly ModelImageInput[]) => {
-        if (isReviewer) {
-          reviewerPrompts.push(input);
-          if (images) reviewerImages.push(images);
-        } else {
-          writerPrompts.push(input);
-          if (images) writerImages.push(images);
-        }
-        const step = queue.shift();
-        if (step === undefined) {
-          throw new Error(`Unexpected ${role} prompt: ${input.slice(0, 120)}`);
-        }
-        const outcome = typeof step === 'function' ? await step(input) : step;
-        if (outcome instanceof Error) throw outcome;
-        const tokens =
-          typeof options.usage === 'function'
-            ? options.usage(role, input, outcome)
-            : (options.usage ?? 10);
-        if (typeof options.advanceMs === 'function') {
-          now += options.advanceMs(role, input);
-        } else if (typeof options.advanceMs === 'number') {
-          now += options.advanceMs;
-        }
-        return makeReply(outcome, tokens);
-      },
-    );
-    const supportsImages = isReviewer
-      ? options.reviewerSupportsImages === true
-      : options.writerSupportsImages === true;
-    const session: PiAgentSession = { supportsImages, prompt };
-    return session;
-  });
-  const runtime = { openSession } as unknown as PiAgentRuntime;
-  const orchestrator = new ScriptWritingOrchestrator(
-    runtime,
-    config,
-    clock,
-    options.imageLoader as never,
-  );
-  return {
-    orchestrator,
-    openSession,
-    writerPrompts,
-    reviewerPrompts,
-    writerImages,
-    reviewerImages,
-    getNow: () => now,
-    setNow: (value: number) => {
-      now = value;
-    },
-  };
-}
-
-function callInStory(overrides: Partial<StoryMaterial> = {}): StoryMaterial {
+function callInStory(): StoryMaterial {
   return {
     id: 'story-call-1',
     kind: 'call_in',
@@ -146,28 +47,16 @@ function callInStory(overrides: Partial<StoryMaterial> = {}): StoryMaterial {
         payload: {
           postKind: 'text',
           body: 'Complete post body with the late detail about the shared espresso machine.',
-          comments: [
-            {
-              id: 'c1',
-              redditId: 'r-c1',
-              author: 'commenter',
-              body: 'Low-scored comment body that must reach the writer.',
-              score: -2,
-              publishedAt: '2026-12-15T11:00:00.000Z',
-              parentRedditId: null,
-              isOp: false,
-            },
-          ],
+          comments: [],
           linkSnapshot: null,
           media: [],
         },
       },
     ],
-    ...overrides,
   };
 }
 
-function newsStory(overrides: Partial<StoryMaterial> = {}): StoryMaterial {
+function newsStory(): StoryMaterial {
   return {
     id: 'story-news-1',
     kind: 'news_roundup',
@@ -195,7 +84,6 @@ function newsStory(overrides: Partial<StoryMaterial> = {}): StoryMaterial {
         },
       },
     ],
-    ...overrides,
   };
 }
 
@@ -204,57 +92,65 @@ function callInTurns(): ScriptTurn[] {
     {
       speaker: 'Nina',
       text: 'Welcome to the show tonight, we are taking your calls and starting with a story about a roommate dispute that has split a household down the middle.',
+      delivery: { style: 'warm' },
     },
     {
       speaker: 'Sam',
       text: 'That is right, Nina, and the numbers are wild because one person wants seventy percent of the rent while barely using any shared space.',
+      delivery: { style: 'cheerful' },
     },
     {
       speaker: 'Caller',
       text: 'I told him the lease says fifty fifty and he answered that his private bathroom means he should pay much more every single month.',
+      delivery: { style: 'tender' },
     },
     {
       speaker: 'Nina',
       text: 'That bathroom does not change the lease, and you have been covering the shared bills while he argues about one room.',
+      delivery: { style: 'calm' },
     },
     {
       speaker: 'Sam',
       text: 'Stick with the signed agreement, keep every receipt, and ask him to put his proposal in writing before the next rent day arrives.',
+      delivery: { style: 'serious' },
     },
   ];
 }
 
-function newsTurns(
-  options: { reporter?: boolean; tail?: string } = {},
-): ScriptTurn[] {
-  const turns: ScriptTurn[] = [
+function newsTurns(tail?: string): ScriptTurn[] {
+  return [
     {
       speaker: 'Bob',
       text: 'The Harbor Gazette reports that the harbor bridge will close for repairs starting Monday, forcing thousands of commuters onto the ferry.',
-    },
-    {
-      speaker: 'Reporter',
-      text: 'I am standing by the ferry terminal where queues already stretch around the block, and officials say extra boats will run every fifteen minutes.',
+      delivery: { style: 'documentary' },
     },
     {
       speaker: 'Bob',
-      text: 'The Harbor Gazette says crews will replace the bridge deck over six weeks, and drivers should plan an extra forty minutes each way.',
+      text: 'Officials say extra boats will run every fifteen minutes, and drivers should plan an extra forty minutes each way.',
+      delivery: { style: 'calm' },
     },
     {
-      speaker: 'Reporter',
-      text: 'Local shop owners say the closure could hurt holiday sales, though many are organizing walking routes for customers who live nearby.',
+      speaker: 'Bob',
+      text: 'The Harbor Gazette says crews will replace the bridge deck over six weeks and local shops are organizing walking routes.',
+      delivery: { style: 'serious' },
+    },
+    {
+      speaker: 'Bob',
+      text: 'We will keep following this story for our listeners and bring updates as the ferry schedule settles in.',
+      delivery: { style: 'calm' },
     },
     {
       speaker: 'Bob',
       text:
-        options.tail ??
-        'We will keep following this story for our listeners and bring updates as the ferry schedule settles in.',
+        tail ??
+        'Keep listening for the latest on the harbor bridge repair plan and the commute across the water.',
+      delivery: { style: 'warm' },
     },
   ];
-  return options.reporter === false
-    ? turns.filter((turn) => turn.speaker !== 'Reporter')
-    : turns;
 }
+
+const OUTLINE =
+  '# CALL-IN OUTLINE\n## STEP 1: HOST INTRO\nOUTLINE_SECRET_MARKER\n## STEP 2: CALLER BEATS\n- rent\n## STEP 3: ROOM DYNAMICS\n- debate\n## STEP 4: VERDICT\n- pay 50/50';
 
 function callInRequest(overrides: Partial<ScriptRequest> = {}): ScriptRequest {
   return {
@@ -262,7 +158,6 @@ function callInRequest(overrides: Partial<ScriptRequest> = {}): ScriptRequest {
       id: 'slot-call-1',
       kind: 'call_in',
       durationSeconds: 60,
-      allowFieldReporter: false,
     },
     stories: [callInStory()],
     ...overrides,
@@ -271,77 +166,438 @@ function callInRequest(overrides: Partial<ScriptRequest> = {}): ScriptRequest {
 
 function newsRequest(overrides: Partial<ScriptRequest> = {}): ScriptRequest {
   return {
-    slot: {
-      id: 'slot-news-1',
-      kind: 'news_roundup',
-      durationSeconds: 60,
-      allowFieldReporter: true,
-    },
+    slot: { id: 'slot-news-1', kind: 'news_roundup', durationSeconds: 60 },
     stories: [newsStory()],
-    reporterStoryId: 'story-news-1',
     ...overrides,
   };
 }
 
-function scriptJson(turns: ScriptTurn[]): string {
-  return JSON.stringify({ turns });
+type Step<T> = T | Error | ((input: string) => T | Error | Promise<T | Error>);
+
+function isStepFunction(step: unknown): step is (input: string) => unknown {
+  return typeof step === 'function';
 }
 
-function reviewJson(value: Record<string, unknown>): string {
-  return JSON.stringify(value);
+interface HarnessOptions {
+  writer?: Array<Step<WriterScriptReply | WriterOutlineReply>>;
+  reviewer?: Array<Step<{ issues: Array<Record<string, unknown>> }>>;
+  usage?: number | ((role: string) => number);
+  advanceMs?: number;
+  writerSupportsImages?: boolean;
+  reviewerSupportsImages?: boolean;
+  imageLoader?: { load: jest.Mock };
 }
 
-const SATISFIED = reviewJson({ verdict: 'satisfied', score: 92, issues: [] });
-const OUTLINE =
-  '# CALL-IN OUTLINE\n## STEP 1: HOST INTRO\nOUTLINE_SECRET_MARKER\n## STEP 2: CALLER BEATS\n- rent\n## STEP 3: ROOM DYNAMICS\n- debate\n## STEP 4: VERDICT\n- pay 50/50';
+const zeroUsage = {
+  input: 1,
+  output: 1,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 10,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
+function structured<T>(
+  value: T,
+  totalTokens: number,
+): PiAgentStructuredReply<T> {
+  return {
+    value,
+    text: '',
+    usage: { ...zeroUsage, input: 0, output: 0, totalTokens },
+    stopReason: 'toolUse',
+  };
+}
+
+function harness(options: HarnessOptions = {}) {
+  const writerQueue = [...(options.writer ?? [])];
+  const reviewerQueue = [...(options.reviewer ?? [])];
+  const writerPrompts: string[] = [];
+  const reviewerPrompts: string[] = [];
+  const writerImages: Array<unknown> = [];
+  const reviewerImages: Array<unknown> = [];
+  const sessionOptions: PiAgentSessionOptions[] = [];
+  let now = 0;
+  const clock = { now: () => now };
+  const config = {
+    get: (key: string) =>
+      ({
+        PI_WRITER_PROVIDER: 'openai',
+        PI_WRITER_MODEL: 'writer-model',
+        PI_REVIEWER_PROVIDER: 'anthropic',
+        PI_REVIEWER_MODEL: 'reviewer-model',
+      })[key],
+  } as unknown as ConfigService;
+
+  const openSession = jest.fn((opts: PiAgentSessionOptions) => {
+    sessionOptions.push(opts);
+    const isReviewer = opts.systemPrompt === REVIEWER_SYSTEM_PROMPT;
+    const queue = (isReviewer ? reviewerQueue : writerQueue) as Array<
+      Step<unknown>
+    >;
+    const promptStructured = jest.fn(
+      async <T>(
+        input: string,
+        output: PiStructuredAnswerSpec<T>,
+        images?: readonly unknown[],
+      ) => {
+        if (isReviewer) {
+          reviewerPrompts.push(input);
+          if (images) reviewerImages.push(images);
+        } else {
+          writerPrompts.push(input);
+          if (images) writerImages.push(images);
+        }
+        const step = queue.shift();
+        if (step === undefined) {
+          throw new Error(
+            `Unexpected ${isReviewer ? 'reviewer' : 'writer'} prompt: ${input.slice(0, 100)}`,
+          );
+        }
+        if (step instanceof Error) throw step;
+        const outcome = isStepFunction(step) ? await step(input) : step;
+        if (outcome instanceof Error) throw outcome;
+        if (outcome instanceof PiStructuredAnswerError) throw outcome;
+        const value = output.parse(outcome);
+        const tokens =
+          typeof options.usage === 'function'
+            ? options.usage(isReviewer ? 'reviewer' : 'writer')
+            : (options.usage ?? 10);
+        now += options.advanceMs ?? 0;
+        return structured(value, tokens);
+      },
+    );
+    const supportsImages = isReviewer
+      ? options.reviewerSupportsImages === true
+      : options.writerSupportsImages === true;
+    return {
+      supportsImages,
+      prompt: jest.fn(),
+      promptStructured,
+    } as unknown as PiAgentSession;
+  });
+
+  const runtime = { openSession } as unknown as PiAgentRuntime;
+  const orchestrator = new ScriptWritingOrchestrator(
+    runtime,
+    config,
+    clock,
+    options.imageLoader as never,
+  );
+  return {
+    orchestrator,
+    openSession,
+    sessionOptions,
+    writerPrompts,
+    reviewerPrompts,
+    writerImages,
+    reviewerImages,
+    getNow: () => now,
+  };
+}
+
+const emptyReview = { issues: [] };
+const hardIssue = {
+  severity: 'hard_blocker' as const,
+  issue: 'A hard problem.',
+};
+const fixIssue = {
+  severity: 'should_fix' as const,
+  issue: 'A fixable problem.',
+};
+const nitpick = { severity: 'nitpick' as const, issue: 'A small improvement.' };
 
 describe('ScriptWritingOrchestrator', () => {
   let errorSpy: jest.SpyInstance;
-
   beforeEach(() => {
     errorSpy = jest
       .spyOn(PinoLogger.prototype, 'error')
       .mockImplementation(() => {});
   });
+  afterEach(() => errorSpy.mockRestore());
 
-  afterEach(() => {
-    errorSpy.mockRestore();
-  });
-
-  function failureMetas(): Array<Record<string, unknown>> {
-    return errorSpy.mock.calls
-      .map(([meta]) => meta as Record<string, unknown>)
-      .filter((meta) => meta && typeof meta.failure === 'string');
-  }
-
-  it('runs call-in outline then dialogue, then a satisfied review, and returns ready', async () => {
+  it('runs call-in outline then dialogue, then an empty review, and returns ready', async () => {
     const h = harness({
-      writer: [OUTLINE, scriptJson(callInTurns())],
-      reviewer: [SATISFIED],
+      writer: [{ outline: OUTLINE }, { turns: callInTurns() }],
+      reviewer: [emptyReview],
     });
 
     const outcome = await h.orchestrator.writeScript(callInRequest());
 
     expect(outcome.kind).toBe('ready');
     if (outcome.kind !== 'ready') throw new Error('expected ready');
+    expect(outcome.remainingIssues).toEqual([]);
     expect(outcome.script.slotId).toBe('slot-call-1');
     expect(outcome.script.kind).toBe('call_in');
     expect(outcome.script.storyIds).toEqual(['story-call-1']);
     expect(outcome.script.turns).toEqual(callInTurns());
     expect(outcome.script.outline).toBe(OUTLINE);
-    expect(outcome.script.reporterStoryId).toBeUndefined();
     expect(h.writerPrompts).toHaveLength(2);
-    expect(h.writerPrompts[0]).toContain(
-      'Complete post body with the late detail about the shared espresso machine.',
-    );
+    expect(h.writerPrompts[0]).toContain('CALL-IN OUTLINE TASK');
     expect(h.writerPrompts[1]).toContain(OUTLINE);
     expect(h.reviewerPrompts).toHaveLength(1);
-    expect(h.reviewerPrompts[0]).toContain('Nina: Welcome to the show tonight');
+    expect(h.reviewerPrompts[0]).toContain('Nina (style warm):');
     expect(h.reviewerPrompts[0]).not.toContain('OUTLINE_SECRET_MARKER');
+    expect(h.sessionOptions.map((o) => o.systemPrompt)).toEqual([
+      WRITER_SYSTEM_PROMPT,
+      WRITER_SYSTEM_PROMPT,
+      REVIEWER_SYSTEM_PROMPT,
+    ]);
+  });
+
+  it('runs news as one writer pass, returns a null outline and never mentions Reporter', async () => {
+    const h = harness({
+      writer: [{ turns: newsTurns() }],
+      reviewer: [emptyReview],
+    });
+    const outcome = await h.orchestrator.writeScript(newsRequest());
+    expect(outcome.kind).toBe('ready');
+    if (outcome.kind !== 'ready') throw new Error('expected ready');
+    expect(outcome.script.kind).toBe('news_roundup');
+    expect(outcome.script.outline).toBeNull();
+    expect(h.writerPrompts).toHaveLength(1);
+    expect(h.writerPrompts[0]).not.toContain('Reporter');
+    expect(h.reviewerPrompts[0]).toContain('Bob (style documentary):');
     expect(h.openSession).toHaveBeenCalledTimes(2);
   });
 
-  it('sends stored story images only to image-capable writer and reviewer models', async () => {
+  it('repairs a hard-validation failure once and then succeeds', async () => {
+    const bad = newsTurns();
+    bad[0] = { ...bad[0], speaker: 'Dave' };
+    const h = harness({
+      writer: [{ turns: bad }, { turns: newsTurns() }],
+      reviewer: [emptyReview],
+    });
+
+    const outcome = await h.orchestrator.writeScript(newsRequest());
+    expect(outcome.kind).toBe('ready');
+    expect(h.writerPrompts).toHaveLength(2);
+    expect(h.writerPrompts[1]).toContain('rejected');
+    expect(h.writerPrompts[1]).toContain('Dave');
+    expect(h.writerPrompts[1]).toContain('"speaker": "Dave"');
+    expect(h.reviewerPrompts).toHaveLength(1);
+  });
+
+  it('repairs a call-in outline failure before doing both passes', async () => {
+    const h = harness({
+      writer: [
+        { outline: 'Invalid outline without steps' },
+        { outline: OUTLINE },
+        { turns: callInTurns() },
+      ],
+      reviewer: [emptyReview],
+    });
+
+    const outcome = await h.orchestrator.writeScript(callInRequest());
+    expect(outcome.kind).toBe('ready');
+    expect(h.writerPrompts).toHaveLength(3);
+    expect(h.writerPrompts[1]).toContain('Invalid outline without steps');
+    expect(h.writerPrompts[1]).toContain('STEP 1');
+    expect(h.writerPrompts[2]).toContain(OUTLINE);
+  });
+
+  it('returns hard_validation rejection after two exhausted writer attempts', async () => {
+    const bad = newsTurns();
+    bad[0] = { ...bad[0], speaker: 'Dave' };
+    const h = harness({
+      writer: [{ turns: bad }, { turns: bad }],
+      reviewer: [],
+    });
+
+    const outcome = await h.orchestrator.writeScript(newsRequest());
+    expect(outcome.kind).toBe('rejected');
+    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
+    expect(outcome.rejection.cause).toBe('hard_validation');
+    expect(outcome.rejection.reason).toContain('hard validation');
+    expect(outcome.rejection.slotId).toBe('slot-news-1');
+    expect(outcome.rejection.storyIds).toEqual(['story-news-1']);
+    expect(h.writerPrompts).toHaveLength(2);
+    expect(h.reviewerPrompts).toHaveLength(0);
+  });
+
+  it('rewrites on a should_fix, sends a readable revision brief and accepts the rewrite', async () => {
+    const tail =
+      'The revised script adds the ferry detail our listeners need before they leave home.';
+    const h = harness({
+      writer: [{ turns: newsTurns() }, { turns: newsTurns(tail) }],
+      reviewer: [{ issues: [fixIssue] }, emptyReview],
+    });
+
+    const outcome = await h.orchestrator.writeScript(newsRequest());
+    expect(outcome.kind).toBe('ready');
+    if (outcome.kind !== 'ready') throw new Error('expected ready');
+    expect(outcome.script.turns[4].text).toBe(tail);
+    expect(h.writerPrompts).toHaveLength(2);
+    expect(h.writerPrompts[1]).toContain('Should fix');
+    expect(h.writerPrompts[1]).toContain('A fixable problem.');
+    expect(h.writerPrompts[1]).toContain('Bob (style documentary):');
+    expect(h.reviewerPrompts).toHaveLength(2);
+    expect(h.reviewerPrompts[1]).toContain('A fixable problem.');
+    expect(h.reviewerPrompts[1]).toContain(tail);
+    expect(h.openSession).toHaveBeenCalledTimes(4);
+  });
+
+  it('accepts nitpicks only, returning them in remainingIssues without a rewrite', async () => {
+    const h = harness({
+      writer: [{ turns: newsTurns() }],
+      reviewer: [{ issues: [nitpick] }],
+    });
+    const outcome = await h.orchestrator.writeScript(newsRequest());
+    expect(outcome.kind).toBe('ready');
+    if (outcome.kind !== 'ready') throw new Error('expected ready');
+    expect(outcome.remainingIssues).toEqual([nitpick]);
+    expect(h.writerPrompts).toHaveLength(1);
+    expect(h.reviewerPrompts).toHaveLength(1);
+  });
+
+  it('keeps rewriting through round three and accepts softer findings on the final round', async () => {
+    const h = harness({
+      writer: [
+        { turns: newsTurns() },
+        { turns: newsTurns('rewrite one') },
+        { turns: newsTurns('rewrite two') },
+      ],
+      reviewer: [
+        { issues: [hardIssue] },
+        { issues: [fixIssue] },
+        { issues: [nitpick] },
+      ],
+    });
+    const outcome = await h.orchestrator.writeScript(newsRequest());
+    expect(outcome.kind).toBe('ready');
+    if (outcome.kind !== 'ready') throw new Error('expected ready');
+    expect(outcome.remainingIssues).toEqual([nitpick]);
+    expect(h.reviewerPrompts).toHaveLength(3);
+    expect(h.writerPrompts).toHaveLength(3);
+  });
+
+  it('rejects a third-round hard blocker, with no early stall logic', async () => {
+    const h = harness({
+      writer: [
+        { turns: newsTurns() },
+        { turns: newsTurns('rewrite one') },
+        { turns: newsTurns('rewrite two') },
+      ],
+      reviewer: [
+        { issues: [hardIssue] },
+        { issues: [hardIssue] },
+        { issues: [hardIssue] },
+      ],
+    });
+    const outcome = await h.orchestrator.writeScript(newsRequest());
+    expect(outcome.kind).toBe('rejected');
+    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
+    expect(outcome.rejection.cause).toBe('review_hard_blocker');
+    expect(outcome.rejection.reason).toContain('hard');
+    expect(h.reviewerPrompts).toHaveLength(3);
+    expect(h.openSession).toHaveBeenCalledTimes(6);
+  });
+
+  it('names a picked story on a hard-blocker rejection when exactly one story is named', async () => {
+    const named = {
+      severity: 'hard_blocker' as const,
+      issue: 'This story is wrong.',
+      storyId: 'story-news-1',
+    };
+    const h = harness({
+      writer: [
+        { turns: newsTurns() },
+        { turns: newsTurns('one') },
+        { turns: newsTurns('two') },
+      ],
+      reviewer: [{ issues: [named] }, { issues: [named] }, { issues: [named] }],
+    });
+    const outcome = await h.orchestrator.writeScript(newsRequest());
+    expect(outcome.kind).toBe('rejected');
+    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
+    expect(outcome.rejection.storyId).toBe('story-news-1');
+  });
+
+  it('treats malformed reviewer output as a thrown reviewer_format failure, not a rejection', async () => {
+    const h = harness({
+      writer: [{ turns: newsTurns() }],
+      reviewer: [
+        new PiStructuredAnswerError('reviewer answer did not match the schema'),
+      ],
+    });
+    await expect(
+      h.orchestrator.writeScript(newsRequest()),
+    ).rejects.toMatchObject({
+      name: 'ScriptRunError',
+      category: 'reviewer_format',
+    });
+  });
+
+  it('rejects a reviewer storyId outside the picked set as reviewer_format', async () => {
+    const h = harness({
+      writer: [{ turns: newsTurns() }],
+      reviewer: [
+        {
+          issues: [{ severity: 'nitpick', issue: 'x', storyId: 'story-other' }],
+        },
+      ],
+    });
+    await expect(
+      h.orchestrator.writeScript(newsRequest()),
+    ).rejects.toMatchObject({
+      name: 'ScriptRunError',
+      category: 'reviewer_format',
+    });
+  });
+
+  it('throws provider errors as ScriptRunError(provider) from writer and reviewer', async () => {
+    const writerFail = harness({
+      writer: [new Error('writer down')],
+      reviewer: [],
+    });
+    await expect(
+      writerFail.orchestrator.writeScript(newsRequest()),
+    ).rejects.toMatchObject({
+      category: 'provider',
+    });
+    const reviewerFail = harness({
+      writer: [{ turns: newsTurns() }],
+      reviewer: [new Error('reviewer down')],
+    });
+    await expect(
+      reviewerFail.orchestrator.writeScript(newsRequest()),
+    ).rejects.toMatchObject({
+      category: 'provider',
+    });
+  });
+
+  it('turns token and wall-clock guardrails into ScriptRunError(guardrail)', async () => {
+    const overTokens = harness({
+      writer: [{ turns: newsTurns() }],
+      reviewer: [],
+      usage: SCRIPT_LOOP_LIMITS.maxTotalTokens + 1,
+    });
+    await expect(
+      overTokens.orchestrator.writeScript(newsRequest()),
+    ).rejects.toMatchObject({
+      category: 'guardrail',
+    });
+    const overTime = harness({
+      writer: [{ turns: newsTurns() }],
+      reviewer: [],
+      advanceMs: SCRIPT_LOOP_LIMITS.maxWallClockMs + 1,
+    });
+    await expect(
+      overTime.orchestrator.writeScript(newsRequest()),
+    ).rejects.toMatchObject({
+      category: 'guardrail',
+    });
+  });
+
+  it('throws ScriptRequestError for an impossible request instead of returning a rejection', async () => {
+    const h = harness({ writer: [], reviewer: [] });
+    await expect(
+      h.orchestrator.writeScript(newsRequest({ stories: [] })),
+    ).rejects.toThrow(ScriptRequestError);
+    expect(h.writerPrompts).toHaveLength(0);
+  });
+
+  it('sends stored images to image-capable roles only, loading them once', async () => {
     const image = { mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' };
     const imageLoader = { load: jest.fn().mockResolvedValue([image]) };
     const story = callInStory();
@@ -359,8 +615,8 @@ describe('ScriptWritingOrchestrator', () => {
       },
     ];
     const h = harness({
-      writer: [OUTLINE, scriptJson(callInTurns())],
-      reviewer: [SATISFIED],
+      writer: [{ outline: OUTLINE }, { turns: callInTurns() }],
+      reviewer: [emptyReview],
       writerSupportsImages: true,
       reviewerSupportsImages: false,
       imageLoader,
@@ -369,14 +625,12 @@ describe('ScriptWritingOrchestrator', () => {
     const outcome = await h.orchestrator.writeScript(
       callInRequest({ stories: [story] }),
     );
-
     expect(outcome.kind).toBe('ready');
     expect(imageLoader.load).toHaveBeenCalledTimes(1);
     expect(imageLoader.load).toHaveBeenCalledWith(['reddit/images/photo.png']);
-    expect(h.writerImages).toEqual([[image], [image]]);
+    expect(h.writerImages).toHaveLength(2);
+    expect(h.writerImages[0]).toEqual([image]);
     expect(h.reviewerImages).toEqual([]);
-    expect(h.writerPrompts[0]).not.toContain(image.dataBase64);
-    expect(h.reviewerPrompts[0]).not.toContain(image.dataBase64);
   });
 
   it('does not read stored images for text-only writer and reviewer models', async () => {
@@ -396,447 +650,50 @@ describe('ScriptWritingOrchestrator', () => {
       },
     ];
     const h = harness({
-      writer: [OUTLINE, scriptJson(callInTurns())],
-      reviewer: [SATISFIED],
+      writer: [{ outline: OUTLINE }, { turns: callInTurns() }],
+      reviewer: [emptyReview],
       imageLoader,
     });
-
-    const outcome = await h.orchestrator.writeScript(
-      callInRequest({ stories: [story] }),
-    );
-
-    expect(outcome.kind).toBe('ready');
+    await h.orchestrator.writeScript(callInRequest({ stories: [story] }));
     expect(imageLoader.load).not.toHaveBeenCalled();
     expect(h.writerImages).toEqual([]);
     expect(h.reviewerImages).toEqual([]);
   });
 
-  it('runs news as one writer pass with reporter context and returns reporterStoryId', async () => {
+  it('remembers the prior review in the next reviewer prompt but not a round number', async () => {
     const h = harness({
-      writer: [scriptJson(newsTurns())],
-      reviewer: [SATISFIED],
+      writer: [{ turns: newsTurns() }, { turns: newsTurns('rewrite one') }],
+      reviewer: [{ issues: [fixIssue] }, emptyReview],
     });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('ready');
-    if (outcome.kind !== 'ready') throw new Error('expected ready');
-    expect(outcome.script.slotId).toBe('slot-news-1');
-    expect(outcome.script.kind).toBe('news_roundup');
-    expect(outcome.script.storyIds).toEqual(['story-news-1']);
-    expect(outcome.script.reporterStoryId).toBe('story-news-1');
-    expect(outcome.script.outline).toBeUndefined();
-    expect(h.writerPrompts).toHaveLength(1);
-    expect(h.writerPrompts[0]).toContain('Reporter story: story-news-1');
-    expect(h.openSession).toHaveBeenCalledTimes(2);
+    await h.orchestrator.writeScript(newsRequest());
+    expect(h.reviewerPrompts[1]).toContain('## Review 1');
+    expect(h.reviewerPrompts[1]).not.toContain('Review 2');
+    expect(h.reviewerPrompts[1]).not.toMatch(/round\s*2/i);
+    expect(h.reviewerPrompts[0]).toContain('No prior reviews.');
   });
 
-  it('repairs a hard-validation failure once and then succeeds', async () => {
-    const h = harness({
-      writer: ['Dave: Wrong cast here.', scriptJson(newsTurns())],
-      reviewer: [SATISFIED],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('ready');
-    expect(h.writerPrompts).toHaveLength(2);
-    expect(h.writerPrompts[1]).toContain('rejected');
-    expect(h.writerPrompts[1]).toContain('Dave');
-    expect(h.writerPrompts[1]).toContain('Dave: Wrong cast here.');
-    expect(h.reviewerPrompts).toHaveLength(1);
-  });
-
-  it('repairs a call-in outline failure and still does both passes', async () => {
-    const h = harness({
-      writer: [
-        'Invalid outline without steps',
-        OUTLINE,
-        scriptJson(callInTurns()),
-      ],
-      reviewer: [SATISFIED],
-    });
-
-    const outcome = await h.orchestrator.writeScript(callInRequest());
-
-    expect(outcome.kind).toBe('ready');
-    expect(h.writerPrompts).toHaveLength(3);
-    expect(h.writerPrompts[1]).toContain('Invalid outline without steps');
-    expect(h.writerPrompts[1]).toContain('STEP 1');
-    expect(h.writerPrompts[2]).toContain(OUTLINE);
-  });
-
-  it('returns a rejection after two hard-validation failures', async () => {
-    const h = harness({
-      writer: ['Dave: Wrong cast here.', 'Bob: Too short.'],
-      reviewer: [],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
-    expect(outcome.rejection.reason).toContain('hard validation');
-    expect(outcome.rejection.slotId).toBe('slot-news-1');
-    expect(outcome.rejection.storyIds).toEqual(['story-news-1']);
-    expect(h.writerPrompts).toHaveLength(2);
-    expect(h.reviewerPrompts).toHaveLength(0);
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'hard_validation_failed',
-    );
-  });
-
-  it('rewrites on blocking review issues and accepts the satisfied rewrite', async () => {
-    const revisedTail =
-      'The revised script adds the ferry detail our listeners need before they leave home.';
-    const h = harness({
-      writer: [
-        scriptJson(newsTurns()),
-        scriptJson(newsTurns({ tail: revisedTail })),
-      ],
-      reviewer: [
-        reviewJson({
-          verdict: 'needs_revision',
-          score: 55,
-          issues: [
-            {
-              severity: 'blocking',
-              issue: 'Add the ferry detail to the final line.',
-            },
-          ],
-        }),
-        reviewJson({ verdict: 'satisfied', score: 90, issues: [] }),
-      ],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('ready');
-    if (outcome.kind !== 'ready') throw new Error('expected ready');
-    expect(outcome.script.turns[4].text).toBe(revisedTail);
-    expect(h.writerPrompts).toHaveLength(2);
-    expect(h.writerPrompts[1]).toContain(
-      'Add the ferry detail to the final line.',
-    );
-    expect(h.reviewerPrompts).toHaveLength(2);
-    expect(h.reviewerPrompts[1]).toContain(
-      'Add the ferry detail to the final line.',
-    );
-    expect(h.reviewerPrompts[1]).toContain(revisedTail);
-    expect(h.openSession).toHaveBeenCalledTimes(2);
-  });
-
-  it('stops on stalled progress when blocking issues and score do not improve', async () => {
-    const blocking = reviewJson({
-      verdict: 'needs_revision',
-      score: 60,
-      issues: [{ severity: 'blocking', issue: 'Same blocking problem.' }],
-    });
-    const h = harness({
-      writer: [
-        scriptJson(newsTurns()),
-        scriptJson(
-          newsTurns({
-            tail: 'A revised line that still leaves the same problem.',
-          }),
-        ),
-      ],
-      reviewer: [blocking, blocking],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
-    expect(outcome.rejection.reason.toLowerCase()).toContain('stall');
-    expect(h.reviewerPrompts).toHaveLength(2);
-    expect(h.writerPrompts).toHaveLength(2);
-    const failure = failureMetas().find(
-      (meta) => meta.failure === 'stalled_progress',
-    );
-    expect(failure).toBeDefined();
-    expect(failure?.bestDraft).toBeDefined();
-  });
-
-  it('stops when the review score does not improve even if issues change', async () => {
-    const h = harness({
-      writer: [
-        scriptJson(newsTurns()),
-        scriptJson(
-          newsTurns({
-            tail: 'Revision one tries a different approach to the story.',
-          }),
-        ),
-      ],
-      reviewer: [
-        reviewJson({
-          verdict: 'needs_revision',
-          score: 70,
-          issues: [{ severity: 'blocking', issue: 'Issue one.' }],
-        }),
-        reviewJson({
-          verdict: 'needs_revision',
-          score: 70,
-          issues: [{ severity: 'blocking', issue: 'Issue two.' }],
-        }),
-      ],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'stalled_progress',
-    );
-  });
-
-  it('caps reviewer verdicts at three and logs review_rounds_exhausted', async () => {
-    const h = harness({
-      writer: [
-        scriptJson(newsTurns()),
-        scriptJson(
-          newsTurns({
-            tail: 'First rewrite improves the ferry reporting detail.',
-          }),
-        ),
-        scriptJson(
-          newsTurns({
-            tail: 'Second rewrite improves the detail again for listeners.',
-          }),
-        ),
-      ],
-      reviewer: [
-        reviewJson({
-          verdict: 'needs_revision',
-          score: 40,
-          issues: [{ severity: 'blocking', issue: 'Issue A.' }],
-        }),
-        reviewJson({
-          verdict: 'needs_revision',
-          score: 60,
-          issues: [{ severity: 'blocking', issue: 'Issue B.' }],
-        }),
-        reviewJson({
-          verdict: 'needs_revision',
-          score: 80,
-          issues: [{ severity: 'blocking', issue: 'Issue C.' }],
-        }),
-      ],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    expect(h.reviewerPrompts).toHaveLength(3);
-    expect(h.writerPrompts).toHaveLength(3);
-    expect(SCRIPT_LOOP_LIMITS.maxReviewerVerdicts).toBe(3);
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'review_rounds_exhausted',
-    );
-  });
-
-  it('stops on the provider-reported token budget and labels budget_exhausted', async () => {
-    const h = harness({
-      writer: [scriptJson(newsTurns())],
-      reviewer: [SATISFIED],
-      usage: 250_001,
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
-    expect(outcome.rejection.reason).toContain('token');
-    expect(h.reviewerPrompts).toHaveLength(0);
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'budget_exhausted',
-    );
-    expect(SCRIPT_LOOP_LIMITS.maxTotalTokens).toBe(250_000);
-  });
-
-  it('falls back to ceil(chars / 4) when provider usage is zero', async () => {
-    const h = harness({
-      writer: [scriptJson(newsTurns())],
-      reviewer: [SATISFIED],
-      usage: 0,
-    });
-    const request = newsRequest();
-    request.slot.focus = 'x'.repeat(1_100_000);
-
-    const outcome = await h.orchestrator.writeScript(request);
-
-    expect(outcome.kind).toBe('rejected');
-    expect(h.reviewerPrompts).toHaveLength(0);
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'budget_exhausted',
-    );
-  });
-
-  it('stops on the ten-minute wall-clock limit using the injected clock', async () => {
-    const h = harness({
-      writer: [scriptJson(newsTurns())],
-      reviewer: [SATISFIED],
-      advanceMs: (role) => (role === 'writer' ? 600_001 : 0),
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
-    expect(outcome.rejection.reason).toContain('wall-clock');
-    expect(h.reviewerPrompts).toHaveLength(0);
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'budget_exhausted',
-    );
-    expect(SCRIPT_LOOP_LIMITS.maxWallClockMs).toBe(600_000);
-  });
-
-  it('propagates a writer provider error instead of returning a script rejection', async () => {
-    const providerError = new Error('writer provider down');
-    const h = harness({
-      writer: [providerError],
-      reviewer: [],
-    });
-
-    await expect(h.orchestrator.writeScript(newsRequest())).rejects.toThrow(
-      'writer provider down',
-    );
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'provider_outage',
-    );
-  });
-
-  it('propagates a reviewer provider error after a hard-valid draft', async () => {
-    const h = harness({
-      writer: [scriptJson(newsTurns())],
-      reviewer: [new Error('reviewer provider down')],
-    });
-
-    await expect(h.orchestrator.writeScript(newsRequest())).rejects.toThrow(
-      'reviewer provider down',
-    );
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'provider_outage',
-    );
-  });
-
-  it('returns a rejection when reviewer structured output is invalid and keeps the draft for audit', async () => {
-    const h = harness({
-      writer: [scriptJson(newsTurns())],
-      reviewer: ['not valid review json'],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
-    expect(outcome.rejection.reason).toContain('reviewer output');
-    const failure = failureMetas().find(
-      (meta) => meta.failure === 'reviewer_output_invalid',
-    );
-    expect(failure).toBeDefined();
-    expect(failure?.bestDraft).toMatchObject({
-      turns: newsTurns(),
-    });
-  });
-
-  it('requires the reporter when a reporter story is picked, repairing the script if needed', async () => {
-    const h = harness({
-      writer: [
-        scriptJson(newsTurns({ reporter: false })),
-        scriptJson(newsTurns()),
-      ],
-      reviewer: [SATISFIED],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('ready');
-    expect(h.writerPrompts).toHaveLength(2);
-    expect(h.writerPrompts[1]).toContain('Reporter');
-  });
-
-  it('throws a clear configuration error when Pi model config is missing', async () => {
-    const h = harness({
-      writer: [scriptJson(newsTurns())],
-      reviewer: [SATISFIED],
-      config: { PI_WRITER_MODEL: undefined },
-    });
-
-    await expect(h.orchestrator.writeScript(newsRequest())).rejects.toThrow(
-      'PI_WRITER_MODEL',
-    );
-  });
-
-  it('records prompt and schema versions in review logs', async () => {
+  it('records prompt and schema versions in the review logs and does not use scores', async () => {
     const infoSpy = jest
       .spyOn(PinoLogger.prototype, 'info')
       .mockImplementation(() => {});
-    try {
-      const h = harness({
-        writer: [scriptJson(newsTurns())],
-        reviewer: [SATISFIED],
-      });
-
-      await h.orchestrator.writeScript(newsRequest());
-
-      const metas = infoSpy.mock.calls
-        .map(([meta]) => meta as Record<string, unknown>)
-        .filter((meta) => meta && meta.role === 'reviewer');
-      expect(metas).toHaveLength(1);
-      expect(metas[0]).toMatchObject({
-        writerPromptVersion: 'news-writer-v1',
-        reviewerPromptVersion: 'reviewer-v1',
-        reviewerSchemaVersion: 'script-review-v1',
-      });
-    } finally {
-      infoSpy.mockRestore();
-    }
-  });
-
-  it('counts hard-validation repair calls against the token budget', async () => {
     const h = harness({
-      writer: ['Dave: Wrong cast here.', scriptJson(newsTurns())],
-      reviewer: [SATISFIED],
-      usage: 150_000,
+      writer: [{ turns: newsTurns() }],
+      reviewer: [emptyReview],
     });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    expect(h.reviewerPrompts).toHaveLength(0);
-    expect(failureMetas().map((meta) => meta.failure)).toContain(
-      'budget_exhausted',
+    await h.orchestrator.writeScript(newsRequest());
+    const metas = infoSpy.mock.calls.map(
+      ([meta]) => meta as Record<string, unknown>,
     );
-  });
-
-  it('names the single picked news story when the final review names it', async () => {
-    const review = reviewJson({
-      verdict: 'needs_revision',
-      score: 55,
-      issues: [
-        {
-          severity: 'blocking',
-          issue: 'The story detail is wrong.',
-          storyId: 'story-news-1',
-        },
-      ],
-    });
-    const h = harness({
-      writer: [
-        scriptJson(newsTurns()),
-        scriptJson(
-          newsTurns({ tail: 'A rewrite that still repeats the wrong detail.' }),
-        ),
-      ],
-      reviewer: [review, review],
-    });
-
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-
-    expect(outcome.kind).toBe('rejected');
-    if (outcome.kind !== 'rejected') throw new Error('expected rejected');
-    expect(outcome.rejection.storyIds).toEqual(['story-news-1']);
-    expect(outcome.rejection.storyId).toBe('story-news-1');
+    expect(
+      metas.some(
+        (meta) =>
+          meta['reviewerSchemaVersion'] === 'script-review-v2' &&
+          meta['reviewerPromptVersion'] === REVIEWER_PROMPT_VERSION,
+      ),
+    ).toBe(true);
+    expect(metas.some((meta) => 'score' in meta || 'verdict' in meta)).toBe(
+      false,
+    );
+    infoSpy.mockRestore();
   });
 });

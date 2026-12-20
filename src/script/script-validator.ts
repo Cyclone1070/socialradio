@@ -1,10 +1,19 @@
-import type { ScriptRequest, ScriptTurn } from './types/script.types';
+import type {
+  Script,
+  ScriptRequest,
+  ScriptTurn,
+  WriterScriptReply,
+} from './types/script.types';
+import {
+  MIN_SCRIPT_TURNS,
+  VOCAL_TAGS,
+  scriptSchema,
+} from './types/script.schema';
 import { describeOpeningProblem, readContinuityDirective } from './opening';
 
 export const CALL_IN_CAST = ['Nina', 'Sam', 'Caller'] as const;
 export const NEWS_BASE_CAST = ['Bob'] as const;
-export const NEWS_CAST = ['Bob', 'Reporter'] as const;
-export const MIN_SCRIPT_TURNS = 5;
+export const NEWS_CAST = NEWS_BASE_CAST;
 export const SPOKEN_WORDS_PER_MINUTE = 150;
 export const WORD_BUDGET_MIN_RATIO = 0.5;
 export const WORD_BUDGET_MAX_RATIO = 1.5;
@@ -45,16 +54,12 @@ export function normalizeSpeakerForCast(
 
 export function allowedSpeakersForRequest(request: ScriptRequest): string[] {
   if (request.slot.kind === 'call_in') return [...CALL_IN_CAST];
-  return request.slot.allowFieldReporter && request.reporterStoryId
-    ? [...NEWS_CAST]
-    : [...NEWS_BASE_CAST];
+  return [...NEWS_CAST];
 }
 
 export function requiredSpeakersForRequest(request: ScriptRequest): string[] {
   if (request.slot.kind === 'call_in') return [...CALL_IN_CAST];
-  return request.slot.allowFieldReporter && request.reporterStoryId
-    ? [...NEWS_CAST]
-    : [...NEWS_BASE_CAST];
+  return [...NEWS_CAST];
 }
 
 export function describeOutlineProblem(outlineText: string): string | null {
@@ -71,7 +76,6 @@ export function describeOutlineProblem(outlineText: string): string | null {
 
 export function describeRequestProblems(request: ScriptRequest): string[] {
   const problems: string[] = [];
-  const pickedIds = request.stories.map((story) => story.id);
   if (request.stories.length === 0) {
     problems.push('no picked stories were supplied');
   }
@@ -96,69 +100,91 @@ export function describeRequestProblems(request: ScriptRequest): string[] {
     problems.push('slot duration must be a positive number of seconds');
   }
 
-  if (request.reporterStoryId !== undefined) {
-    if (request.slot.kind !== 'news_roundup') {
-      problems.push('reporterStoryId is only valid for news_roundup slots');
-    } else {
-      if (!pickedIds.includes(request.reporterStoryId)) {
-        problems.push(
-          `reporterStoryId "${request.reporterStoryId}" is not one of the picked stories`,
-        );
-      }
-      if (!request.slot.allowFieldReporter) {
-        problems.push(
-          `slot "${request.slot.id}" does not allow a field reporter`,
-        );
-      }
-    }
-  }
-
   return problems;
 }
 
-export function countSpokenWords(turns: ScriptTurn[]): number {
+const VOCAL_TAG_SET: ReadonlySet<string> = new Set(VOCAL_TAGS);
+const ANGLE_RUN = /<[^<>\r\n]*>/g;
+/** Characters that make an adjacent tag part of a word, another tag, or malformed markup. */
+const TOKEN_BOUNDARY_GLUE = /[\p{L}\p{M}\p{N}_<>]/u;
+
+/**
+ * Every angle-bracket run is an exact official tag and must sit at a token
+ * boundary (not glued to a letter or digit). Runs containing spaces are checked
+ * whole, before any word counting.
+ */
+export function describeVocalTagProblems(text: string): string[] {
+  const problems: string[] = [];
+  let match: RegExpExecArray | null;
+  ANGLE_RUN.lastIndex = 0;
+  while ((match = ANGLE_RUN.exec(text)) !== null) {
+    const raw = match[0];
+    if (!VOCAL_TAG_SET.has(raw)) {
+      problems.push(`unknown vocal tag "${raw}"`);
+      continue;
+    }
+    const before = match.index === 0 ? '' : text[match.index - 1];
+    const after = text[match.index + raw.length] ?? '';
+    if (TOKEN_BOUNDARY_GLUE.test(before) || TOKEN_BOUNDARY_GLUE.test(after)) {
+      problems.push(
+        `vocal tag "${raw}" must be separated from neighbouring words`,
+      );
+    }
+  }
+  const withoutRuns = text.replace(ANGLE_RUN, '');
+  if (/[<>]/.test(withoutRuns)) {
+    problems.push('text contains a stray or unclosed angle bracket');
+  }
+  return problems;
+}
+
+export function stripVocalTags(text: string): string {
+  return text.replace(ANGLE_RUN, (raw) => (VOCAL_TAG_SET.has(raw) ? '' : raw));
+}
+
+export function countSpokenWords(turns: Pick<ScriptTurn, 'text'>[]): number {
   return turns.reduce(
-    (sum, turn) => sum + turn.text.split(/\s+/).filter(Boolean).length,
+    (sum, turn) =>
+      sum + stripVocalTags(turn.text).split(/\s+/).filter(Boolean).length,
     0,
   );
 }
 
-export interface ValidateScriptInput {
+export interface ValidateWriterReplyInput {
   request: ScriptRequest;
-  turns: ScriptTurn[];
+  reply: WriterScriptReply;
   outline?: string;
-  claimedStoryIds?: string[];
 }
 
-export interface ScriptValidationResult {
-  valid: boolean;
-  problems: string[];
-}
+export type BuildScriptResult =
+  { valid: true; script: Script } | { valid: false; problems: string[] };
 
-function creditTerms(story: ScriptRequest['stories'][number]): string[] {
-  const terms = new Set<string>();
-  for (const item of story.items) {
-    if (item.itemKind === 'rss_article') {
-      const publication = item.payload.publication.trim();
-      if (publication) terms.add(publication);
-    }
-    const source = item.sourceName.trim();
-    if (source) terms.add(source);
-  }
-  return [...terms];
-}
-
-export function validateScript(
-  input: ValidateScriptInput,
-): ScriptValidationResult {
-  const { request, turns, outline, claimedStoryIds } = input;
+/**
+ * The only way a writer reply plus its request context becomes an accepted
+ * Script. Pure: no I/O, no clock and no parsing of prose or fences.
+ */
+export function buildScriptFromReply(
+  input: ValidateWriterReplyInput,
+): BuildScriptResult {
+  const { request, reply, outline } = input;
   const problems = describeRequestProblems(request);
+  const allowed = allowedSpeakersForRequest(request);
+  const turns: ScriptTurn[] = reply.turns.map((turn) => ({
+    ...turn,
+    speaker: normalizeSpeakerForCast(turn.speaker, allowed),
+  }));
 
-  if (outline !== undefined) {
-    const outlineProblem = describeOutlineProblem(outline);
-    if (outlineProblem !== null) {
-      problems.push(`outline is invalid: ${outlineProblem}`);
+  if (request.slot.kind === 'call_in') {
+    if (outline === undefined) {
+      problems.push('call-in script is missing its outline');
+    } else {
+      const outlineProblem = describeOutlineProblem(outline);
+      if (outlineProblem !== null) {
+        problems.push(`outline is invalid: ${outlineProblem}`);
+      }
     }
+  } else if (outline !== undefined) {
+    problems.push('news_roundup scripts do not have an outline');
   }
 
   if (turns.length < MIN_SCRIPT_TURNS) {
@@ -171,9 +197,11 @@ export function validateScript(
     if (turn.text.trim().length === 0) {
       problems.push(`turn ${index + 1} (${turn.speaker}) is empty`);
     }
+    for (const problem of describeVocalTagProblems(turn.text)) {
+      problems.push(`turn ${index + 1}: ${problem}`);
+    }
   });
 
-  const allowed = allowedSpeakersForRequest(request);
   for (const turn of turns) {
     if (!allowed.includes(turn.speaker)) {
       problems.push(
@@ -183,14 +211,8 @@ export function validateScript(
   }
 
   const present = new Set(turns.map((turn) => turn.speaker));
-  const required = requiredSpeakersForRequest(request);
-  for (const speaker of required) {
-    if (present.has(speaker)) continue;
-    if (speaker === 'Reporter' && request.reporterStoryId) {
-      problems.push(
-        `reporter story "${request.reporterStoryId}" was picked but the script has no Reporter turn`,
-      );
-    } else {
+  for (const speaker of requiredSpeakersForRequest(request)) {
+    if (!present.has(speaker)) {
       problems.push(`missing required speaker(s): ${speaker}`);
     }
   }
@@ -242,14 +264,97 @@ export function validateScript(
     problems.push(`the opening does not fit the show: ${openingProblem}`);
   }
 
-  if (claimedStoryIds) {
-    const picked = new Set(request.stories.map((story) => story.id));
-    for (const id of claimedStoryIds) {
-      if (!picked.has(id)) {
-        problems.push(`writer referenced unpicked story id "${id}"`);
-      }
+  if (request.slot.kind === 'call_in' && outline === undefined) {
+    return { valid: false, problems };
+  }
+
+  const candidate: Script =
+    request.slot.kind === 'call_in'
+      ? {
+          slotId: request.slot.id,
+          kind: 'call_in',
+          storyIds: request.stories.map((story) => story.id),
+          outline: outline ?? '',
+          turns,
+        }
+      : {
+          slotId: request.slot.id,
+          kind: 'news_roundup',
+          storyIds: request.stories.map((story) => story.id),
+          outline: null,
+          turns,
+        };
+
+  const shape = scriptSchema.safeParse(candidate);
+  if (!shape.success) {
+    for (const issue of shape.error.issues) {
+      problems.push(
+        `script shape: ${issue.path.join('.') || 'script'}: ${issue.message}`,
+      );
     }
   }
 
-  return { valid: problems.length === 0, problems };
+  for (const problem of describeScriptInvariantProblems(candidate)) {
+    if (!problems.includes(problem)) problems.push(problem);
+  }
+
+  return problems.length === 0
+    ? { valid: true, script: shape.success ? shape.data : candidate }
+    : { valid: false, problems };
+}
+
+function creditTerms(story: ScriptRequest['stories'][number]): string[] {
+  const terms = new Set<string>();
+  for (const item of story.items) {
+    if (item.itemKind === 'rss_article') {
+      const publication = item.payload.publication.trim();
+      if (publication) terms.add(publication);
+    }
+    const source = item.sourceName.trim();
+    if (source) terms.add(source);
+  }
+  return [...terms];
+}
+
+/**
+ * Request-independent rules shared by construction and stored-script decoding.
+ * Word budget, credits and opening continuity need the original request and
+ * cannot be checked here.
+ */
+export function describeScriptInvariantProblems(script: Script): string[] {
+  const problems: string[] = [];
+  if (script.turns.length < MIN_SCRIPT_TURNS) {
+    problems.push(
+      `script has ${script.turns.length} turns, and at least ${MIN_SCRIPT_TURNS} are required`,
+    );
+  }
+
+  const allowed: readonly string[] =
+    script.kind === 'call_in' ? CALL_IN_CAST : NEWS_CAST;
+  for (const turn of script.turns) {
+    if (!allowed.includes(turn.speaker)) {
+      problems.push(
+        `speaker "${turn.speaker}" is not allowed for ${script.kind} (allowed: ${allowed.join(', ')})`,
+      );
+    }
+    for (const problem of describeVocalTagProblems(turn.text)) {
+      problems.push(problem);
+    }
+  }
+
+  const present = new Set(script.turns.map((turn) => turn.speaker));
+  for (const speaker of allowed) {
+    if (!present.has(speaker)) {
+      problems.push(`missing required speaker(s): ${speaker}`);
+    }
+  }
+
+  if (script.kind === 'call_in' && typeof script.outline === 'string') {
+    const outlineProblem = describeOutlineProblem(script.outline);
+    if (outlineProblem !== null) {
+      problems.push(`outline is invalid: ${outlineProblem}`);
+    }
+  }
+
+  return problems;
 }

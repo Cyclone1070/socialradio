@@ -179,7 +179,14 @@ describe('breakLinerScript', () => {
       slotId: 'break_liners/back-4b1e9d.mp3',
       kind: 'news_roundup',
       storyIds: [],
-      turns: [{ speaker: 'Station', text: 'We will be right back.' }],
+      outline: null,
+      turns: [
+        {
+          speaker: 'Station',
+          text: 'We will be right back.',
+          delivery: { style: 'calm' },
+        },
+      ],
     });
   });
 });

@@ -9,27 +9,28 @@ describe('what the next conversation is told', () => {
   });
 
   it('welcomes listeners back after a break', () => {
-    expect(continuityFor({ type: 'music', outline: null })).toBe(
-      'welcome-back',
-    );
-    expect(continuityFor({ type: 'break_liner', outline: null })).toBe(
+    expect(continuityFor({ type: 'music', script: null })).toBe('welcome-back');
+    expect(continuityFor({ type: 'break_liner', script: null })).toBe(
       'welcome-back',
     );
     expect(buildDirective('welcome-back', null)).toContain('Welcome them back');
   });
 
   it('picks up the thread and quotes the outline it followed', () => {
-    const previous = { type: 'talk', outline: '## STEP 1: COLD OPEN' };
+    const previous = {
+      type: 'talk',
+      script: { outline: '## STEP 1: COLD OPEN' },
+    };
 
     expect(continuityFor(previous)).toBe('pick-up-the-thread');
-    expect(buildDirective('pick-up-the-thread', previous.outline)).toContain(
-      '## STEP 1: COLD OPEN',
-    );
+    expect(
+      buildDirective('pick-up-the-thread', previous.script.outline),
+    ).toContain('## STEP 1: COLD OPEN');
   });
 
   it('does not claim a thread to pick up when the last conversation left no outline', () => {
-    expect(continuityFor({ type: 'talk', outline: null })).toBe('welcome-back');
-    expect(continuityFor({ type: 'talk', outline: '   ' })).toBe(
+    expect(continuityFor({ type: 'talk', script: null })).toBe('welcome-back');
+    expect(continuityFor({ type: 'talk', script: { outline: '   ' } })).toBe(
       'welcome-back',
     );
   });

@@ -127,12 +127,12 @@ echo "  ✓ both conversations carry their own slot_id and slot_kind"
 
 SCRIPT_ONE=$(psql_run -t -A -c "SELECT script::text FROM segment WHERE id = '$TALK_ONE';")
 SCRIPT_TWO=$(psql_run -t -A -c "SELECT script::text FROM segment WHERE id = '$TALK_TWO';")
-echo "$SCRIPT_ONE" | jq -e 'type == "array" and length >= 5 and ([.[].speaker] | index("Caller") != null) and ([.[].speaker] | index("Nina") != null) and ([.[].speaker] | index("Sam") != null)' >/dev/null \
-  || fail "first script is not a valid multi-turn Nina/Sam/Caller dialogue: $SCRIPT_ONE"
-echo "$SCRIPT_TWO" | jq -e 'type == "array" and length >= 5 and ([.[].speaker] | index("Caller") != null)' >/dev/null \
-  || fail "second script is not a valid multi-turn dialogue: $SCRIPT_TWO"
-OPEN_ONE=$(echo "$SCRIPT_ONE" | jq -r '.[0].text')
-OPEN_TWO=$(echo "$SCRIPT_TWO" | jq -r '.[0].text')
+echo "$SCRIPT_ONE" | jq -e '.version == 2 and .kind == "call_in" and (.turns | length >= 5) and ([.turns[].speaker] | index("Caller") != null) and ([.turns[].speaker] | index("Nina") != null) and ([.turns[].speaker] | index("Sam") != null)' >/dev/null \
+  || fail "first script is not a valid multi-turn Nina/Sam/Caller dialogue document: $SCRIPT_ONE"
+echo "$SCRIPT_TWO" | jq -e '.version == 2 and .kind == "call_in" and (.turns | length >= 5) and ([.turns[].speaker] | index("Caller") != null)' >/dev/null \
+  || fail "second script is not a valid multi-turn dialogue document: $SCRIPT_TWO"
+OPEN_ONE=$(echo "$SCRIPT_ONE" | jq -r '.turns[0].text')
+OPEN_TWO=$(echo "$SCRIPT_TWO" | jq -r '.turns[0].text')
 # The first live request fills the empty station with a watchdog break before
 # the talk block, so this first conversation follows an actual break and is
 # told to welcome listeners back rather than claim it is opening the show.
@@ -146,15 +146,11 @@ case "$OPEN_TWO" in
 esac
 echo "  ✓ first conversation opens the show and the second picks up the thread"
 
-OUTLINE_ONE=$(psql_run -t -A -c "SELECT outline FROM segment WHERE id = '$TALK_ONE';")
-OUTLINE_TWO=$(psql_run -t -A -c "SELECT outline FROM segment WHERE id = '$TALK_TWO';")
-for OUTLINE in "$OUTLINE_ONE" "$OUTLINE_TWO"; do
-  case "$OUTLINE" in
-    *"STEP 1"*"STEP 4"*) ;;
-    *) fail "call-in outline is missing its staged outline: $OUTLINE" ;;
-  esac
+for SCRIPT_DOC in "$SCRIPT_ONE" "$SCRIPT_TWO"; do
+  echo "$SCRIPT_DOC" | jq -e '(.outline | type == "string") and (.outline | contains("STEP 1")) and (.outline | contains("STEP 4"))' >/dev/null \
+    || fail "call-in script document is missing its staged outline: $SCRIPT_DOC"
 done
-echo "  ✓ both conversations stored the four-step outline they were written from"
+echo "  ✓ both conversations stored the four-step outline inside their script document"
 
 req GET "$MOCKS_URL/__control"
 assert_jq '.reviewerCalls >= 4 and .writerCalls >= 6' 'reviewer asked for a rewrite and the Pi writer produced revised scripts'
@@ -203,7 +199,7 @@ assert_status PUT "$BASE_URL/channels/$CALL_CHAN_ID/lineup" 200 \
 assert_status DELETE "$BASE_URL/admin/feeds/subreddits/$SEED_SUB" 200 \
   -H "Authorization: Bearer $TOKEN"
 
-echo "49. RSS news round-up uses the reporter voice and credits its publication"
+echo "49. RSS news round-up credits its publication"
 control '{"reset":true}'
 assert_status POST "$BASE_URL/admin/feeds/rss" 201 \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -221,7 +217,7 @@ NEWS_CHAN_ID=$(echo "$BODY" | jq -r '.id')
 
 NEWS_LINEUP=$(jq -nc --arg rss "$NEWS_RSS_ID" '{
   slots: [
-    {kind:"news_roundup", durationSeconds:90, storyCount:1, allowFieldReporter:true, sources:[{kind:"rss", id:$rss}]}
+    {kind:"news_roundup", durationSeconds:90, storyCount:1, sources:[{kind:"rss", id:$rss}]}
   ]
 }')
 assert_status PUT "$BASE_URL/channels/$NEWS_CHAN_ID/lineup" 200 \
@@ -253,14 +249,10 @@ NEWS_TALK_ID=$(psql_run -t -A -c "SELECT id FROM segment WHERE channel_id = '$NE
 NEWS_SLOT_KIND=$(psql_run -t -A -c "SELECT slot_kind FROM segment WHERE id = '$NEWS_TALK_ID';")
 [ "$NEWS_SLOT_KIND" = "news_roundup" ] || fail "news talk has wrong slot kind: $NEWS_SLOT_KIND"
 NEWS_SCRIPT=$(psql_run -t -A -c "SELECT script::text FROM segment WHERE id = '$NEWS_TALK_ID';")
-echo "$NEWS_SCRIPT" | jq -e 'type == "array" and length >= 5 and ([.[].speaker] | index("Bob") != null) and ([.[].speaker] | index("Reporter") != null)' >/dev/null \
-  || fail "news script is missing Bob or the field reporter: $NEWS_SCRIPT"
+echo "$NEWS_SCRIPT" | jq -e '.version == 2 and .kind == "news_roundup" and .outline == null and (.turns | length >= 5) and ([.turns[].speaker] | index("Bob") != null)' >/dev/null \
+  || fail "news script document is missing Bob or has the wrong shape: $NEWS_SCRIPT"
 echo "$NEWS_SCRIPT" | grep -q "Tier 1 News Wire" || fail "news script did not credit the publication: $NEWS_SCRIPT"
-REPORTER_VOICE=$(psql_run -t -A -c "SELECT COALESCE(reporter_voice_id, '') FROM channel WHERE id = '$NEWS_CHAN_ID';")
-[ -n "$REPORTER_VOICE" ] || fail "field reporter voice was not persisted on the channel"
-REPORTER_STORY=$(psql_run -t -A -c "SELECT COUNT(*) FROM story WHERE channel_id = '$NEWS_CHAN_ID' AND status = 'aired' AND reporter_piece = true;")
-[ "$REPORTER_STORY" = "1" ] || fail "expected one aired story marked as the reporter piece, got $REPORTER_STORY"
-echo "  ✓ news round-up credited Tier 1 News Wire, used the reporter voice ($REPORTER_VOICE) and marked its reporter piece"
+echo "  ✓ news round-up credited Tier 1 News Wire"
 
 assert_status PUT "$BASE_URL/channels/$NEWS_CHAN_ID/lineup" 200 \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"slots":[]}'

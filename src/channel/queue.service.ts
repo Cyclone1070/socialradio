@@ -21,7 +21,7 @@ import { StorySchema } from '../infrastructure/database/schemas/story.schema';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { MediaContract } from '../media/media.contract';
 import { StoryContract } from '../story/story.contract';
-import type { ScriptTurn } from '../script/types/script.types';
+import type { StoredScript } from '../script/script-document';
 import { ClaimLease, ClaimStore } from '../infrastructure/lease/claim-lease';
 import { breakShape, BreakKind } from './break-shape';
 import {
@@ -62,13 +62,10 @@ export interface BlockSegmentSpec {
   slotPosition?: number;
   /** The stories this conversation speaks for: marked aired with the block. */
   storyIds?: string[];
-  reporterStoryId?: string;
   title?: string;
   artist?: string;
-  /** The words of a conversation, exactly as they were spoken. */
-  script?: ScriptTurn[];
-  /** The outline it was written from, which the next conversation reads. */
-  outline?: string;
+  /** The accepted conversation document: turns, outline and version. */
+  script?: StoredScript;
 }
 
 function playableSeconds(duration: number | null | undefined): number {
@@ -248,17 +245,14 @@ export class QueueService {
       for (let index = 0; index < talkSpecs.length; index += 1) {
         const spec = talkSpecs[index];
         const segment = talkSegments[index];
-        const stories = (spec.storyIds ?? []).map((storyId) => ({
-          storyId,
-          reporterPiece: spec.reporterStoryId === storyId,
-        }));
-        if (stories.length > 0) {
+        const storyIds = spec.storyIds ?? [];
+        if (storyIds.length > 0) {
           await this.storyContract.commitAired(
             {
               channelId,
               segmentId: segment.id,
               holdToken: claimToken as string,
-              stories,
+              storyIds,
             },
             em,
           );
@@ -340,18 +334,6 @@ export class QueueService {
       if (slot.position !== spec.slotPosition || slot.kind !== spec.slotKind) {
         return 'slot position or kind changed';
       }
-      if (
-        spec.reporterStoryId !== undefined &&
-        (slot.kind !== 'news_roundup' || !slot.allowFieldReporter)
-      ) {
-        return 'reporter story is not allowed for this slot';
-      }
-      if (
-        spec.reporterStoryId !== undefined &&
-        !(spec.storyIds ?? []).includes(spec.reporterStoryId)
-      ) {
-        return 'reporter story is not part of the talk spec';
-      }
       for (const storyId of spec.storyIds ?? []) {
         if (seenStoryIds.has(storyId)) {
           return 'duplicate story id in the block';
@@ -399,7 +381,6 @@ export class QueueService {
           spec.slotKind,
         );
         talk.script = spec.script ?? null;
-        talk.outline = spec.outline ?? null;
         return talk;
       }
       case 'music':

@@ -7,7 +7,7 @@ import { ScriptModule } from './script.module';
 import { ScriptService } from './script.service';
 import { ScriptContract } from './script.contract';
 import { ScriptWritingOrchestrator } from './script-writing.orchestrator';
-import type { ScriptRequest } from './types/script.types';
+import { ScriptRequestError, type ScriptRequest } from './types/script.types';
 
 describe('ScriptModule', () => {
   it('wires the Pi writer/reviewer orchestrator and keeps its exports', async () => {
@@ -61,13 +61,12 @@ describe('ScriptModule', () => {
         id: 'slot-1',
         kind: 'call_in',
         durationSeconds: 60,
-        allowFieldReporter: false,
       },
       stories: [],
     };
 
-    const outcome = await moduleRef.get(ScriptContract).writeScript(request);
-
-    expect(outcome.kind).toBe('rejected');
+    await expect(
+      moduleRef.get(ScriptContract).writeScript(request),
+    ).rejects.toThrow(ScriptRequestError);
   });
 });

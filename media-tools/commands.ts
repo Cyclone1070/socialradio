@@ -12,7 +12,7 @@ import { MikroORM } from '@mikro-orm/postgresql';
 import mikroOrmConfig from '../src/infrastructure/database/mikro-orm.config';
 import { StorageService } from '../src/infrastructure/storage/storage.service';
 import { AudioService } from '../src/voice/audio.service';
-import type { ScriptData } from '../src/script/types/script.types';
+import type { Script } from '../src/script/types/script.types';
 import { contentKey, breakLinerKey } from './keys';
 import { LibraryEntry, withEntry } from './manifest';
 import { LibraryPlan, LibrarySeeder } from './seeder';
@@ -268,18 +268,19 @@ export async function addBreakLiners(
  *
  * A break liner is a station announcement, not a talk slot or a story: only the
  * Station speaks and no story feeds it. The voice contract still requires a
- * full ScriptData, so this wraps the line in the smallest valid envelope - the
+ * full Script, so this wraps the line in the smallest valid envelope - the
  * liner's content key is the only identity and storyIds stays empty. `kind` is
  * required by the wire contract, and a liner is neither slot kind; news_roundup
  * is only a placeholder because the voice service chooses the Station voice from
  * the speaker, not from the kind.
  */
-export function breakLinerScript(key: string, line: string): ScriptData {
+export function breakLinerScript(key: string, line: string): Script {
   return {
     slotId: key,
     kind: 'news_roundup',
     storyIds: [],
-    turns: [{ speaker: 'Station', text: line }],
+    outline: null,
+    turns: [{ speaker: 'Station', text: line, delivery: { style: 'calm' } }],
   };
 }
 

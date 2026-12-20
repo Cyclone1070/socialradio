@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ScriptService } from './script.service';
 import { ScriptWritingOrchestrator } from './script-writing.orchestrator';
 import type {
-  ScriptData,
+  Script,
   ScriptOutcome,
   ScriptRequest,
 } from './types/script.types';
@@ -12,7 +12,6 @@ const REQUEST: ScriptRequest = {
     id: 'slot-1',
     kind: 'call_in',
     durationSeconds: 60,
-    allowFieldReporter: false,
   },
   stories: [],
 };
@@ -37,13 +36,33 @@ async function serviceWith(orchestrator: {
 
 describe('ScriptService.writeScript', () => {
   it('delegates the request and returns a ready outcome', async () => {
-    const script: ScriptData = {
+    const script: Script = {
       slotId: 'slot-1',
       kind: 'call_in',
       storyIds: ['story-1'],
-      turns: [{ speaker: 'Nina', text: 'Hello there.' }],
+      outline:
+        '## STEP 1: OPEN\n## STEP 2: CALL\n## STEP 3: TALK\n## STEP 4: CLOSE',
+      turns: [
+        { speaker: 'Nina', text: 'Hello there.', delivery: { style: 'warm' } },
+        { speaker: 'Sam', text: 'Hi there.', delivery: { style: 'cheerful' } },
+        {
+          speaker: 'Caller',
+          text: 'This is my story.',
+          delivery: { style: 'tender' },
+        },
+        {
+          speaker: 'Nina',
+          text: 'Thanks for sharing.',
+          delivery: { style: 'calm' },
+        },
+        { speaker: 'Sam', text: 'Goodbye.', delivery: { style: 'serious' } },
+      ],
     };
-    const outcome: ScriptOutcome = { kind: 'ready', script };
+    const outcome: ScriptOutcome = {
+      kind: 'ready',
+      script,
+      remainingIssues: [],
+    };
     const orchestrator = orchestratorReturning(outcome);
     const service = await serviceWith(orchestrator);
 
@@ -54,7 +73,12 @@ describe('ScriptService.writeScript', () => {
   it('delegates the request and returns a rejected outcome', async () => {
     const outcome: ScriptOutcome = {
       kind: 'rejected',
-      rejection: { reason: 'no story', slotId: 'slot-1', storyIds: [] },
+      rejection: {
+        cause: 'hard_validation',
+        reason: 'no story',
+        slotId: 'slot-1',
+        storyIds: [],
+      },
     };
     const orchestrator = orchestratorReturning(outcome);
     const service = await serviceWith(orchestrator);

@@ -1,16 +1,10 @@
 import type { StoryMaterial } from '../../story/types/story.types';
 import type { ScriptRequest } from '../types/script.types';
 import {
-  CALL_IN_WRITER_PROMPT_VERSION,
-  CALL_IN_WRITER_SYSTEM_PROMPT,
-  NEWS_WRITER_PROMPT_VERSION,
-  NEWS_WRITER_SYSTEM_PROMPT,
-  buildCallInDialoguePrompt,
-  buildCallInOutlinePrompt,
-  buildNewsScriptPrompt,
-  buildRewritePrompt,
+  WRITER_SYSTEM_PROMPT,
+  buildOutlinePrompt,
+  buildScriptPrompt,
   writerPromptVersionFor,
-  writerSystemPromptFor,
 } from './writer-prompts';
 
 const story: StoryMaterial = {
@@ -123,7 +117,6 @@ const callInRequest: ScriptRequest = {
     kind: 'call_in',
     durationSeconds: 60,
     focus: 'Rent fairness',
-    allowFieldReporter: false,
   },
   stories: [story],
   continuityDirective: '[welcome-back] Continue naturally after the break.',
@@ -134,52 +127,35 @@ const newsRequest: ScriptRequest = {
     id: 'slot-news-1',
     kind: 'news_roundup',
     durationSeconds: 60,
-    allowFieldReporter: true,
   },
   stories: [newsStory],
-  reporterStoryId: 'story-news-writer-1',
   continuityDirective: '[open-the-show] Start the hour.',
 };
 
 const review = {
-  verdict: 'needs_revision' as const,
-  score: 45,
   issues: [
     {
-      severity: 'blocking' as const,
+      severity: 'hard_blocker' as const,
       issue: 'The credit names the wrong publication.',
       suggestion: 'Credit Harbor Gazette.',
+      storyId: 'story-writer-1',
     },
   ],
 };
 
 describe('writer prompts', () => {
-  it('locks the call-in cast to Nina, Sam and Caller', () => {
-    expect(CALL_IN_WRITER_SYSTEM_PROMPT).toContain('Nina');
-    expect(CALL_IN_WRITER_SYSTEM_PROMPT).toContain('Sam');
-    expect(CALL_IN_WRITER_SYSTEM_PROMPT).toContain('Caller');
-    expect(CALL_IN_WRITER_SYSTEM_PROMPT).not.toContain('Dave');
-    expect(CALL_IN_WRITER_SYSTEM_PROMPT).not.toContain('Sarah');
-    expect(CALL_IN_WRITER_PROMPT_VERSION).toBe('call-in-writer-v1');
-    expect(writerSystemPromptFor('call_in')).toBe(CALL_IN_WRITER_SYSTEM_PROMPT);
-    expect(writerPromptVersionFor('call_in')).toBe(
-      CALL_IN_WRITER_PROMPT_VERSION,
+  it('uses the one agreed writer system prompt for both kinds', () => {
+    expect(WRITER_SYSTEM_PROMPT).toBe(
+      'You are the Social Radio script writer. Complete the requested writing task using the supplied slot brief and story material.',
     );
+    expect(WRITER_SYSTEM_PROMPT).not.toContain('Nina');
+    expect(WRITER_SYSTEM_PROMPT).not.toContain('word budget');
+    expect(writerPromptVersionFor('call_in')).toContain('v2');
+    expect(writerPromptVersionFor('news_roundup')).toContain('v2');
   });
 
-  it('locks the news cast to Bob and Reporter', () => {
-    expect(NEWS_WRITER_SYSTEM_PROMPT).toContain('Bob');
-    expect(NEWS_WRITER_SYSTEM_PROMPT).toContain('Reporter');
-    expect(NEWS_WRITER_SYSTEM_PROMPT).not.toContain('Nina');
-    expect(NEWS_WRITER_SYSTEM_PROMPT).not.toContain('Caller');
-    expect(NEWS_WRITER_PROMPT_VERSION).toBe('news-writer-v1');
-    expect(writerSystemPromptFor('news_roundup')).toBe(
-      NEWS_WRITER_SYSTEM_PROMPT,
-    );
-  });
-
-  it('puts the slot brief, complete material and continuity in the call-in outline prompt', () => {
-    const prompt = buildCallInOutlinePrompt(callInRequest);
+  it('builds a call-in outline task with the four sections and no schema JSON or cast rules', () => {
+    const prompt = buildOutlinePrompt(callInRequest);
 
     for (const fragment of [
       'call_in',
@@ -191,61 +167,72 @@ describe('writer prompts', () => {
       'Full link snapshot text the writer must see.',
       'media/a.jpg',
       'media/link.jpg',
+      'Nina, Sam, Caller',
       'STEP 1',
+      'STEP 2',
+      'STEP 3',
+      'STEP 4',
     ]) {
       expect(prompt).toContain(fragment);
     }
+    expect(prompt).not.toContain('{"outline"');
+    expect(prompt).not.toContain('word budget');
   });
 
-  it('puts the outline and complete material in the call-in dialogue prompt', () => {
-    const prompt = buildCallInDialoguePrompt(
-      callInRequest,
-      '# OUTLINE\n## STEP 1: Intro\nHIDDEN_OUTLINE',
-    );
+  it('builds a dialogue task with the outline, complete material and allowed speakers', () => {
+    const prompt = buildScriptPrompt({
+      request: callInRequest,
+      outline: '# OUTLINE\n## STEP 1: Intro\nHIDDEN_OUTLINE',
+    });
 
     expect(prompt).toContain('# OUTLINE\n## STEP 1: Intro\nHIDDEN_OUTLINE');
     expect(prompt).toContain(
       'Complete post body with the late paragraph about the espresso machine.',
     );
-    expect(prompt).toContain(
-      'Low-scored comment body the writer must see in full.',
-    );
+    expect(prompt).toContain('Nina, Sam, Caller');
     expect(prompt).toContain('Continuity directive');
+    expect(prompt).not.toContain('{"turns"');
   });
 
-  it('puts the reporter story context in the news prompt', () => {
-    const prompt = buildNewsScriptPrompt(newsRequest);
+  it('builds a news task for Bob only and never mentions Reporter', () => {
+    const prompt = buildScriptPrompt({ request: newsRequest });
 
     expect(prompt).toContain(
       'Complete article summary about the harbor bridge closure.',
     );
-    expect(prompt).toContain(
-      'Complete article content with the late detail about extra ferry boats.',
-    );
     expect(prompt).toContain('Harbor Gazette');
-    expect(prompt).toContain('Reporter story: story-news-writer-1');
-    expect(prompt).toContain('Start the hour.');
-  });
-
-  it('never includes an unpicked story in a writer prompt', () => {
-    const prompt = buildNewsScriptPrompt(newsRequest);
+    expect(prompt).toContain('Bob');
+    expect(prompt).not.toContain('Reporter');
     expect(prompt).not.toContain('story-writer-1');
-    expect(prompt).not.toContain('r/rentdrama');
   });
 
-  it('passes review issues into the rewrite prompt', () => {
-    const prompt = buildRewritePrompt(newsRequest, review);
+  it('builds a rewrite task from the current draft and a readable revision brief, not raw review JSON', () => {
+    const prompt = buildScriptPrompt({
+      request: callInRequest,
+      outline: '## STEP 1\n## STEP 2\n## STEP 3\n## STEP 4',
+      currentDraft: [
+        { speaker: 'Nina', text: 'Hello.', delivery: { style: 'warm' } },
+      ],
+      review,
+    });
 
+    expect(prompt).toContain('Nina (style warm): Hello.');
+    expect(prompt).toContain('Hard blockers — must fix');
     expect(prompt).toContain('The credit names the wrong publication.');
-    expect(prompt).toContain('needs_revision');
-    expect(prompt).toContain('45');
-    expect(prompt).toContain('complete revised script');
+    expect(prompt).toContain('Credit Harbor Gazette.');
+    expect(prompt).toContain('Roommate rent split');
+    expect(prompt).not.toContain('"verdict"');
+    expect(prompt).not.toContain('"score"');
+    expect(prompt).not.toContain('"issues"');
   });
 
-  it('attaches a repair note with the rejected output', () => {
-    const prompt = buildNewsScriptPrompt(newsRequest, {
-      reason: 'speaker "Dave" is not allowed',
-      rejectedOutput: 'Dave: Wrong cast.',
+  it('attaches a repair note with the rejected answer', () => {
+    const prompt = buildScriptPrompt({
+      request: newsRequest,
+      repair: {
+        reason: 'speaker "Dave" is not allowed',
+        rejectedOutput: 'Dave: Wrong cast.',
+      },
     });
 
     expect(prompt).toContain('rejected');
