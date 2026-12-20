@@ -1,15 +1,19 @@
 import type { LinkSnapshot } from '../../content/types/link-snapshot.types';
 import type { PostMediaData } from '../../content/types/post-media.types';
 import {
+  STORY_GATE_BAD_REASON_CODES,
+  STORY_GATE_GOOD_REASON_CODES,
   STORY_GATE_PASS_SCORE,
   STORY_GATE_REASON_CODES,
-  type RedditStoryItemPayload,
-  type StoryGateRequest,
-  type StoryItemMaterial,
-  type StoryKind,
+  storyGateDecisionSchema,
+} from '../story-gate.schema';
+import type {
+  RedditStoryItemPayload,
+  StoryGateRequest,
+  StoryItemMaterial,
+  StoryKind,
 } from '../types/story.types';
 import {
-  NEWS_FIELD_REPORTER_QUESTION,
   STORY_GATE_EXPECTED_ITEM_KIND,
   STORY_GATE_MIN_MATERIAL_CHARS,
   STORY_GATE_MIN_TITLE_CHARS,
@@ -200,7 +204,7 @@ function runPrecheck(
 describe('story gate prompt helpers and prechecks', () => {
   describe('constants', () => {
     it('exports the locked version, title minimum and kind minimums', () => {
-      expect(STORY_GATE_PROMPT_VERSION).toBe('story-gate-v1');
+      expect(STORY_GATE_PROMPT_VERSION).toBe('story-gate-v2');
       expect(STORY_GATE_MIN_TITLE_CHARS).toBe(20);
       expect(STORY_GATE_MIN_MATERIAL_CHARS).toEqual({
         news_roundup: 400,
@@ -567,50 +571,75 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(prompt.userPrompt).toContain('reddit/images/linked.png');
     });
 
-    it('builds the system rubric, output contract and schema policy', () => {
+    it('builds the rubric and policy prose without restating the response schema', () => {
       const { systemPrompt, responseSchema } = buildStoryGatePrompt(
         makeRequest('news_roundup', [rssItem()]),
       );
 
-      expect(systemPrompt).toContain('call-in');
-      expect(systemPrompt).toContain('news roundup');
-      expect(systemPrompt).toContain('real stakes');
-      expect(systemPrompt).toContain('clear dilemma');
-      expect(systemPrompt).toContain('concrete details');
-      expect(systemPrompt).toContain('outrage bait');
-      expect(systemPrompt).toContain('one-line joke');
-      expect(systemPrompt).toContain('recent');
-      expect(systemPrompt).toContain('important');
-      expect(systemPrompt).toContain('named publication');
-      expect(systemPrompt).toContain('safe to credit');
-      expect(systemPrompt).toContain('rumour');
-      expect(systemPrompt).toContain('old event');
-      expect(systemPrompt).toContain('duplicate');
-      expect(systemPrompt).toContain(NEWS_FIELD_REPORTER_QUESTION);
-      expect(systemPrompt).toContain('score at least ' + STORY_GATE_PASS_SCORE);
-      for (const code of STORY_GATE_REASON_CODES) {
-        expect(systemPrompt).toContain(code);
-      }
-      for (const field of [
-        'verdict',
-        'score',
-        'reasonCodes',
-        'reason',
-        'reporterSuitable',
+      expect(systemPrompt).toContain(
+        'You are the Social Radio story gate. Judge the supplied story using the supplied story kind and material.',
+      );
+      for (const phrase of [
+        'call-in',
+        'news roundup',
+        'real stakes',
+        'clear dilemma',
+        'concrete details',
+        'caller could carry',
+        'outrage bait',
+        'one-line joke',
+        'recent',
+        'important',
+        'named publication',
+        'safe to credit',
+        'rumour',
+        'old event',
+        'duplicate',
+        'unclear',
+        'thin',
+        'unsafe to credit',
       ]) {
-        expect(systemPrompt).toContain(field);
+        expect(systemPrompt).toContain(phrase);
       }
+      for (const code of STORY_GATE_REASON_CODES.filter((code) =>
+        code.includes('_'),
+      )) {
+        expect(systemPrompt).not.toContain(code);
+      }
+      for (const code of STORY_GATE_REASON_CODES) {
+        expect(systemPrompt).not.toContain('`' + code + '`');
+        expect(systemPrompt).not.toContain('"' + code + '"');
+      }
+      expect(systemPrompt).not.toMatch(
+        /\b(verdict|score|reasonCodes|reason|reporterSuitable)\b/,
+      );
+      expect(systemPrompt).not.toContain(String(STORY_GATE_PASS_SCORE));
+      expect(systemPrompt).not.toContain('JSON');
+      expect(systemPrompt).not.toContain('{');
+      expect(systemPrompt).not.toMatch(/reporter/i);
 
+      expect(responseSchema).toBe(storyGateDecisionSchema);
       const valid = {
         verdict: 'good',
         score: STORY_GATE_PASS_SCORE,
-        reasonCodes: [STORY_GATE_REASON_CODES[0]],
+        reasonCodes: [STORY_GATE_GOOD_REASON_CODES[0]],
         reason: 'Clear and substantive.',
       };
       expect(responseSchema.safeParse(valid).success).toBe(true);
-      for (const code of STORY_GATE_REASON_CODES) {
+      for (const code of STORY_GATE_GOOD_REASON_CODES) {
         expect(
           responseSchema.safeParse({ ...valid, reasonCodes: [code] }).success,
+        ).toBe(true);
+      }
+      const bad = {
+        ...valid,
+        verdict: 'bad',
+        score: 59,
+        reasonCodes: [STORY_GATE_BAD_REASON_CODES[0]],
+      };
+      for (const code of STORY_GATE_BAD_REASON_CODES) {
+        expect(
+          responseSchema.safeParse({ ...bad, reasonCodes: [code] }).success,
         ).toBe(true);
       }
       expect(
@@ -627,10 +656,10 @@ describe('story gate prompt helpers and prechecks', () => {
         responseSchema.safeParse({ ...valid, score: 60, verdict: 'bad' })
           .success,
       ).toBe(false);
+      expect(responseSchema.safeParse(bad).success).toBe(true);
       expect(
-        responseSchema.safeParse({ ...valid, score: 59, verdict: 'bad' })
-          .success,
-      ).toBe(true);
+        responseSchema.safeParse({ ...valid, reporterSuitable: false }).success,
+      ).toBe(false);
     });
 
     it('includes kind, titles, sources, publication times and complete Reddit material', () => {
@@ -716,7 +745,7 @@ describe('story gate prompt helpers and prechecks', () => {
       );
     });
 
-    it('includes complete RSS summary, content, publication and the reporter question', () => {
+    it('includes complete RSS summary, content and publication', () => {
       const summary =
         'RSS_SUMMARY_START ' + 'summary words '.repeat(150) + 'RSS_SUMMARY_END';
       const content =
@@ -749,7 +778,9 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(userPrompt).toContain(content);
       expect(userPrompt).toContain(snapshotText);
       expect(userPrompt).toContain('media/news-photo.jpg');
-      expect(userPrompt).toContain(NEWS_FIELD_REPORTER_QUESTION);
+      expect(userPrompt).not.toContain('Field-reporter question');
+      expect(userPrompt).not.toContain('reporterSuitable');
+      expect(userPrompt).not.toContain('strong scene, detail or quote');
     });
 
     it('includes every included item and no other story or digest content', () => {

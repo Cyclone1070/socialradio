@@ -10,7 +10,6 @@ describe('Slot entity', () => {
     expect(slot.durationSeconds).toBe(900);
     expect(slot.storyCount).toBe(1);
     expect(slot.focus).toBeNull();
-    expect(slot.allowFieldReporter).toBe(false);
     expect(slot.maxItemsPerSource).toBeNull();
   });
 
@@ -45,16 +44,11 @@ describe('Slot entity', () => {
     expect(() => {
       callIn.storyCount = 2;
     }).toThrow('call_in slots require storyCount = 1');
-    expect(() => {
-      callIn.allowFieldReporter = true;
-    }).toThrow('call_in slots require allowFieldReporter = false');
 
     const news = new Slot('news_roundup', 2, 900);
     news.storyCount = 5;
-    news.allowFieldReporter = true;
     news.maxItemsPerSource = 1;
     expect(news.storyCount).toBe(5);
-    expect(news.allowFieldReporter).toBe(true);
     expect(news.maxItemsPerSource).toBe(1);
 
     expect(() => {

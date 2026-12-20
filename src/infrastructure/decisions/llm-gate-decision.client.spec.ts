@@ -1,23 +1,17 @@
-import {
-  gateDecisionResponseSchema,
-  GateDecisionRequest,
-  GateDecisionResponse,
-} from './gate-decision.client';
+import { z } from 'zod';
+import { GateDecisionRequest } from './gate-decision.client';
 import { LlmGateDecisionClient } from './llm-gate-decision.client';
 import { LlmService, StructuredGenerationError } from '../llm/llm.service';
 
-const response: GateDecisionResponse = {
-  verdict: 'good',
-  score: 72,
-  reasonCodes: ['clear_stakes'],
-  reason: 'A concrete dilemma with enough detail to carry a call-in.',
-  reporterSuitable: false,
-};
+const responseSchema = z.object({ answer: z.string() });
+type Answer = z.infer<typeof responseSchema>;
 
-const request: GateDecisionRequest = {
+const response: Answer = { answer: 'yes' };
+
+const request: GateDecisionRequest<Answer> = {
   systemPrompt: 'judge this story',
   userPrompt: 'story material',
-  responseSchema: gateDecisionResponseSchema,
+  responseSchema,
 };
 
 describe('LlmGateDecisionClient', () => {
@@ -31,7 +25,7 @@ describe('LlmGateDecisionClient', () => {
     } as unknown as LlmService);
   });
 
-  it('returns the structured gate answer from the configured model', async () => {
+  it('returns the structured answer from the configured model using the supplied schema', async () => {
     generateStructured.mockResolvedValue(response);
 
     await expect(client.decide(request)).resolves.toEqual(response);
@@ -39,7 +33,7 @@ describe('LlmGateDecisionClient', () => {
     expect(generateStructured).toHaveBeenCalledWith(
       'judge this story',
       'story material',
-      gateDecisionResponseSchema,
+      responseSchema,
     );
   });
 
@@ -47,7 +41,7 @@ describe('LlmGateDecisionClient', () => {
     const images = [{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }];
     const rejected = new StructuredGenerationError(
       'Response did not match the schema',
-      '{"verdict":"bad"}',
+      '{"answer":42}',
     );
     generateStructured
       .mockRejectedValueOnce(rejected)
@@ -61,14 +55,14 @@ describe('LlmGateDecisionClient', () => {
       1,
       'judge this story',
       'story material',
-      gateDecisionResponseSchema,
+      responseSchema,
       images,
     );
     expect(generateStructured).toHaveBeenNthCalledWith(
       2,
       'judge this story',
-      expect.stringContaining('{"verdict":"bad"}'),
-      gateDecisionResponseSchema,
+      expect.stringContaining('{"answer":42}'),
+      responseSchema,
       images,
     );
   });
@@ -76,7 +70,7 @@ describe('LlmGateDecisionClient', () => {
   it('retries once with the rejected answer and reason attached', async () => {
     const rejected = new StructuredGenerationError(
       'Response did not match the schema',
-      '{"verdict":"bad","score":95}',
+      '{"answer":42}',
     );
     generateStructured
       .mockRejectedValueOnce(rejected)
@@ -89,19 +83,19 @@ describe('LlmGateDecisionClient', () => {
       2,
       'judge this story',
       expect.stringContaining('story material'),
-      gateDecisionResponseSchema,
+      responseSchema,
     );
     expect(generateStructured).toHaveBeenNthCalledWith(
       2,
       'judge this story',
-      expect.stringContaining('{"verdict":"bad","score":95}'),
-      gateDecisionResponseSchema,
+      expect.stringContaining('{"answer":42}'),
+      responseSchema,
     );
     expect(generateStructured).toHaveBeenNthCalledWith(
       2,
       'judge this story',
       expect.stringContaining('Response did not match the schema'),
-      gateDecisionResponseSchema,
+      responseSchema,
     );
   });
 

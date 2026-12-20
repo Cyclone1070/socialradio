@@ -15,7 +15,6 @@ export class LineupSlotDto {
   durationSeconds: number;
   storyCount: number;
   focus: string | null;
-  allowFieldReporter: boolean;
   maxItemsPerSource: number | null;
   sources: LineupSourceRefDto[];
 }
@@ -56,7 +55,6 @@ export function toLineupSlotResponse(
     durationSeconds: slot.durationSeconds,
     storyCount: slot.storyCount,
     focus: slot.focus,
-    allowFieldReporter: slot.allowFieldReporter,
     maxItemsPerSource: slot.maxItemsPerSource,
     sources: refs,
   };

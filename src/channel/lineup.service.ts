@@ -46,7 +46,6 @@ export interface LineupSlotInput {
   durationSeconds: number;
   storyCount?: number | null;
   focus?: string | null;
-  allowFieldReporter?: boolean | null;
   maxItemsPerSource?: number | null;
   sources: Array<{ kind: string; id: string }>;
 }
@@ -67,7 +66,6 @@ interface NormalizedSlotInput {
   durationSeconds: number;
   storyCount: number;
   focus: string | null;
-  allowFieldReporter: boolean;
   maxItemsPerSource: number | null;
   sources: SourceRef[];
 }
@@ -206,19 +204,9 @@ function normalizeSlotInput(
     );
   }
 
-  const allowFieldReporter = input.allowFieldReporter ?? false;
-  if (typeof allowFieldReporter !== 'boolean') {
-    throw new BadRequestException('allowFieldReporter must be a boolean');
-  }
-
   if (normalizedKind === 'call_in') {
     if (storyCount !== 1) {
       throw new BadRequestException('call_in slots require storyCount = 1');
-    }
-    if (allowFieldReporter) {
-      throw new BadRequestException(
-        'call_in slots require allowFieldReporter = false',
-      );
     }
   }
 
@@ -277,7 +265,6 @@ function normalizeSlotInput(
     durationSeconds,
     storyCount,
     focus,
-    allowFieldReporter,
     maxItemsPerSource,
     sources,
   };
@@ -385,7 +372,6 @@ export class LineupService {
         );
         slot.storyCount = slotInput.storyCount;
         slot.focus = slotInput.focus;
-        slot.allowFieldReporter = slotInput.allowFieldReporter;
         slot.maxItemsPerSource = slotInput.maxItemsPerSource;
         tx.persist(slot);
         createdSlots.push(slot);

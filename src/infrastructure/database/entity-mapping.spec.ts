@@ -251,7 +251,6 @@ describe('Database mapping round trips', () => {
       quality_verdict: 'good',
       quality_reason: 'Clear stakes and concrete details',
       quality_reason_codes: ['clear_stakes', 'concrete_details'],
-      reporter_suitable: true,
       gate_prompt_version: 'gate-v1',
       gated_at: when,
       use_by_at: when,
@@ -259,7 +258,6 @@ describe('Database mapping round trips', () => {
       held_by_slot_id: slotId,
       held_by_claim_id: 'claim-1',
       held_at: when,
-      reporter_piece: true,
       aired_segment_id: segmentId,
       aired_at: when,
       cooldown_until: when,
@@ -281,7 +279,6 @@ describe('Database mapping round trips', () => {
       'clear_stakes',
       'concrete_details',
     ]);
-    expect(story.reporterSuitable).toBe(true);
     expect(story.gatePromptVersion).toBe('gate-v1');
     expect(story.gatedAt).toEqual(when);
     expect(story.useByAt).toEqual(when);
@@ -289,7 +286,6 @@ describe('Database mapping round trips', () => {
     expect(story.heldBySlotId).toBe(slotId);
     expect(story.heldByClaimId).toBe('claim-1');
     expect(story.heldAt).toEqual(when);
-    expect(story.reporterPiece).toBe(true);
     expect(story.airedSegmentId).toBe(segmentId);
     expect(story.airedAt).toEqual(when);
     expect(story.cooldownUntil).toEqual(when);
@@ -449,7 +445,6 @@ describe('Database mapping round trips', () => {
       story_claim_id: 'claim-1',
       story_claimed_at: when,
       story_retry_at: when,
-      reporter_voice_id: 'voice-1',
       created_at: when,
     });
     const slot = fork().map(Slot, {
@@ -460,7 +455,6 @@ describe('Database mapping round trips', () => {
       duration_seconds: 900,
       story_count: 2,
       focus: 'local politics',
-      allow_field_reporter: true,
       max_items_per_source: 1,
       created_at: when,
       updated_at: when,
@@ -485,12 +479,10 @@ describe('Database mapping round trips', () => {
     expect(channel.storyClaimId).toBe('claim-1');
     expect(channel.storyClaimedAt).toEqual(when);
     expect(channel.storyRetryAt).toEqual(when);
-    expect(channel.reporterVoiceId).toBe('voice-1');
     expect(slot.channelId).toBe(CHANNEL_ID);
     expect(slot.kind).toBe('news_roundup');
     expect(slot.storyCount).toBe(2);
     expect(slot.focus).toBe('local politics');
-    expect(slot.allowFieldReporter).toBe(true);
     expect(slot.maxItemsPerSource).toBe(1);
     expect(slot.updatedAt).toEqual(when);
     expect(redditSource.slotId).toBe('12121212-1212-1212-1212-121212121212');

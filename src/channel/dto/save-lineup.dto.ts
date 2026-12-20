@@ -2,7 +2,6 @@ import { Type, Transform } from 'class-transformer';
 import {
   ArrayNotEmpty,
   IsArray,
-  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -51,10 +50,6 @@ export class SaveLineupSlotDto {
   @IsOptional()
   @IsString()
   focus?: string | null;
-
-  @IsOptional()
-  @IsBoolean()
-  allowFieldReporter?: boolean;
 
   @IsOptional()
   @IsInt()

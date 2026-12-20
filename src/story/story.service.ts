@@ -54,7 +54,6 @@ function toStoryData(story: Story): StoryData {
     qualityReasonCodes: story.qualityReasonCodes
       ? [...story.qualityReasonCodes]
       : null,
-    reporterSuitable: story.reporterSuitable,
     gatePromptVersion: story.gatePromptVersion,
     gatedAt: copyNullableDate(story.gatedAt),
     useByAt: copyDate(story.useByAt),
@@ -62,7 +61,6 @@ function toStoryData(story: Story): StoryData {
     heldBySlotId: story.heldBySlotId,
     heldByClaimId: story.heldByClaimId,
     heldAt: copyNullableDate(story.heldAt),
-    reporterPiece: story.reporterPiece,
     airedSegmentId: story.airedSegmentId,
     airedAt: copyNullableDate(story.airedAt),
     cooldownUntil: copyNullableDate(story.cooldownUntil),

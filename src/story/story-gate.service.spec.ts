@@ -9,9 +9,10 @@ import {
 } from '../infrastructure/database/schemas/story.schema';
 import {
   GATE_DECISION_CLIENT,
+  type GateDecisionClient,
   type GateDecisionRequest,
-  type GateDecisionResponse,
 } from '../infrastructure/decisions/gate-decision.client';
+import type { StoryGateDecision } from './story-gate.schema';
 import type { LinkSnapshot } from '../content/types/link-snapshot.types';
 import type { PostMediaData } from '../content/types/post-media.types';
 import {
@@ -21,10 +22,7 @@ import {
   type StoryKind,
   type StoryStatus,
 } from './types/story.types';
-import {
-  NEWS_FIELD_REPORTER_QUESTION,
-  STORY_GATE_PROMPT_VERSION,
-} from './prompts/story-gate.prompt';
+import { STORY_GATE_PROMPT_VERSION } from './prompts/story-gate.prompt';
 import { storyGateRetryDelaySeconds } from './story.constants';
 import { StoryGateOutageError, StoryGateService } from './story-gate.service';
 import {
@@ -259,27 +257,25 @@ function makeRssStoryItem(options: RssItemOptions = {}): StoryItem {
 }
 
 function goodDecision(
-  overrides: Partial<GateDecisionResponse> = {},
-): GateDecisionResponse {
+  overrides: Partial<Extract<StoryGateDecision, { verdict: 'good' }>> = {},
+): StoryGateDecision {
   return {
     verdict: 'good',
     score: 78,
     reasonCodes: ['clear_stakes', 'concrete_details'],
     reason: 'Concrete dilemma with real stakes.',
-    reporterSuitable: false,
     ...overrides,
   };
 }
 
 function badDecision(
-  overrides: Partial<GateDecisionResponse> = {},
-): GateDecisionResponse {
+  overrides: Partial<Extract<StoryGateDecision, { verdict: 'bad' }>> = {},
+): StoryGateDecision {
   return {
     verdict: 'bad',
     score: 31,
     reasonCodes: ['thin_material', 'unclear'],
     reason: 'Too thin to carry a segment.',
-    reporterSuitable: false,
     ...overrides,
   };
 }
@@ -289,7 +285,10 @@ describe('StoryGateService', () => {
   let storyRepo: { find: jest.Mock; nativeUpdate: jest.Mock };
   let storyItemRepo: { find: jest.Mock };
   let gateClient: {
-    decide: jest.Mock<Promise<GateDecisionResponse>, [GateDecisionRequest]>;
+    decide: jest.Mock<
+      Promise<StoryGateDecision>,
+      [GateDecisionRequest<StoryGateDecision>]
+    >;
   };
 
   beforeEach(async () => {
@@ -301,7 +300,10 @@ describe('StoryGateService', () => {
       find: jest.fn().mockResolvedValue([]),
     };
     gateClient = {
-      decide: jest.fn<Promise<GateDecisionResponse>, [GateDecisionRequest]>(),
+      decide: jest.fn<
+        Promise<StoryGateDecision>,
+        [GateDecisionRequest<StoryGateDecision>]
+      >(),
     };
 
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -346,7 +348,7 @@ describe('StoryGateService', () => {
     const story = makeStory();
     const item = makeRedditStoryItem();
     setupSingleStory(story, [item]);
-    const decision = goodDecision({ reporterSuitable: true });
+    const decision = goodDecision();
     gateClient.decide.mockResolvedValue(decision);
 
     const result = await service.gateDueStories(CHANNEL, NOW);
@@ -403,7 +405,6 @@ describe('StoryGateService', () => {
       qualityVerdict: 'good',
       qualityReason: 'Concrete dilemma with real stakes.',
       qualityReasonCodes: ['clear_stakes', 'concrete_details'],
-      reporterSuitable: false,
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
       gatedVersion: 1,
@@ -412,7 +413,7 @@ describe('StoryGateService', () => {
     expect(data).not.toHaveProperty('gateAttempts');
   });
 
-  it('approves a news roundup and stores reporterSuitable for news', async () => {
+  it('approves a news roundup and stores the complete gate answer', async () => {
     const story = makeStory({ kind: 'news_roundup', title: NEWS_TITLE });
     const item = makeRssStoryItem();
     setupSingleStory(story, [item]);
@@ -420,7 +421,6 @@ describe('StoryGateService', () => {
       score: 84,
       reasonCodes: ['recent', 'named_publication'],
       reason: 'Recent and clear from a named publication.',
-      reporterSuitable: true,
     });
     gateClient.decide.mockResolvedValue(decision);
 
@@ -438,7 +438,7 @@ describe('StoryGateService', () => {
     expect(request.userPrompt).toContain('Wed, 16 Dec 2026 08:00:00 +0000');
     expect(request.userPrompt).toContain(DEFAULT_SNAPSHOT_TEXT);
     expect(request.userPrompt).toContain('media/news-photo.jpg');
-    expect(request.userPrompt).toContain(NEWS_FIELD_REPORTER_QUESTION);
+    expect(request.userPrompt).not.toContain('reporterSuitable');
 
     const { criteria, data } = lastUpdate();
     expect(criteria).toEqual({
@@ -451,30 +451,12 @@ describe('StoryGateService', () => {
       parkedReason: null,
       qualityScore: 84,
       qualityVerdict: 'good',
-      reporterSuitable: true,
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
       gatedVersion: 1,
       updatedAt: NOW,
     });
     expect(data).not.toHaveProperty('gateAttempts');
-  });
-
-  it('defaults reporterSuitable to false when the decision omits it', async () => {
-    const story = makeStory({ kind: 'news_roundup', title: NEWS_TITLE });
-    setupSingleStory(story, [makeRssStoryItem()]);
-    const decision: GateDecisionResponse = {
-      verdict: 'good',
-      score: 70,
-      reasonCodes: ['recent'],
-      reason: 'Fresh and clear.',
-    };
-    gateClient.decide.mockResolvedValue(decision);
-
-    await service.gateDueStories(CHANNEL, NOW);
-
-    const { data } = lastUpdate();
-    expect(data.reporterSuitable).toBe(false);
   });
 
   it('parks a bad gate verdict as parked/gate_failed and stores the answer', async () => {
@@ -506,7 +488,6 @@ describe('StoryGateService', () => {
       qualityVerdict: 'bad',
       qualityReason: 'Too thin to carry a segment.',
       qualityReasonCodes: ['thin_material', 'unclear'],
-      reporterSuitable: false,
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
       gatedVersion: 1,
@@ -995,7 +976,7 @@ describe('StoryGateService', () => {
     const imageService = new StoryGateService(
       storyRepo as never,
       storyItemRepo as never,
-      gateClient,
+      gateClient as unknown as GateDecisionClient,
       { get } as never,
       { load } as never,
     );
@@ -1026,7 +1007,7 @@ describe('StoryGateService', () => {
     const imageService = new StoryGateService(
       storyRepo as never,
       storyItemRepo as never,
-      gateClient,
+      gateClient as unknown as GateDecisionClient,
       { get } as never,
       { load } as never,
     );
@@ -1052,7 +1033,7 @@ describe('StoryGateService', () => {
     const imageService = new StoryGateService(
       storyRepo as never,
       storyItemRepo as never,
-      gateClient,
+      gateClient as unknown as GateDecisionClient,
       { get: () => 'on' } as never,
       { load } as never,
     );

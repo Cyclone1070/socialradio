@@ -52,7 +52,6 @@ export const ChannelSchema = new EntitySchema<Channel>({
     storyClaimId: { type: 'string', nullable: true, accessor: true },
     storyClaimedAt: { type: 'Date', nullable: true, accessor: true },
     storyRetryAt: { type: 'Date', nullable: true, accessor: true },
-    reporterVoiceId: { type: 'string', nullable: true, accessor: true },
     createdAt: {
       type: 'Date',
       defaultRaw: 'now()',
@@ -104,11 +103,6 @@ export const SlotSchema = new EntitySchema<Slot>({
     durationSeconds: { type: 'integer', accessor: true },
     storyCount: { type: 'integer', default: 1, accessor: true },
     focus: { type: 'text', nullable: true, accessor: true },
-    allowFieldReporter: {
-      type: 'boolean',
-      default: false,
-      accessor: true,
-    },
     maxItemsPerSource: { type: 'integer', nullable: true, accessor: true },
     createdAt: {
       type: 'Date',
@@ -144,8 +138,7 @@ export const SlotSchema = new EntitySchema<Slot>({
     },
     {
       name: 'slot_call_in_settings_check',
-      expression:
-        "kind != 'call_in' or (story_count = 1 and allow_field_reporter = false)",
+      expression: "kind != 'call_in' or story_count = 1",
     },
     {
       name: 'slot_max_items_per_source_check',
@@ -295,7 +288,6 @@ export const TalkSegmentSchema = new EntitySchema<TalkSegment, Segment>({
   properties: {
     status: { type: 'string', default: 'generating', accessor: true },
     script: { type: 'json', nullable: true, accessor: true },
-    outline: { type: 'text', nullable: true, accessor: true },
   },
 });
 

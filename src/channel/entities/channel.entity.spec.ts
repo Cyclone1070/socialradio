@@ -158,7 +158,7 @@ describe('ChannelEntity', () => {
       );
     });
 
-    describe('line-up, story prep and reporter state', () => {
+    describe('line-up and story prep state', () => {
       it('defaults nextSlotPosition to 1 and loopOrder to null', () => {
         const channel = new Channel('Rock');
         expect(channel.nextSlotPosition).toBe(1);
@@ -166,7 +166,6 @@ describe('ChannelEntity', () => {
         expect(channel.storyClaimId).toBeNull();
         expect(channel.storyClaimedAt).toBeNull();
         expect(channel.storyRetryAt).toBeNull();
-        expect(channel.reporterVoiceId).toBeNull();
       });
 
       it('validates nextSlotPosition as an integer >= 1', () => {
@@ -212,24 +211,16 @@ describe('ChannelEntity', () => {
         }).toThrow('loopOrder must contain distinct slot positions');
       });
 
-      it('trims optional claim and voice ids and rejects blank strings', () => {
+      it('trims optional claim ids and rejects blank strings', () => {
         const channel = new Channel('Rock');
         channel.storyClaimId = '  claim-1  ';
         expect(channel.storyClaimId).toBe('claim-1');
         channel.storyClaimId = null;
         expect(channel.storyClaimId).toBeNull();
 
-        channel.reporterVoiceId = '  voice-1  ';
-        expect(channel.reporterVoiceId).toBe('voice-1');
-        channel.reporterVoiceId = null;
-        expect(channel.reporterVoiceId).toBeNull();
-
         expect(() => {
           channel.storyClaimId = '   ';
         }).toThrow('storyClaimId must be a non-empty string or null');
-        expect(() => {
-          channel.reporterVoiceId = '   ';
-        }).toThrow('reporterVoiceId must be a non-empty string or null');
       });
 
       it('clones story claim and retry dates defensively', () => {

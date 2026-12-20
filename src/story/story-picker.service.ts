@@ -270,17 +270,7 @@ export class StoryPickerService {
         items: candidate.items.map(itemMaterial),
       }));
 
-      let reporterStoryId: string | undefined;
-      if (input.slot.kind === 'news_roundup' && input.slot.allowFieldReporter) {
-        const suitable = selected.find(
-          (candidate) => candidate.story.reporterSuitable === true,
-        );
-        if (suitable) reporterStoryId = suitable.story.id;
-      }
-
-      return reporterStoryId === undefined
-        ? { stories }
-        : { stories, reporterStoryId };
+      return { stories };
     });
   }
 
@@ -327,43 +317,42 @@ export class StoryPickerService {
     em: EntityManager,
     now: Date = new Date(),
   ): Promise<void> {
-    if (input.stories.length === 0) return;
+    if (input.storyIds.length === 0) return;
 
     const seen = new Set<string>();
-    for (const entry of input.stories) {
-      if (seen.has(entry.storyId)) {
+    for (const storyId of input.storyIds) {
+      if (seen.has(storyId)) {
         throw new StoryHoldConflictError(
-          `Duplicate story id in commit: ${entry.storyId}`,
-          entry.storyId,
+          `Duplicate story id in commit: ${storyId}`,
+          storyId,
         );
       }
-      seen.add(entry.storyId);
+      seen.add(storyId);
     }
 
     const at = new Date(now.getTime());
     const storyRepo = em.getRepository(StorySchema);
-    const storyIds = input.stories.map((entry) => entry.storyId);
-    const found = await storyRepo.find({ id: { $in: storyIds } });
+    const found = await storyRepo.find({ id: { $in: input.storyIds } });
     const byId = new Map(found.map((story) => [story.id, story]));
 
-    for (const entry of input.stories) {
-      const story = byId.get(entry.storyId);
+    for (const storyId of input.storyIds) {
+      const story = byId.get(storyId);
       if (!story) {
         throw new StoryHoldConflictError(
-          `Story ${entry.storyId} is not held by ${input.holdToken}`,
-          entry.storyId,
+          `Story ${storyId} is not held by ${input.holdToken}`,
+          storyId,
         );
       }
       if (story.channelId !== input.channelId) {
         throw new StoryHoldConflictError(
-          `Story ${entry.storyId} belongs to another channel`,
-          entry.storyId,
+          `Story ${storyId} belongs to another channel`,
+          storyId,
         );
       }
       if (story.status !== 'held' || story.heldByClaimId !== input.holdToken) {
         throw new StoryHoldConflictError(
-          `Story ${entry.storyId} is not held by ${input.holdToken}`,
-          entry.storyId,
+          `Story ${storyId} is not held by ${input.holdToken}`,
+          storyId,
         );
       }
     }
@@ -371,10 +360,10 @@ export class StoryPickerService {
     const cooldownUntil = new Date(
       at.getTime() + STORY_COOLDOWN_HOURS * HOUR_MS,
     );
-    for (const entry of input.stories) {
+    for (const storyId of input.storyIds) {
       const updated = await storyRepo.nativeUpdate(
         {
-          id: entry.storyId,
+          id: storyId,
           channelId: input.channelId,
           status: 'held',
           heldByClaimId: input.holdToken,
@@ -384,7 +373,6 @@ export class StoryPickerService {
           airedAt: at,
           airedSegmentId: input.segmentId,
           cooldownUntil,
-          reporterPiece: entry.reporterPiece,
           heldBySlotId: null,
           heldByClaimId: null,
           heldAt: null,
@@ -393,8 +381,8 @@ export class StoryPickerService {
       );
       if (updated !== 1) {
         throw new StoryHoldConflictError(
-          `Story ${entry.storyId} is no longer held by ${input.holdToken}`,
-          entry.storyId,
+          `Story ${storyId} is no longer held by ${input.holdToken}`,
+          storyId,
         );
       }
     }

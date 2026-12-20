@@ -42,7 +42,6 @@ export const StorySchema = new EntitySchema<Story>({
       nullable: true,
       accessor: true,
     },
-    reporterSuitable: { type: 'boolean', default: false, accessor: true },
     gatePromptVersion: {
       type: 'string',
       length: 255,
@@ -72,7 +71,6 @@ export const StorySchema = new EntitySchema<Story>({
       accessor: true,
     },
     heldAt: { type: 'Date', nullable: true, accessor: true },
-    reporterPiece: { type: 'boolean', default: false, accessor: true },
     airedSegmentId: {
       kind: 'm:1',
       entity: () => Segment,

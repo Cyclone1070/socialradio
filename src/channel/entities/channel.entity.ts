@@ -22,7 +22,6 @@ export class Channel {
   private _storyClaimId: string | null = null;
   private _storyClaimedAt: Date | null = null;
   private _storyRetryAt: Date | null = null;
-  private _reporterVoiceId: string | null = null;
   private _createdAt!: Date;
 
   constructor(
@@ -253,22 +252,6 @@ export class Channel {
 
   set storyRetryAt(value: Date | null) {
     this._storyRetryAt = copyNullableDate(value, 'storyRetryAt');
-  }
-
-  get reporterVoiceId(): string | null {
-    return this._reporterVoiceId;
-  }
-
-  set reporterVoiceId(value: string | null) {
-    if (value === null || value === undefined) {
-      this._reporterVoiceId = null;
-      return;
-    }
-    const trimmed = value.trim();
-    if (!trimmed) {
-      throw new Error('reporterVoiceId must be a non-empty string or null');
-    }
-    this._reporterVoiceId = trimmed;
   }
 
   get createdAt(): Date {

@@ -28,16 +28,11 @@ export interface ReleaseHoldsInput {
   holdToken: string;
 }
 
-export interface AiredStoryInput {
-  storyId: string;
-  reporterPiece: boolean;
-}
-
 export interface CommitAiredInput {
   channelId: string;
   segmentId: string;
   holdToken: string;
-  stories: AiredStoryInput[];
+  storyIds: string[];
 }
 
 export interface StoryListFilters {

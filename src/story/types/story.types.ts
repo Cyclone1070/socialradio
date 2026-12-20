@@ -3,6 +3,7 @@ import type { LinkSnapshot } from '../../content/types/link-snapshot.types';
 import type { PostMediaData } from '../../content/types/post-media.types';
 import type { RedditPostKind } from '../../content/types/post.types';
 import type { SourceKind, SourceRef } from '../../content/types/source.types';
+import type { QualityVerdict, StoryGateReasonCode } from '../story-gate.schema';
 
 /** The two slot kinds. A story has the kind of the slot whose sources seeded it. */
 export const STORY_KINDS = ['call_in', 'news_roundup'] as const;
@@ -20,9 +21,6 @@ export type StoryStatus = (typeof STORY_STATUSES)[number];
 export const STORY_ITEM_KINDS = ['reddit_post', 'rss_article'] as const;
 export type StoryItemKind = (typeof STORY_ITEM_KINDS)[number];
 
-export const QUALITY_VERDICTS = ['good', 'bad'] as const;
-export type QualityVerdict = (typeof QUALITY_VERDICTS)[number];
-
 export const PARKED_REASONS = [
   'precheck_failed',
   'gate_failed',
@@ -39,46 +37,6 @@ export const STORY_MATCH_METHODS = [
   'image',
 ] as const;
 export type StoryMatchMethod = (typeof STORY_MATCH_METHODS)[number];
-
-/** Initial pass score from the design; a calibration constant, not a setting. */
-export const STORY_GATE_PASS_SCORE = 60;
-
-/**
- * The codes the quality gate may return. They mirror the call-in and news
- * rubric in LLD §6.2 and are the initial v1 vocabulary; calibration may extend
- * the lists, which is why they live in one exported block.
- */
-export const STORY_GATE_GOOD_REASON_CODES = [
-  'clear_stakes',
-  'clear_dilemma',
-  'concrete_details',
-  'caller_could_carry',
-  'recent',
-  'important',
-  'clear',
-  'named_publication',
-  'safe_to_credit',
-  'strong_reporter_scene',
-] as const;
-export const STORY_GATE_BAD_REASON_CODES = [
-  'outrage_bait',
-  'one_line_joke',
-  'rumour',
-  'old_event',
-  'duplicate',
-  'thin_material',
-  'unclear',
-  'unsafe_to_credit',
-] as const;
-export const STORY_GATE_REASON_CODES = [
-  ...STORY_GATE_GOOD_REASON_CODES,
-  ...STORY_GATE_BAD_REASON_CODES,
-] as const;
-export type StoryGateGoodReasonCode =
-  (typeof STORY_GATE_GOOD_REASON_CODES)[number];
-export type StoryGateBadReasonCode =
-  (typeof STORY_GATE_BAD_REASON_CODES)[number];
-export type StoryGateReasonCode = (typeof STORY_GATE_REASON_CODES)[number];
 
 /**
  * One collected comment stored inside story_item.payload. Dates are ISO
@@ -126,7 +84,6 @@ export interface StoryData {
   qualityVerdict: QualityVerdict | null;
   qualityReason: string | null;
   qualityReasonCodes: StoryGateReasonCode[] | null;
-  reporterSuitable: boolean;
   gatePromptVersion: string | null;
   gatedAt: Date | null;
   useByAt: Date;
@@ -134,7 +91,6 @@ export interface StoryData {
   heldBySlotId: string | null;
   heldByClaimId: string | null;
   heldAt: Date | null;
-  reporterPiece: boolean;
   airedSegmentId: string | null;
   airedAt: Date | null;
   cooldownUntil: Date | null;
@@ -237,14 +193,12 @@ export interface SlotPick {
   kind: StoryKind;
   storyCount: number;
   maxItemsPerSource: number | null;
-  allowFieldReporter: boolean;
   sources: SourceRef[];
 }
 
 /** What pickForSlot returns: the stories now held under the claim token. */
 export interface SlotPickResult {
   stories: StoryMaterial[];
-  reporterStoryId?: string;
 }
 
 /** The full stored material the quality gate judges for one material version. */
@@ -254,13 +208,4 @@ export interface StoryGateRequest {
   title: string;
   materialVersion: number;
   items: StoryItemMaterial[];
-}
-
-/** The validated answer of the typed gate decision call. */
-export interface StoryGateResult {
-  verdict: QualityVerdict;
-  score: number;
-  reasonCodes: StoryGateReasonCode[];
-  reason: string;
-  reporterSuitable?: boolean;
 }

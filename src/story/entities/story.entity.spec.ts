@@ -13,14 +13,12 @@ describe('Story entity', () => {
     expect(story.qualityVerdict).toBeNull();
     expect(story.qualityReason).toBeNull();
     expect(story.qualityReasonCodes).toBeNull();
-    expect(story.reporterSuitable).toBe(false);
     expect(story.gatePromptVersion).toBeNull();
     expect(story.gatedAt).toBeNull();
     expect(story.parkedReason).toBeNull();
     expect(story.heldBySlotId).toBeNull();
     expect(story.heldByClaimId).toBeNull();
     expect(story.heldAt).toBeNull();
-    expect(story.reporterPiece).toBe(false);
     expect(story.airedSegmentId).toBeNull();
     expect(story.airedAt).toBeNull();
     expect(story.cooldownUntil).toBeNull();
@@ -172,26 +170,22 @@ describe('Story entity', () => {
 
   it('validates and trims gate, parked and hold fields', () => {
     const story = new Story('channel-1', 'news_roundup', 'open');
-    story.reporterSuitable = true;
     story.gatePromptVersion = '  gate-v1  ';
     story.gatedAt = when;
     story.parkedReason = 'gate_failed';
     story.heldBySlotId = '  slot-1  ';
     story.heldByClaimId = '  claim-1  ';
     story.heldAt = when;
-    story.reporterPiece = true;
     story.airedSegmentId = '  segment-1  ';
     story.airedAt = when;
     story.cooldownUntil = when;
 
-    expect(story.reporterSuitable).toBe(true);
     expect(story.gatePromptVersion).toBe('gate-v1');
     expect(story.gatedAt).toEqual(when);
     expect(story.parkedReason).toBe('gate_failed');
     expect(story.heldBySlotId).toBe('slot-1');
     expect(story.heldByClaimId).toBe('claim-1');
     expect(story.heldAt).toEqual(when);
-    expect(story.reporterPiece).toBe(true);
     expect(story.airedSegmentId).toBe('segment-1');
     expect(story.airedAt).toEqual(when);
     expect(story.cooldownUntil).toEqual(when);

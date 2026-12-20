@@ -7,14 +7,10 @@ export type SlotKind = (typeof SLOT_KINDS)[number];
 function assertKindSettings(
   kind: SlotKind,
   storyCount: number | undefined,
-  allowFieldReporter: boolean | undefined,
 ): void {
   if (kind !== 'call_in') return;
   if ((storyCount ?? 1) !== 1) {
     throw new Error('call_in slots require storyCount = 1');
-  }
-  if (allowFieldReporter ?? false) {
-    throw new Error('call_in slots require allowFieldReporter = false');
   }
 }
 
@@ -26,7 +22,6 @@ export class Slot {
   private _durationSeconds!: number;
   private _storyCount = 1;
   private _focus: string | null = null;
-  private _allowFieldReporter = false;
   private _maxItemsPerSource: number | null = null;
   private _sources = new Collection<SlotSource>(this);
   private _createdAt!: Date;
@@ -78,7 +73,7 @@ export class Slot {
     if (!SLOT_KINDS.includes(value)) {
       throw new Error('Invalid slot kind');
     }
-    assertKindSettings(value, this._storyCount, this._allowFieldReporter);
+    assertKindSettings(value, this._storyCount);
     this._kind = value;
   }
 
@@ -112,7 +107,7 @@ export class Slot {
     if (!Number.isInteger(value) || value < 1 || value > 5) {
       throw new Error('Slot storyCount must be an integer between 1 and 5');
     }
-    assertKindSettings(this._kind, value, this._allowFieldReporter);
+    assertKindSettings(this._kind, value);
     this._storyCount = value;
   }
 
@@ -127,15 +122,6 @@ export class Slot {
     }
     const trimmed = value.trim();
     this._focus = trimmed ? trimmed : null;
-  }
-
-  get allowFieldReporter(): boolean {
-    return this._allowFieldReporter;
-  }
-
-  set allowFieldReporter(value: boolean) {
-    assertKindSettings(this._kind, this._storyCount, value);
-    this._allowFieldReporter = value;
   }
 
   get maxItemsPerSource(): number | null {

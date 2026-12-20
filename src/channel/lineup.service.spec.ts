@@ -59,7 +59,6 @@ describe('LineupService', () => {
     overrides: {
       storyCount?: number;
       focus?: string | null;
-      allowFieldReporter?: boolean;
       maxItemsPerSource?: number | null;
     } = {},
   ): Slot => {
@@ -68,9 +67,6 @@ describe('LineupService', () => {
       slot.storyCount = overrides.storyCount;
     }
     if (overrides.focus !== undefined) slot.focus = overrides.focus;
-    if (overrides.allowFieldReporter !== undefined) {
-      slot.allowFieldReporter = overrides.allowFieldReporter;
-    }
     if (overrides.maxItemsPerSource !== undefined) {
       slot.maxItemsPerSource = overrides.maxItemsPerSource;
     }
@@ -88,7 +84,6 @@ describe('LineupService', () => {
     kind: 'news_roundup' as const,
     durationSeconds: 900,
     storyCount: 2,
-    allowFieldReporter: true,
     maxItemsPerSource: 1,
     sources: [
       { kind: 'rss' as const, id: 'feed-1' },
@@ -163,7 +158,6 @@ describe('LineupService', () => {
       const second = makeSlot('slot-2', 'news_roundup', 2, 1200, {
         storyCount: 2,
         focus: 'local politics',
-        allowFieldReporter: true,
         maxItemsPerSource: 1,
       });
       channelRepo.findOne.mockResolvedValue(channel);
@@ -194,7 +188,6 @@ describe('LineupService', () => {
             durationSeconds: 900,
             storyCount: 1,
             focus: null,
-            allowFieldReporter: false,
             maxItemsPerSource: null,
             sources: [{ kind: 'reddit', id: 'sub-1' }],
           },
@@ -205,7 +198,6 @@ describe('LineupService', () => {
             durationSeconds: 1200,
             storyCount: 2,
             focus: 'local politics',
-            allowFieldReporter: true,
             maxItemsPerSource: 1,
             sources: [
               { kind: 'rss', id: 'feed-a' },
@@ -294,7 +286,6 @@ describe('LineupService', () => {
       ]);
       expect(newSlots[1].storyCount).toBe(2);
       expect(newSlots[1].focus).toBe('local politics');
-      expect(newSlots[1].allowFieldReporter).toBe(true);
       expect(newSlots[1].maxItemsPerSource).toBe(1);
 
       expect(channel.loopOrder).toEqual([2, 1]);
@@ -309,7 +300,6 @@ describe('LineupService', () => {
             durationSeconds: 900,
             storyCount: 1,
             focus: null,
-            allowFieldReporter: false,
             maxItemsPerSource: null,
             sources: [{ kind: 'reddit', id: 'sub-1' }],
           },
@@ -320,7 +310,6 @@ describe('LineupService', () => {
             durationSeconds: 900,
             storyCount: 2,
             focus: 'local politics',
-            allowFieldReporter: true,
             maxItemsPerSource: 1,
             sources: [
               { kind: 'rss', id: 'feed-1' },
@@ -375,10 +364,8 @@ describe('LineupService', () => {
         { slots: [newsInput({ storyCount: 0 })] },
         { slots: [newsInput({ storyCount: 6 })] },
         { slots: [callInInput({ storyCount: 2 })] },
-        { slots: [callInInput({ allowFieldReporter: true })] },
         { slots: [newsInput({ maxItemsPerSource: 0 })] },
         { slots: [newsInput({ focus: 42 })] },
-        { slots: [callInInput({ allowFieldReporter: 'true' })] },
       ];
 
       for (const input of cases) {

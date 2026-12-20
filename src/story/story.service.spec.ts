@@ -20,11 +20,11 @@ import type {
   PrepareStoriesInput,
   ReleaseHoldsInput,
 } from './story.contract';
+import type { StoryGateReasonCode } from './story-gate.schema';
 import type {
   RedditStoryItemPayload,
   SlotPick,
   StoryData,
-  StoryGateReasonCode,
   StoryItemData,
   StoryItemPayload,
   StoryKind,
@@ -86,14 +86,12 @@ function makeStory(options: StoryFixtureOptions): Story {
   story.qualityVerdict = 'good';
   story.qualityReason = 'clear stakes and concrete details';
   story.qualityReasonCodes = ['clear_stakes', 'recent'];
-  story.reporterSuitable = true;
-  story.gatePromptVersion = 'story-gate-v1';
+  story.gatePromptVersion = 'story-gate-v2';
   story.gatedAt = new Date('2026-12-17T09:00:00.000Z');
   story.parkedReason = null;
   story.heldBySlotId = null;
   story.heldByClaimId = null;
   story.heldAt = null;
-  story.reporterPiece = false;
   story.airedSegmentId = null;
   story.airedAt = null;
   story.cooldownUntil = null;
@@ -270,7 +268,6 @@ describe('StoryService', () => {
       kind: 'call_in',
       storyCount: 1,
       maxItemsPerSource: null,
-      allowFieldReporter: false,
       sources: [{ kind: 'reddit', id: 'sub-1' }],
     };
 
@@ -280,7 +277,7 @@ describe('StoryService', () => {
         slot,
         holdToken: 'hold-1',
       };
-      const picked = { stories: [], reporterStoryId: 'story-1' };
+      const picked = { stories: [] };
       picker.pickForSlot.mockResolvedValue(picked);
 
       await expect(service.pickForSlot(input)).resolves.toBe(picked);
@@ -302,7 +299,7 @@ describe('StoryService', () => {
         channelId: CHANNEL,
         segmentId: 'segment-1',
         holdToken: 'hold-1',
-        stories: [{ storyId: 'story-1', reporterPiece: false }],
+        storyIds: ['story-1'],
       };
       const em = { marker: 'caller-em' } as unknown as EntityManager;
 
@@ -396,15 +393,13 @@ describe('StoryService', () => {
         qualityVerdict: 'good',
         qualityReason: 'clear stakes and concrete details',
         qualityReasonCodes: ['clear_stakes', 'recent'],
-        reporterSuitable: true,
-        gatePromptVersion: 'story-gate-v1',
+        gatePromptVersion: 'story-gate-v2',
         gatedAt: new Date('2026-12-17T09:00:00.000Z'),
         useByAt: USE_BY,
         parkedReason: null,
         heldBySlotId: null,
         heldByClaimId: null,
         heldAt: null,
-        reporterPiece: false,
         airedSegmentId: null,
         airedAt: null,
         cooldownUntil: null,

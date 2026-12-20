@@ -322,14 +322,12 @@ function cloneStory(story: Story): Story {
   clone.qualityVerdict = story.qualityVerdict;
   clone.qualityReason = story.qualityReason;
   clone.qualityReasonCodes = story.qualityReasonCodes;
-  clone.reporterSuitable = story.reporterSuitable;
   clone.gatePromptVersion = story.gatePromptVersion;
   clone.gatedAt = story.gatedAt;
   clone.parkedReason = story.parkedReason;
   clone.heldBySlotId = story.heldBySlotId;
   clone.heldByClaimId = story.heldByClaimId;
   clone.heldAt = story.heldAt;
-  clone.reporterPiece = story.reporterPiece;
   clone.airedSegmentId = story.airedSegmentId;
   clone.airedAt = story.airedAt;
   clone.cooldownUntil = story.cooldownUntil;

@@ -1,12 +1,14 @@
 import {
-  PARKED_REASONS,
   QUALITY_VERDICTS,
   STORY_GATE_REASON_CODES,
+  type QualityVerdict,
+  type StoryGateReasonCode,
+} from '../story-gate.schema';
+import {
+  PARKED_REASONS,
   STORY_KINDS,
   STORY_STATUSES,
   type ParkedReason,
-  type QualityVerdict,
-  type StoryGateReasonCode,
   type StoryKind,
   type StoryStatus,
 } from '../types/story.types';
@@ -61,7 +63,6 @@ export class Story {
   private _qualityVerdict: QualityVerdict | null = null;
   private _qualityReason: string | null = null;
   private _qualityReasonCodes: StoryGateReasonCode[] | null = null;
-  private _reporterSuitable = false;
   private _gatePromptVersion: string | null = null;
   private _gatedAt: Date | null = null;
   private _useByAt!: Date;
@@ -69,7 +70,6 @@ export class Story {
   private _heldBySlotId: string | null = null;
   private _heldByClaimId: string | null = null;
   private _heldAt: Date | null = null;
-  private _reporterPiece = false;
   private _airedSegmentId: string | null = null;
   private _airedAt: Date | null = null;
   private _cooldownUntil: Date | null = null;
@@ -240,14 +240,6 @@ export class Story {
     this._qualityReasonCodes = [...codes];
   }
 
-  get reporterSuitable(): boolean {
-    return this._reporterSuitable;
-  }
-
-  set reporterSuitable(value: boolean) {
-    this._reporterSuitable = value;
-  }
-
   get gatePromptVersion(): string | null {
     return this._gatePromptVersion;
   }
@@ -309,14 +301,6 @@ export class Story {
 
   set heldAt(value: Date | null) {
     this._heldAt = copyNullableDate(value, 'heldAt');
-  }
-
-  get reporterPiece(): boolean {
-    return this._reporterPiece;
-  }
-
-  set reporterPiece(value: boolean) {
-    this._reporterPiece = value;
   }
 
   get airedSegmentId(): string | null {

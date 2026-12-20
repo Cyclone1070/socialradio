@@ -1,12 +1,11 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import * as aiModule from 'ai';
+import { z } from 'zod';
 import { DecisionsModule } from './decisions.module';
 import {
   GATE_DECISION_CLIENT,
-  gateDecisionResponseSchema,
   type GateDecisionClient,
-  type GateDecisionResponse,
 } from './gate-decision.client';
 import { LlmGateDecisionClient } from './llm-gate-decision.client';
 
@@ -24,6 +23,14 @@ jest.mock('ai', () => {
 jest.mock('@ai-sdk/deepseek', () => ({
   createDeepSeek: jest.fn(() => jest.fn(() => ({}))),
 }));
+
+const decisionSchema = z.object({
+  verdict: z.enum(['good', 'bad']),
+  score: z.number().int(),
+  reasonCodes: z.array(z.string()),
+  reason: z.string(),
+});
+type Decision = z.infer<typeof decisionSchema>;
 
 describe('DecisionsModule', () => {
   const mockGenerateText = aiModule.generateText as jest.Mock;
@@ -48,7 +55,7 @@ describe('DecisionsModule', () => {
       LLM_MODEL: 'shared-model',
     };
     const get = jest.fn((key: string) => env[key] ?? null);
-    const decision: GateDecisionResponse = {
+    const decision: Decision = {
       verdict: 'good',
       score: 72,
       reasonCodes: ['clear_stakes'],
@@ -67,7 +74,7 @@ describe('DecisionsModule', () => {
       client.decide({
         systemPrompt: 'judge this story',
         userPrompt: 'story material',
-        responseSchema: gateDecisionResponseSchema,
+        responseSchema: decisionSchema,
       }),
     ).resolves.toEqual(decision);
 

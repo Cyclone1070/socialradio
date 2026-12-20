@@ -1,22 +1,19 @@
 import type { LinkSnapshot } from '../../content/types/link-snapshot.types';
 import type { PostMediaData } from '../../content/types/post-media.types';
 import { storyImagePaths } from '../stored-story-images';
+import type { GateDecisionRequest } from '../../infrastructure/decisions/gate-decision.client';
 import {
-  GateDecisionRequest,
-  gateDecisionResponseSchemaFor,
-} from '../../infrastructure/decisions/gate-decision.client';
-import {
-  STORY_GATE_BAD_REASON_CODES,
-  STORY_GATE_GOOD_REASON_CODES,
-  STORY_GATE_PASS_SCORE,
-  STORY_GATE_REASON_CODES,
-  type StoryGateRequest,
-  type StoryItemKind,
-  type StoryItemMaterial,
-  type StoryKind,
+  storyGateDecisionSchema,
+  type StoryGateDecision,
+} from '../story-gate.schema';
+import type {
+  StoryGateRequest,
+  StoryItemKind,
+  StoryItemMaterial,
+  StoryKind,
 } from '../types/story.types';
 
-export const STORY_GATE_PROMPT_VERSION = 'story-gate-v1';
+export const STORY_GATE_PROMPT_VERSION = 'story-gate-v2';
 export const STORY_GATE_MIN_TITLE_CHARS = 20;
 export const STORY_GATE_MIN_MATERIAL_CHARS: Readonly<
   Record<StoryKind, number>
@@ -30,9 +27,6 @@ export const STORY_GATE_EXPECTED_ITEM_KIND: Readonly<
   call_in: 'reddit_post',
   news_roundup: 'rss_article',
 };
-export const NEWS_FIELD_REPORTER_QUESTION =
-  'is there a strong scene, detail or quote for a field reporter?';
-
 export const STORY_GATE_PRECHECK_FAILURES = [
   'no_included_items',
   'title_too_short',
@@ -55,51 +49,20 @@ function formatNullableNumber(value: number | null | undefined): string {
 }
 
 function buildSystemPrompt(): string {
-  const lines = [
-    'You are the SocialRadio story quality gate. Judge one story from its complete stored material and return a single structured decision. Use only the supplied material for this story: never use outside facts, other stories, rejected items, excerpts or model-written digests. The material contains no quality score; assign an integer score from 0 to 100 from the rubric and never invent quotes, facts or scores.',
+  return [
+    'You are the Social Radio story gate. Judge the supplied story using the supplied story kind and material.',
     '',
-    'Rubric for a call-in story (kind = call_in):',
-    '- Good when the story has real stakes, a clear dilemma or disagreement, concrete details, and a caller could carry it as a live call-in. Good reason codes: ' +
-      STORY_GATE_GOOD_REASON_CODES.join(', ') +
-      '.',
-    '- Bad when it is outrage bait, a one-line joke, or too thin or unclear to carry. Bad reason codes: ' +
-      STORY_GATE_BAD_REASON_CODES.join(', ') +
-      '.',
+    'Judge only the complete supplied material for this one story. Never use outside facts, other stories, rejected items, excerpts or model-written digests. Do not invent quotes, facts or details.',
     '',
-    'Rubric for a news roundup story (kind = news_roundup):',
-    '- Good when the story is recent, important, clear, from a named publication and safe to credit. Good reason codes: ' +
-      STORY_GATE_GOOD_REASON_CODES.join(', ') +
-      '.',
-    '- Bad when it is rumour, an old event, a duplicate, unclear, thin or unsafe to credit. Bad reason codes: ' +
-      STORY_GATE_BAD_REASON_CODES.join(', ') +
-      '.',
-    '- Reporter question: ' +
-      NEWS_FIELD_REPORTER_QUESTION +
-      ' Set reporterSuitable to true only for a news_roundup story when the answer is clearly yes; set it to false or omit it for call_in stories.',
+    'For a call-in story, good means the story has real stakes, a clear dilemma or disagreement, concrete details, and a caller could carry it as a live call-in. It is bad when it is outrage bait, a one-line joke, or too thin or unclear to carry.',
     '',
-    'Output contract:',
-    '- verdict: "good" when score is at least ' +
-      STORY_GATE_PASS_SCORE +
-      ', otherwise "bad". Verdict must match the score threshold; inconsistent output is rejected.',
-    '- score: integer from 0 to 100; score at least ' +
-      STORY_GATE_PASS_SCORE +
-      ' means "good".',
-    '- reasonCodes: non-empty array of known reason codes from this complete list only: ' +
-      STORY_GATE_REASON_CODES.join(', ') +
-      '.',
-    '- reason: a short non-empty explanation grounded in the supplied material.',
-    '- reporterSuitable: optional boolean, true only for a news_roundup story with a strong field-reporter scene, detail or quote; defaults to false.',
-    'Return only a JSON object that matches the response schema; do not add fields or change the reason code names.',
-  ];
-  return lines.join('\n');
+    'For a news roundup story, good means the story is recent, important, clear, from a named publication and safe to credit. It is bad when it is rumour, an old event, a duplicate, unclear, thin or unsafe to credit.',
+    '',
+    'Choose the answer the rubric supports, using only the vocabulary supplied with the response. Give a brief explanation grounded in the supplied material.',
+  ].join('\n');
 }
 
 export const STORY_GATE_SYSTEM_PROMPT = buildSystemPrompt();
-
-export const STORY_GATE_RESPONSE_SCHEMA = gateDecisionResponseSchemaFor({
-  passScore: STORY_GATE_PASS_SCORE,
-  reasonCodes: STORY_GATE_REASON_CODES,
-});
 
 function appendLinkSnapshot(
   lines: string[],
@@ -181,12 +144,6 @@ export function buildStoryGateUserPrompt(request: StoryGateRequest): string {
   lines.push('Kind: ' + request.kind);
   lines.push('Story title: ' + request.title);
   lines.push('Material version: ' + request.materialVersion);
-  if (request.kind === 'news_roundup') {
-    lines.push(
-      'Field-reporter question (answer with reporterSuitable): ' +
-        NEWS_FIELD_REPORTER_QUESTION,
-    );
-  }
   lines.push('Included items: ' + request.items.length);
 
   request.items.forEach((item: StoryItemMaterial, index: number) => {
@@ -257,12 +214,12 @@ export function buildStoryGateUserPrompt(request: StoryGateRequest): string {
 
 export function buildStoryGatePrompt(
   request: StoryGateRequest,
-): GateDecisionRequest {
+): GateDecisionRequest<StoryGateDecision> {
   return {
     systemPrompt: STORY_GATE_SYSTEM_PROMPT,
     userPrompt: buildStoryGateUserPrompt(request),
     imagePaths: storyImagePaths(request.items),
-    responseSchema: STORY_GATE_RESPONSE_SCHEMA,
+    responseSchema: storyGateDecisionSchema,
   };
 }
 

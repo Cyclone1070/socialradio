@@ -15,7 +15,6 @@ describe('line-up response DTO mapping', () => {
     );
     slot.storyCount = 2;
     slot.focus = 'local politics';
-    slot.allowFieldReporter = true;
     slot.maxItemsPerSource = 1;
 
     const sources = [
@@ -30,7 +29,6 @@ describe('line-up response DTO mapping', () => {
       durationSeconds: 900,
       storyCount: 2,
       focus: 'local politics',
-      allowFieldReporter: true,
       maxItemsPerSource: 1,
       sources: [
         { kind: 'rss', id: 'feed-a' },
@@ -60,7 +58,6 @@ describe('line-up response DTO mapping', () => {
           durationSeconds: 900,
           storyCount: 1,
           focus: null,
-          allowFieldReporter: false,
           maxItemsPerSource: null,
           sources: [{ kind: 'reddit', id: 'sub-1' }],
         },

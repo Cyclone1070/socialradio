@@ -186,13 +186,11 @@ interface StoryOverrides {
   materialVersion?: number;
   gatedVersion?: number;
   qualityScore?: number | null;
-  reporterSuitable?: boolean;
   useByAt?: Date;
   parkedReason?: ParkedReason | null;
   heldBySlotId?: string | null;
   heldByClaimId?: string | null;
   heldAt?: Date | null;
-  reporterPiece?: boolean;
   airedSegmentId?: string | null;
   airedAt?: Date | null;
   cooldownUntil?: Date | null;
@@ -222,9 +220,6 @@ function makeStory(overrides: StoryOverrides): Story {
   }
   story.qualityScore =
     'qualityScore' in overrides ? (overrides.qualityScore ?? null) : 50;
-  if (overrides.reporterSuitable !== undefined) {
-    story.reporterSuitable = overrides.reporterSuitable;
-  }
   if (overrides.parkedReason !== undefined) {
     story.parkedReason = overrides.parkedReason;
   }
@@ -236,9 +231,6 @@ function makeStory(overrides: StoryOverrides): Story {
   }
   if (overrides.heldAt !== undefined) {
     story.heldAt = overrides.heldAt;
-  }
-  if (overrides.reporterPiece !== undefined) {
-    story.reporterPiece = overrides.reporterPiece;
   }
   if (overrides.airedSegmentId !== undefined) {
     story.airedSegmentId = overrides.airedSegmentId;
@@ -357,8 +349,6 @@ describe('StoryCleanupService', () => {
       materialVersion: 3,
       gatedVersion: 3,
       qualityScore: 88,
-      reporterSuitable: true,
-      reporterPiece: false,
     });
     const freshOpen = makeStory({
       id: 'fresh-open',
@@ -415,7 +405,6 @@ describe('StoryCleanupService', () => {
     expect(staleApproved.materialVersion).toBe(3);
     expect(staleApproved.gatedVersion).toBe(3);
     expect(staleApproved.qualityScore).toBe(88);
-    expect(staleApproved.reporterSuitable).toBe(true);
     expect(staleOpen.gatedVersion).toBe(0);
     expect(freshOpen.status).toBe('open');
     expect(freshApproved.status).toBe('approved');

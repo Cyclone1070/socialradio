@@ -97,9 +97,6 @@ assert_jq '.message | contains("Unknown reddit source ids")' 'unknown reddit sou
 BAD_STORY_COUNT=$(jq -nc --arg sub "$SUB_ID" '{slots:[{kind:"call_in",durationSeconds:180,storyCount:2,sources:[{kind:"reddit",id:$sub}]}]}')
 assert_status PUT "$BASE_URL/channels/$CHAN_ID/lineup" 400 \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$BAD_STORY_COUNT"
-BAD_REPORTER=$(jq -nc --arg sub "$SUB_ID" '{slots:[{kind:"call_in",durationSeconds:180,allowFieldReporter:true,sources:[{kind:"reddit",id:$sub}]}]}')
-assert_status PUT "$BASE_URL/channels/$CHAN_ID/lineup" 400 \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$BAD_REPORTER"
 BAD_DURATION=$(jq -nc --arg sub "$SUB_ID" '{slots:[{kind:"call_in",durationSeconds:0,sources:[{kind:"reddit",id:$sub}]}]}')
 assert_status PUT "$BASE_URL/channels/$CHAN_ID/lineup" 400 \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$BAD_DURATION"
@@ -116,18 +113,17 @@ echo "37. PUT /channels/:id/lineup (Valid slots -> 200, persisted and read back)
 VALID_LINEUP=$(jq -nc --arg sub "$SUB_ID" --arg rss "$RSS_ID" '{
   slots: [
     {kind:"call_in", durationSeconds:180, focus:"Neighbor disputes", sources:[{kind:"reddit", id:$sub}]},
-    {kind:"news_roundup", durationSeconds:240, storyCount:2, focus:"  Local  ", allowFieldReporter:true, maxItemsPerSource:1, sources:[{kind:"rss", id:$rss}]}
+    {kind:"news_roundup", durationSeconds:240, storyCount:2, focus:"  Local  ", maxItemsPerSource:1, sources:[{kind:"rss", id:$rss}]}
   ]
 }')
 assert_status PUT "$BASE_URL/channels/$CHAN_ID/lineup" 200 \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$VALID_LINEUP"
 assert_jq '.slots | length == 2' 'two slots returned'
 assert_jq '.slots[0].position == 1 and .slots[0].kind == "call_in"' 'slot 1 is call_in'
-assert_jq '.slots[0].storyCount == 1 and .slots[0].allowFieldReporter == false and .slots[0].maxItemsPerSource == null' 'call-in defaults normalized'
+assert_jq '.slots[0].storyCount == 1 and .slots[0].maxItemsPerSource == null' 'call-in defaults normalized'
 assert_jq '.slots[0].focus == "Neighbor disputes"' 'call-in focus preserved'
 assert_jq '.slots[1].kind == "news_roundup" and .slots[1].storyCount == 2 and .slots[1].maxItemsPerSource == 1' 'news slot settings preserved'
 assert_jq '.slots[1].focus == "Local"' 'focus trimmed'
-assert_jq '.slots[1].allowFieldReporter == true' 'news reporter flag preserved'
 assert_jq '.slots[0].sources == [{"kind":"reddit","id":"'"$SUB_ID"'"}]' 'call-in source returned'
 assert_jq '.slots[1].sources == [{"kind":"rss","id":"'"$RSS_ID"'"}]' 'news source returned'
 assert_jq '.loopOrder | type == "array" and length == 2' 'loop order has both positions'

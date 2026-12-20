@@ -56,7 +56,7 @@ REFUSAL_CHAN_ID=$(echo "$BODY" | jq -r '.id')
 
 REFUSAL_LINEUP=$(jq -nc --arg rss "$REFUSAL_RSS_ID" '{
   slots: [
-    {kind:"news_roundup", durationSeconds:60, storyCount:1, allowFieldReporter:false, sources:[{kind:"rss", id:$rss}]}
+    {kind:"news_roundup", durationSeconds:60, storyCount:1, sources:[{kind:"rss", id:$rss}]}
   ]
 }')
 assert_status PUT "$BASE_URL/channels/$REFUSAL_CHAN_ID/lineup" 200 \
@@ -111,7 +111,7 @@ done
 
 GOOD_TALK=$(psql_run -t -A -c "SELECT id FROM segment WHERE channel_id = '$REFUSAL_CHAN_ID' AND type = 'talk' AND status = 'ready' ORDER BY play_order LIMIT 1;")
 GOOD_SCRIPT=$(psql_run -t -A -c "SELECT script::text FROM segment WHERE id = '$GOOD_TALK';")
-GOOD_OPENING=$(echo "$GOOD_SCRIPT" | jq -r '.[0].text')
+GOOD_OPENING=$(echo "$GOOD_SCRIPT" | jq -r '.turns[0].text')
 case "$GOOD_OPENING" in
   "Welcome back to the show, everyone."*) ;;
   *) fail "recovered conversation has the wrong opening: $GOOD_OPENING" ;;

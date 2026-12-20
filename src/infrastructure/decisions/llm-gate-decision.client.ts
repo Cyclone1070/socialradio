@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import {
+import type {
   GateDecisionClient,
   GateDecisionRequest,
-  GateDecisionResponse,
 } from './gate-decision.client';
 import { LlmService, StructuredGenerationError } from '../llm/llm.service';
 
@@ -10,7 +9,9 @@ import { LlmService, StructuredGenerationError } from '../llm/llm.service';
 export class LlmGateDecisionClient implements GateDecisionClient {
   constructor(private readonly llmService: LlmService) {}
 
-  async decide(request: GateDecisionRequest): Promise<GateDecisionResponse> {
+  async decide<TDecision>(
+    request: GateDecisionRequest<TDecision>,
+  ): Promise<TDecision> {
     try {
       return await this.generate(request, request.userPrompt);
     } catch (error) {
@@ -19,10 +20,10 @@ export class LlmGateDecisionClient implements GateDecisionClient {
     }
   }
 
-  private retryWithRejectedAnswer(
-    request: GateDecisionRequest,
+  private retryWithRejectedAnswer<TDecision>(
+    request: GateDecisionRequest<TDecision>,
     rejection: StructuredGenerationError,
-  ): Promise<GateDecisionResponse> {
+  ): Promise<TDecision> {
     const rejectedAnswer = rejection.rejectedText ?? '(no answer returned)';
     const prompt = [
       request.userPrompt,
@@ -37,10 +38,10 @@ export class LlmGateDecisionClient implements GateDecisionClient {
     return this.generate(request, prompt);
   }
 
-  private generate(
-    request: GateDecisionRequest,
+  private generate<TDecision>(
+    request: GateDecisionRequest<TDecision>,
     userPrompt: string,
-  ): Promise<GateDecisionResponse> {
+  ): Promise<TDecision> {
     if (request.images?.length) {
       return this.llmService.generateStructured(
         request.systemPrompt,

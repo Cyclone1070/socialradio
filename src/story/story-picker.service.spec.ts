@@ -290,13 +290,11 @@ interface StoryOverrides {
   materialVersion?: number;
   gatedVersion?: number;
   qualityScore?: number | null;
-  reporterSuitable?: boolean;
   useByAt?: Date;
   parkedReason?: ParkedReason | null;
   heldBySlotId?: string | null;
   heldByClaimId?: string | null;
   heldAt?: Date | null;
-  reporterPiece?: boolean;
   airedSegmentId?: string | null;
   airedAt?: Date | null;
   cooldownUntil?: Date | null;
@@ -326,9 +324,6 @@ function makeStory(overrides: StoryOverrides): Story {
   }
   story.qualityScore =
     'qualityScore' in overrides ? (overrides.qualityScore ?? null) : 50;
-  if (overrides.reporterSuitable !== undefined) {
-    story.reporterSuitable = overrides.reporterSuitable;
-  }
   if (overrides.parkedReason !== undefined) {
     story.parkedReason = overrides.parkedReason;
   }
@@ -340,9 +335,6 @@ function makeStory(overrides: StoryOverrides): Story {
   }
   if (overrides.heldAt !== undefined) {
     story.heldAt = overrides.heldAt;
-  }
-  if (overrides.reporterPiece !== undefined) {
-    story.reporterPiece = overrides.reporterPiece;
   }
   if (overrides.airedSegmentId !== undefined) {
     story.airedSegmentId = overrides.airedSegmentId;
@@ -416,7 +408,6 @@ function callInSlot(overrides: Partial<SlotPick> = {}): SlotPick {
     kind: 'call_in',
     storyCount: 1,
     maxItemsPerSource: null,
-    allowFieldReporter: false,
     sources: [
       { kind: 'reddit', id: 'sub-1' },
       { kind: 'reddit', id: 'sub-2' },
@@ -434,7 +425,6 @@ function newsSlot(overrides: Partial<SlotPick> = {}): SlotPick {
     kind: 'news_roundup',
     storyCount: 2,
     maxItemsPerSource: null,
-    allowFieldReporter: false,
     sources: [
       { kind: 'rss', id: 'feed-a' },
       { kind: 'rss', id: 'feed-b' },
@@ -644,7 +634,6 @@ describe('StoryPickerService', () => {
           },
         ],
       });
-      expect('reporterStoryId' in result).toBe(false);
       expect(em.transactional).toHaveBeenCalledTimes(1);
       expect(eligible.status).toBe('held');
       expect(eligible.heldBySlotId).toBe('slot-1');
@@ -758,7 +747,6 @@ describe('StoryPickerService', () => {
       const result = await service.pickForSlot(pickInput(callInSlot()), NOW);
 
       expect(result).toEqual({ stories: [] });
-      expect('reporterStoryId' in result).toBe(false);
       expect(em.transactional).toHaveBeenCalledTimes(1);
     });
 
@@ -1483,106 +1471,6 @@ describe('StoryPickerService', () => {
       );
       expect(none).toEqual({ stories: [] });
     });
-
-    it('chooses one reporterStoryId from chosen suitable stories only when allowed', async () => {
-      const first = makeStory({
-        id: 'first',
-        kind: 'news_roundup',
-        useByAt: new Date(NOW.getTime() + 40 * HOUR_MS),
-        reporterSuitable: false,
-      });
-      const suitable = makeStory({
-        id: 'suitable',
-        kind: 'news_roundup',
-        useByAt: new Date(NOW.getTime() + 30 * HOUR_MS),
-        reporterSuitable: true,
-      });
-      const suitable2 = makeStory({
-        id: 'suitable-2',
-        kind: 'news_roundup',
-        useByAt: new Date(NOW.getTime() + 20 * HOUR_MS),
-        reporterSuitable: true,
-      });
-      const unchosenSuitable = makeStory({
-        id: 'unchosen-suitable',
-        kind: 'news_roundup',
-        useByAt: new Date(NOW.getTime() + 10 * HOUR_MS),
-        reporterSuitable: true,
-      });
-      storyRepo.rows.push(first, suitable, suitable2, unchosenSuitable);
-      itemRepo.rows.push(
-        makeItem('first', { itemKind: 'rss_article', sourceId: 'feed-a' }),
-        makeItem('suitable', { itemKind: 'rss_article', sourceId: 'feed-b' }),
-        makeItem('suitable-2', { itemKind: 'rss_article', sourceId: 'feed-a' }),
-        makeItem('unchosen-suitable', {
-          itemKind: 'rss_article',
-          sourceId: 'feed-b',
-        }),
-      );
-
-      const allowed = await service.pickForSlot(
-        pickInput(newsSlot({ storyCount: 2, allowFieldReporter: true })),
-        NOW,
-      );
-      expect(allowed.stories.map((story) => story.id)).toEqual([
-        'first',
-        'suitable',
-      ]);
-      expect(allowed.reporterStoryId).toBe('suitable');
-
-      await service.releaseHolds(
-        {
-          storyIds: allowed.stories.map((story) => story.id),
-          holdToken: TOKEN,
-        },
-        NOW,
-      );
-      const disallowed = await service.pickForSlot(
-        pickInput(newsSlot({ storyCount: 2, allowFieldReporter: false })),
-        NOW,
-      );
-      expect(disallowed.stories.map((story) => story.id)).toEqual([
-        'first',
-        'suitable',
-      ]);
-      expect('reporterStoryId' in disallowed).toBe(false);
-    });
-
-    it('omits reporterStoryId when no chosen story is reporterSuitable', async () => {
-      const freshNotSuitable = makeStory({
-        id: 'fresh-not-suitable',
-        kind: 'news_roundup',
-        useByAt: new Date(NOW.getTime() + 40 * HOUR_MS),
-        reporterSuitable: false,
-      });
-      const olderSuitable = makeStory({
-        id: 'older-suitable',
-        kind: 'news_roundup',
-        useByAt: new Date(NOW.getTime() + 20 * HOUR_MS),
-        reporterSuitable: true,
-      });
-      storyRepo.rows.push(freshNotSuitable, olderSuitable);
-      itemRepo.rows.push(
-        makeItem('fresh-not-suitable', {
-          itemKind: 'rss_article',
-          sourceId: 'feed-a',
-        }),
-        makeItem('older-suitable', {
-          itemKind: 'rss_article',
-          sourceId: 'feed-b',
-        }),
-      );
-
-      const result = await service.pickForSlot(
-        pickInput(newsSlot({ storyCount: 1, allowFieldReporter: true })),
-        NOW,
-      );
-
-      expect(result.stories.map((story) => story.id)).toEqual([
-        'fresh-not-suitable',
-      ]);
-      expect('reporterStoryId' in result).toBe(false);
-    });
   });
 
   describe('pickForSlot conflicts', () => {
@@ -1732,7 +1620,7 @@ describe('StoryPickerService', () => {
   });
 
   describe('commitAired', () => {
-    it('uses the caller EntityManager and marks held stories aired with cooldown and reporterPiece', async () => {
+    it('uses the caller EntityManager and marks held stories aired with cooldown', async () => {
       const injectedTransactional = em.transactional;
       const first = makeStory({
         id: 'story-1',
@@ -1765,10 +1653,7 @@ describe('StoryPickerService', () => {
         channelId: 'channel-1',
         segmentId: 'segment-1',
         holdToken: TOKEN,
-        stories: [
-          { storyId: 'story-1', reporterPiece: true },
-          { storyId: 'story-2', reporterPiece: false },
-        ],
+        storyIds: ['story-1', 'story-2'],
       };
 
       await service.commitAired(
@@ -1791,8 +1676,6 @@ describe('StoryPickerService', () => {
         expect(story.heldAt).toBeNull();
         expect(story.updatedAt.getTime()).toBe(NOW.getTime());
       }
-      expect(first.reporterPiece).toBe(true);
-      expect(second.reporterPiece).toBe(false);
       expect(first.gatedVersion).toBe(2);
       expect(first.materialVersion).toBe(2);
       expect(storyRepo.nativeUpdate).toHaveBeenCalledWith(
@@ -1807,7 +1690,6 @@ describe('StoryPickerService', () => {
           airedAt: NOW,
           airedSegmentId: 'segment-1',
           cooldownUntil: cooldown,
-          reporterPiece: true,
           heldBySlotId: null,
           heldByClaimId: null,
           heldAt: null,
@@ -1846,7 +1728,7 @@ describe('StoryPickerService', () => {
               channelId: 'channel-1',
               segmentId: 'seg',
               holdToken: TOKEN,
-              stories: [{ storyId: 'story-1', reporterPiece: false }],
+              storyIds: ['story-1'],
             },
             callerEm as unknown as EntityManager,
             NOW,
@@ -1879,10 +1761,7 @@ describe('StoryPickerService', () => {
             channelId: 'channel-1',
             segmentId: 'seg',
             holdToken: TOKEN,
-            stories: [
-              { storyId: 'story-1', reporterPiece: false },
-              { storyId: 'story-1', reporterPiece: true },
-            ],
+            storyIds: ['story-1', 'story-1'],
           },
           callerEm as unknown as EntityManager,
           NOW,
@@ -1915,7 +1794,7 @@ describe('StoryPickerService', () => {
             channelId: 'channel-1',
             segmentId: 'seg',
             holdToken: TOKEN,
-            stories: [{ storyId: 'story-1', reporterPiece: false }],
+            storyIds: ['story-1'],
           },
           callerEm as unknown as EntityManager,
           NOW,
@@ -1938,7 +1817,7 @@ describe('StoryPickerService', () => {
           channelId: 'channel-1',
           segmentId: 'seg',
           holdToken: TOKEN,
-          stories: [],
+          storyIds: [],
         },
         callerEm as unknown as EntityManager,
         NOW,

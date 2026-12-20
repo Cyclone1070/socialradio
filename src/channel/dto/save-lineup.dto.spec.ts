@@ -23,7 +23,6 @@ describe('SaveLineupDto', () => {
           durationSeconds: 900,
           storyCount: 2,
           focus: '  local politics  ',
-          allowFieldReporter: true,
           maxItemsPerSource: 2,
           sources: [
             { kind: 'rss', id: ' feed-1 ' },
@@ -59,7 +58,6 @@ describe('SaveLineupDto', () => {
       [{ ...base, durationSeconds: 900.5 }, 'durationSeconds'],
       [{ ...base, storyCount: 0 }, 'storyCount'],
       [{ ...base, storyCount: 6 }, 'storyCount'],
-      [{ ...base, allowFieldReporter: 'yes' }, 'allowFieldReporter'],
       [{ ...base, maxItemsPerSource: 0 }, 'maxItemsPerSource'],
       [{ ...base, focus: 42 }, 'focus'],
       [{ ...base, sources: [] }, 'sources'],

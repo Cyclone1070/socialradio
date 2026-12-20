@@ -12,21 +12,19 @@ import {
   GATE_DECISION_CLIENT,
   type GateDecisionClient,
   type GateDecisionRequest,
-  type GateDecisionResponse,
 } from '../infrastructure/decisions/gate-decision.client';
 import {
   STORY_GATE_PROMPT_VERSION,
   buildStoryGatePrompt,
   evaluateStoryGatePrechecks,
 } from './prompts/story-gate.prompt';
-import {
-  STORY_GATE_REASON_CODES,
-  type RedditStoryItemPayload,
-  type RssStoryItemPayload,
-  type StoryGateReasonCode,
-  type StoryGateRequest,
-  type StoryItemMaterial,
-  type StoryItemPayload,
+import { parseGateDecision, type StoryGateDecision } from './story-gate.schema';
+import type {
+  RedditStoryItemPayload,
+  RssStoryItemPayload,
+  StoryGateRequest,
+  StoryItemMaterial,
+  StoryItemPayload,
 } from './types/story.types';
 import { storyGateRetryDelaySeconds } from './story.constants';
 import type { StoryClaimGuard } from './story-claim.guard';
@@ -119,21 +117,6 @@ function toStoryItemMaterial(item: StoryItem): StoryItemMaterial {
   return { ...base, itemKind: 'rss_article', payload };
 }
 
-function isStoryGateReasonCode(code: string): code is StoryGateReasonCode {
-  return (STORY_GATE_REASON_CODES as readonly string[]).includes(code);
-}
-
-function normalizeReasonCodes(codes: readonly string[]): StoryGateReasonCode[] {
-  const known: StoryGateReasonCode[] = [];
-  for (const code of codes) {
-    if (!isStoryGateReasonCode(code)) {
-      throw new Error('Unknown story gate reason code: ' + code);
-    }
-    known.push(code);
-  }
-  return known;
-}
-
 @Injectable()
 export class StoryGateService {
   constructor(
@@ -219,7 +202,7 @@ export class StoryGateService {
       }
 
       const prompt = buildStoryGatePrompt(request);
-      let decideRequest: GateDecisionRequest = prompt;
+      let decideRequest: GateDecisionRequest<StoryGateDecision> = prompt;
       if (
         this.imageInputEnabled() &&
         prompt.imagePaths &&
@@ -229,11 +212,11 @@ export class StoryGateService {
         if (images.length > 0) decideRequest = { ...prompt, images };
         await claimGuard?.assertHeld();
       }
-      let decision: GateDecisionResponse;
-      let reasonCodes: StoryGateReasonCode[];
+      let decision: StoryGateDecision;
       try {
-        decision = await this.gateDecisionClient.decide(decideRequest);
-        reasonCodes = normalizeReasonCodes(decision.reasonCodes);
+        decision = parseGateDecision(
+          await this.gateDecisionClient.decide(decideRequest),
+        );
       } catch (error) {
         await claimGuard?.assertHeld();
         const attempts = story.gateAttempts + 1;
@@ -262,9 +245,7 @@ export class StoryGateService {
         qualityScore: decision.score,
         qualityVerdict: decision.verdict,
         qualityReason: decision.reason,
-        qualityReasonCodes: reasonCodes,
-        reporterSuitable:
-          story.kind === 'news_roundup' && decision.reporterSuitable === true,
+        qualityReasonCodes: decision.reasonCodes,
         gatePromptVersion: STORY_GATE_PROMPT_VERSION,
         gatedAt: evaluatedAt,
         gatedVersion: story.materialVersion,

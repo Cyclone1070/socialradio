@@ -86,7 +86,7 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(props.completedPosts).toBeUndefined();
     });
 
-    it('declares the line-up, story prep and reporter columns with checks', () => {
+    it('declares the line-up and story prep columns with checks', () => {
       const checkNames = (ChannelSchema.meta.checks ?? []).map((c) => c.name);
       expect(checkNames).toContain('channel_next_slot_position_positive');
       expect(checkNames).toContain('channel_loop_order_check');
@@ -102,8 +102,9 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(props.storyClaimedAt.nullable).toBe(true);
       expect(props.storyRetryAt.accessor).toBe(true);
       expect(props.storyRetryAt.nullable).toBe(true);
-      expect(props.reporterVoiceId.accessor).toBe(true);
-      expect(props.reporterVoiceId.nullable).toBe(true);
+      expect(
+        (props as unknown as Record<string, unknown>).reporterVoiceId,
+      ).toBeUndefined();
 
       const loopCheck = (ChannelSchema.meta.checks ?? []).find(
         (c) => c.name === 'channel_loop_order_check',
@@ -131,7 +132,9 @@ describe('EntitySchema Database Constraint Specifications', () => {
       );
       const props = SlotSchema.meta.properties;
       expect(props.storyCount.default).toBe(1);
-      expect(props.allowFieldReporter.default).toBe(false);
+      expect(
+        (props as unknown as Record<string, unknown>).allowFieldReporter,
+      ).toBeUndefined();
       expect(props.focus.nullable).toBe(true);
       expect(props.maxItemsPerSource.nullable).toBe(true);
       expect(props.kind.accessor).toBe(true);
@@ -547,8 +550,12 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(props.materialVersion.default).toBe(1);
       expect(props.gatedVersion.default).toBe(0);
       expect(props.gateAttempts.default).toBe(0);
-      expect(props.reporterSuitable.default).toBe(false);
-      expect(props.reporterPiece.default).toBe(false);
+      expect(
+        (props as unknown as Record<string, unknown>).reporterSuitable,
+      ).toBeUndefined();
+      expect(
+        (props as unknown as Record<string, unknown>).reporterPiece,
+      ).toBeUndefined();
       expect(props.scriptRejectionCount.default).toBe(0);
       expect(props.qualityScore.nullable).toBe(true);
       expect(props.qualityVerdict.nullable).toBe(true);
@@ -570,13 +577,11 @@ describe('EntitySchema Database Constraint Specifications', () => {
         'qualityScore',
         'qualityVerdict',
         'qualityReason',
-        'reporterSuitable',
         'gatePromptVersion',
         'gatedAt',
         'parkedReason',
         'heldByClaimId',
         'heldAt',
-        'reporterPiece',
         'airedAt',
         'cooldownUntil',
         'scriptRejectionCount',
