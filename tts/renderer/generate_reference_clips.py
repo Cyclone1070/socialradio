@@ -16,12 +16,16 @@ import hashlib
 import io
 import json
 import os
+import sys
 import urllib.request
 import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tts.renderer.contract import SpeechRenderJob
+
 DEFAULT_OUT = ROOT / "tts" / "derived" / "references"
 DEFAULT_RECORD = ROOT / "tts" / "derived" / "reference-generation.json"
 
@@ -36,7 +40,7 @@ REFERENCE_SEED = 20261221
 
 
 def build_job() -> dict:
-    return {
+    return SpeechRenderJob.model_validate({
         "protocolVersion": 1,
         "jobId": "reference-generation-2026-12-21",
         "voiceCatalogVersion": "reference-generation",
@@ -57,7 +61,7 @@ def build_job() -> dict:
             "channels": 1,
             "sampleFormat": "pcm_s16le",
         },
-    }
+    }).model_dump(by_alias=True)
 
 
 def multipart_parts(content_type: str, body: bytes) -> list:
@@ -70,6 +74,8 @@ def multipart_parts(content_type: str, body: bytes) -> list:
 
 def duration_seconds(data: bytes) -> float:
     with wave.open(io.BytesIO(data), "rb") as wav:
+        if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, 24000):
+            raise ValueError("reference response is not 24 kHz mono PCM16")
         return wav.getnframes() / wav.getframerate()
 
 
@@ -109,6 +115,9 @@ def main() -> None:
     manifest = json.loads(manifest_part.get_payload(decode=True))
     if manifest["rendererId"] != "libra-openvoice-v2":
         raise ValueError(f"unexpected renderer {manifest['rendererId']!r}")
+    expected_turns = [f"reference-{voice}" for voice in VOICES]
+    if [clip["turnId"] for clip in manifest["clips"]] != expected_turns:
+        raise ValueError("worker did not return all eight reference clips in order")
 
     by_part = {
         part.get_param("name", header="content-disposition"): part.get_payload(decode=True)

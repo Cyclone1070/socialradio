@@ -41,11 +41,11 @@ Rules:
 
 - **Base-8 only.** Target references are acted Libra renders of the eight base voices. No LibriVox, msedge, other TTS, or web clips in production.
 - **Acted targets.** Render 10–20 s reference clips with a Libra style and pace; do not use neutral, flat reads. The approved range test showed that wider reference F0 spread produces wider clones.
-- **Pinned identity.** Each derived ID stores: target base voice, reference clip hash, source host for the performance, default style/pace, and FX chain.
+- **Pinned identity.** Each derived ID stores: target base voice, reference clip hash, source host for the performance, FX chain and tau. The script's per-turn delivery is always authoritative; reference-generation style/pace remains provenance in `tts/derived/manifest.json` and is not a runtime fallback field.
 - **Cross the bases.** Use a source host different from the target base; otherwise conversion is redundant. A caller line can be performed by Nina or Sam and rendered with a different target timbre.
 - **Prefer non-host targets for regular guests.** Sofia, Aliya, Maya, Omar, and Jon are the safe default; using a host base as a guest target risks blurring the fixed Nina/Sam/Bob identities.
 - **Stable FX.** Mic/FX is part of the character, not a per-line random choice. The implemented chains are `telephone-band` and `guest-room` (`SPEECH_FX_CHAINS` in `voice-service/src/speech-renderer.ts`). Hosts are never processed.
-- **Rotation.** The pool has 24 distinct caller IDs before the first repeat (8 targets × 3 source/FX families). `VoiceCaster` advances an in-process cursor only when the complete track has rendered, validated, encoded and measured; a failed render does not consume a caller voice. A process restart resets the cursor; no `last_used_episode` is persisted.
+- **Rotation.** The pool has 24 distinct caller IDs before the first repeat (8 targets × 3 source/FX families). `VoiceCaster` reserves a caller slot synchronously during cast, so overlapping requests receive distinct voices; the reservation is kept by `commit()` after the complete track renders, validates, encodes and measures. A failure aborts the reservation (releasing it when no later request has committed past it), so the ordinary failed render does not consume a caller voice. A process restart resets the cursor; no `last_used_episode` is persisted.
 - **Field reporter — removed from the MVP code on 2026-12-20.** No reporter voice ID, pool, channel column or continuity path exists. Caller voices rotate per request and the used caller voice ids are returned to the app.
 - **Host-adjacent roles** (newsreader stand-in, announcer) can also come from the pool, but never replace Nina, Sam, or Bob on their fixed roles.
 

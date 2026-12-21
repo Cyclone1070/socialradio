@@ -30,21 +30,50 @@ describe('catalogue-driven voice casting', () => {
       /no voice assignment/,
     );
   });
+
+  it('does not leak a caller reservation when a later speaker fails the cast', () => {
+    const caster = createVoiceCaster(testVoiceCatalog());
+    expect(() =>
+      caster.cast([turn('Caller', 'Hi.'), turn('Nobody', 'Unknown.')]),
+    ).toThrow(/no voice assignment/);
+    expect(caster.cast([turn('Caller', 'Hi.')]).voiceFor('Caller')).toBe(
+      'caller-one',
+    );
+  });
 });
 
 describe('VoiceCaster rotation', () => {
-  it('leaves the caller rotation unchanged until the request commits', () => {
+  it('reserves distinct voices for overlapping requests', () => {
     const caster = createVoiceCaster(testVoiceCatalog());
     const first = caster.cast([turn('Caller', 'Hi.')]);
     expect(first.voiceFor('Caller')).toBe('caller-one');
+    const overlapping = caster.cast([turn('Caller', 'Hi again.')]);
+    expect(overlapping.voiceFor('Caller')).toBe('caller-two');
 
-    const retried = caster.cast([turn('Caller', 'Hi again.')]);
-    expect(retried.voiceFor('Caller')).toBe('caller-one');
-    retried.commit();
+    // Out-of-order completion must not rewind to caller-two.
+    overlapping.commit();
+    first.commit();
+    expect(caster.cast([turn('Caller', 'Next.')]).voiceFor('Caller')).toBe(
+      'caller-three',
+    );
+  });
 
-    const second = caster.cast([turn('Caller', 'Next.')]);
-    expect(second.voiceFor('Caller')).toBe('caller-two');
-    expect(second.callerVoiceIds).toEqual(['caller-two']);
+  it('recycles a failed reservation only when no later request committed', () => {
+    const caster = createVoiceCaster(testVoiceCatalog());
+    const failed = caster.cast([turn('Caller', 'Hi.')]);
+    failed.abort();
+    expect(caster.cast([turn('Caller', 'Retry.')]).voiceFor('Caller')).toBe(
+      'caller-one',
+    );
+
+    const nextCaster = createVoiceCaster(testVoiceCatalog());
+    const older = nextCaster.cast([turn('Caller', 'Old.')]);
+    const later = nextCaster.cast([turn('Caller', 'Later.')]);
+    later.commit();
+    older.abort();
+    expect(nextCaster.cast([turn('Caller', 'Next.')]).voiceFor('Caller')).toBe(
+      'caller-three',
+    );
   });
 
   it('uses one caller voice within a request and wraps after the whole pool', () => {

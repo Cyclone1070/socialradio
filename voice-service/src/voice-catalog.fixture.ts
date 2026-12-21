@@ -30,7 +30,6 @@ export function testVoiceCatalog(): VoiceCatalogSnapshot {
           fxChain: 'telephone-band',
           tau: 0.3,
         },
-        defaultDelivery: { style: 'warm' },
       },
       {
         id: 'caller-two',
@@ -42,7 +41,6 @@ export function testVoiceCatalog(): VoiceCatalogSnapshot {
           fxChain: 'guest-room',
           tau: 0.3,
         },
-        defaultDelivery: { style: 'cheerful', pace: 'slow' },
       },
       {
         id: 'caller-three',

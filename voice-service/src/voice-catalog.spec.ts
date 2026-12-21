@@ -15,7 +15,6 @@ type AssignmentDraft = {
 type VoiceDraft = {
   id: string;
   recipe: Record<string, unknown>;
-  defaultDelivery?: unknown;
 };
 type CatalogDraft = {
   version: string;

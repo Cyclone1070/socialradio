@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from tts.renderer import audio
 from tts.renderer.contract import SpeechRenderJob
-from tts.renderer.engine import ReferenceBank, RenderEngine
+from tts.renderer.engine import ReferenceBank, RenderEngine, VoiceAssetError
 
 
 def tone(seconds: float = 0.2) -> np.ndarray:
@@ -123,9 +123,29 @@ class EngineTests(unittest.TestCase):
 
     def test_reference_hash_mismatch_is_refused_before_conversion(self) -> None:
         job = SpeechRenderJob.model_validate(job_payload("0" * 64))
-        with self.assertRaisesRegex(ValueError, "sha256 mismatch"):
+        with self.assertRaisesRegex(VoiceAssetError, "sha256 mismatch"):
             self.engine.render(job)
         self.assertEqual(self.converter.calls, [])
+        self.assertEqual(self.synth.calls, [])
+
+    def test_reference_cache_is_keyed_by_id_and_sha(self) -> None:
+        self.engine.render(SpeechRenderJob.model_validate(job_payload(self.sha)))
+        self.synth.calls.clear()
+        self.converter.calls.clear()
+
+        bad = SpeechRenderJob.model_validate(job_payload("0" * 64))
+        with self.assertRaisesRegex(VoiceAssetError, "sha256 mismatch"):
+            self.engine.render(bad)
+        self.assertEqual(self.synth.calls, [])
+        self.assertEqual(self.converter.calls, [])
+
+    def test_a_direct_only_job_never_loads_the_converter(self) -> None:
+        payload = job_payload(self.sha)
+        payload["turns"] = payload["turns"][:1]
+        clips = self.engine.render(SpeechRenderJob.model_validate(payload))
+        self.assertEqual(len(clips), 1)
+        self.assertEqual(self.converter.calls, [])
+        self.assertEqual(len(self.synth.calls), 1)
 
     def test_unknown_fx_chain_is_refused_not_ignored(self) -> None:
         payload = job_payload(self.sha)

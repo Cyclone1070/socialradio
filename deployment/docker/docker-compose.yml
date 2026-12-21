@@ -187,7 +187,9 @@ services:
       context: ../../voice-service
       dockerfile: Dockerfile
     ports:
-      - "3002:3002"
+      # Keep the unauthenticated internal speech boundary off the public host
+      # interface. The app still reaches it by the compose service name.
+      - "127.0.0.1:3002:3002"
     environment:
       LOG_LEVEL: info
       VOICE_RENDERER: ${VOICE_RENDERER}

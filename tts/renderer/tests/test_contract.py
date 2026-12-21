@@ -4,12 +4,16 @@ import copy
 import json
 import unittest
 from pathlib import Path
+from typing import get_args
 
 from pydantic import ValidationError
 
+from tts.renderer import contract
+from tts.renderer.api import RENDERER_ID
 from tts.renderer.contract import SpeechRenderJob
 
 GOLDEN_JOB = Path(__file__).resolve().parents[1] / "fixtures" / "speech-render-job.golden.json"
+CONTRACT_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "speech-contract.v1.json"
 
 
 def valid_job() -> dict:
@@ -107,6 +111,23 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(job.voice_catalog_version, "golden-catalog-v1")
         self.assertEqual(job.turns[1].voice.kind, "derived")
         self.assertEqual(job.turns[1].voice.fx_chain, "telephone-band")
+
+    def test_the_shared_contract_fixture_matches_every_python_enum(self) -> None:
+        fixture = json.loads(CONTRACT_FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(contract.PROTOCOL_VERSION, fixture["protocolVersion"])
+        self.assertEqual(RENDERER_ID, fixture["rendererId"])
+        self.assertEqual(list(contract.BASE_VOICE_IDS), fixture["baseVoiceIds"])
+        self.assertEqual(list(get_args(contract.BaseVoiceId)), fixture["baseVoiceIds"])
+        self.assertEqual(list(contract.TURN_STYLES), fixture["turnStyles"])
+        self.assertEqual(list(get_args(contract.TurnStyle)), fixture["turnStyles"])
+        self.assertEqual(list(contract.TURN_PACES), fixture["turnPaces"])
+        self.assertEqual(list(get_args(contract.TurnPace)), fixture["turnPaces"])
+        self.assertEqual(list(contract.FX_CHAINS), fixture["fxChains"])
+        self.assertEqual(list(get_args(contract.FxChain)), fixture["fxChains"])
+        self.assertEqual(
+            contract.SpeechOutput.model_validate(fixture["output"]).model_dump(by_alias=True),
+            fixture["output"],
+        )
 
 
 if __name__ == "__main__":

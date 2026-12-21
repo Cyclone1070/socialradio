@@ -92,11 +92,7 @@ def build_catalog(manifest_path: Path) -> dict:
             raise ValueError(f"voice {voice['id']} repeats another recipe")
         seen_recipes.add(signature)
         built_voices.append(
-            {
-                "id": voice["id"],
-                "recipe": recipe,
-                "defaultDelivery": voice["defaultDelivery"],
-            }
+            {"id": voice["id"], "recipe": recipe}
         )
 
     assignments = {

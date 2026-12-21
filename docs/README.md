@@ -80,8 +80,10 @@ Last verified against the repository: **2026-12-21**.
   only `reddit-contract.ts` and `voice-contract.ts`.
 - The locked Libra-TTS + OpenVoice V2 renderer is wired into `voice-service` through
   `VOICE_RENDERER=libra-openvoice-v2` and the authenticated Modal worker. The voice-service
-  gate is green (11 suites / 85 tests) and Python renderer unit tests pass (19); a live
-  four-turn smoke produced a 13.728 s MP3 and returned a caller voice id. Tier 1 still mocks
+  gate is green (11 suites / 89 tests) and Python renderer tests pass (28, in CI); a live
+  four-turn smoke produced a 13.728 s MP3 and returned a caller voice id. An independent
+  audit and its fixes are in [tts/audit-2026-12-21.md](tts/audit-2026-12-21.md); measured
+  cold/warm costs are in [tts/pipeline.md](tts/pipeline.md#cost). Tier 1 still mocks
   the speech endpoint with `deployment/mocks/voice-server.mts` and its recordings, so it does
   not verify model quality. Human listening and the structural-v1/echo-comb gates for the new
   derived pool are not done.

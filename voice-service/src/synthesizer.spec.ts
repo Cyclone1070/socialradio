@@ -112,6 +112,27 @@ describe('synthesizeTrack', () => {
     expect(second.callerVoiceIds).toEqual(['caller-two']);
   });
 
+  it('gives overlapping renders different callers during a slow GPU call', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { renderer } = makeRenderer(async (job) => {
+      await gate;
+      return resultFor(job);
+    });
+    const catalog = testVoiceCatalog();
+    const caster = createVoiceCaster(catalog);
+    const script = scriptOf([turn('Caller', 'Hi.')]);
+    const first = synthesizeTrack(script, renderer, { catalog, caster });
+    const second = synthesizeTrack(script, renderer, { catalog, caster });
+
+    release();
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.callerVoiceIds).toEqual(['caller-one']);
+    expect(b.callerVoiceIds).toEqual(['caller-two']);
+  });
+
   it('does not consume a caller voice when the render fails', async () => {
     const catalog = testVoiceCatalog();
     const caster = createVoiceCaster(catalog);
@@ -184,17 +205,27 @@ describe('synthesizeTrack', () => {
     expect(render).not.toHaveBeenCalled();
   });
 
-  it('logs the complete immutable job once before rendering', async () => {
+  it('logs a job summary and completion at info, full text only at debug', async () => {
     const info = jest.fn<void, [unknown, string?, ...unknown[]]>();
+    const debug = jest.fn<void, [unknown, string?, ...unknown[]]>();
     const { renderer, render } = makeRenderer();
     await synthesizeTrack(scriptOf([turn('Nina', 'Hello.')]), renderer, {
       catalog: testVoiceCatalog(),
-      logger: { info },
+      logger: { info, debug },
     });
 
-    expect(info).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledTimes(2);
     expect(info.mock.calls[0][1]).toBe('Speech render job');
-    const logged = info.mock.calls[0][0] as { job: SpeechRenderJob };
+    expect(info.mock.calls[1][1]).toBe('Speech render complete');
+    expect(info.mock.calls[0][0]).toMatchObject({
+      jobId: render.mock.calls[0][0].jobId,
+      turnCount: 1,
+      derivedTurnCount: 0,
+    });
+    expect(info.mock.calls[0][0]).not.toHaveProperty('job');
+
+    expect(debug).toHaveBeenCalledTimes(1);
+    const logged = debug.mock.calls[0][0] as { job: SpeechRenderJob };
     expect(logged.job.jobId).toBe(render.mock.calls[0][0].jobId);
     expect(Number.isInteger(logged.job.turns[0].seed)).toBe(true);
   });

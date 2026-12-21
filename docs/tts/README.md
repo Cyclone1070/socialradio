@@ -35,6 +35,7 @@ script line → Libra base render → terminal-frame repair
 - [cast.md](cast.md) — base voices, derived pool, rotation, mic FX.
 - [quality-gates.md](quality-gates.md) — approved gates, commands, and coverage limits.
 - [provider-boundary.md](provider-boundary.md) — implemented `SpeechRenderer` port, HTTP worker contract, configuration, deployment and verification.
+- [audit-2026-12-21.md](audit-2026-12-21.md) — independent post-implementation audit, fixes and remaining risks.
 
 ## Current state
 

@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import os
+from collections import OrderedDict
+from hashlib import sha256
+from threading import Lock
 import uuid
 from typing import Sequence
 
@@ -13,9 +17,33 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from .contract import SpeechRenderJob
-from .engine import RenderEngine, RenderedClip
+from .engine import RenderEngine, RenderedClip, VoiceAssetError
 
 RENDERER_ID = "libra-openvoice-v2"
+MAX_RENDER_CACHE_BYTES = 64 * 1024 * 1024
+MAX_RENDER_CACHE_ENTRIES = 8
+MAX_REQUEST_BYTES = 2 * 1024 * 1024
+
+logger = logging.getLogger(__name__)
+
+
+class RequestTooLarge(Exception):
+    pass
+
+
+async def _read_json_body(request: Request) -> object:
+    """Read with a hard cap before parsing; an unlimited JSON read is a paid-path DoS."""
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit() and int(declared) > MAX_REQUEST_BYTES:
+        raise RequestTooLarge()
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_REQUEST_BYTES:
+            raise RequestTooLarge()
+        chunks.append(chunk)
+    return json.loads(b"".join(chunks))
 
 
 def _manifest_clip_part(turn_id: str, index: int) -> dict[str, str]:
@@ -68,6 +96,37 @@ def create_api(
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     engine = engine or RenderEngine()
     expected_token = token if token is not None else os.environ.get("VOICE_RENDERER_TOKEN", "")
+    cache: OrderedDict[str, list[RenderedClip]] = OrderedDict()
+    cache_bytes = 0
+    render_lock = Lock()
+
+    def render_job(job: SpeechRenderJob) -> list[RenderedClip]:
+        """Serialize GPU work and make an immediate retry join the same result.
+
+        The cache is keyed by the whole canonical job, not by jobId alone: a
+        caller cannot reuse an id to get audio for different text. It is
+        in-process, bounded and disappears with the container.
+        """
+        nonlocal cache_bytes
+        key = sha256(job.model_dump_json(by_alias=True).encode()).hexdigest()
+        with render_lock:
+            cached = cache.get(key)
+            if cached is not None:
+                cache.move_to_end(key)
+                print(f"render_cache_hit job={job.job_id}", flush=True)
+                return cached
+            clips = engine.render(job)
+            size = sum(len(clip.audio) for clip in clips)
+            if size <= MAX_RENDER_CACHE_BYTES:
+                cache[key] = clips
+                cache_bytes += size
+                while (
+                    len(cache) > MAX_RENDER_CACHE_ENTRIES
+                    or cache_bytes > MAX_RENDER_CACHE_BYTES
+                ):
+                    _, evicted = cache.popitem(last=False)
+                    cache_bytes -= sum(len(clip.audio) for clip in evicted)
+            return clips
 
     @api.get("/health")
     def health() -> dict[str, str]:
@@ -86,7 +145,9 @@ def create_api(
             return JSONResponse(status_code=401, content={"error": "unauthorized"})
 
         try:
-            raw_job = await request.json()
+            raw_job = await _read_json_body(request)
+        except RequestTooLarge:
+            return JSONResponse(status_code=413, content={"error": "request body is too large"})
         except Exception:
             return JSONResponse(
                 status_code=400, content={"error": "body is not JSON"}
@@ -103,7 +164,13 @@ def create_api(
             )
 
         try:
-            clips = await run_in_threadpool(engine.render, job)
+            clips = await run_in_threadpool(render_job, job)
+        except VoiceAssetError as error:
+            logger.error("voice asset failure job=%s: %s", job.job_id, error)
+            return JSONResponse(
+                status_code=409,
+                content={"error": "worker voice asset is invalid", "code": "voice_asset_error"},
+            )
         except (ValueError, FileNotFoundError) as error:
             return JSONResponse(status_code=400, content={"error": str(error)})
 

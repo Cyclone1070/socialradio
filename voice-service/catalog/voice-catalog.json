@@ -1,5 +1,5 @@
 {
-  "version": "sha256:04d441f4899950b39cb680b985ec2c2c9e2ef94cdfd76c1c3d701302104b763f",
+  "version": "sha256:3644a99af891e2866907e6980f5bb9fca14aa5e100783729e1ba864bdb9b8ecd",
   "assignments": {
     "Nina": {
       "kind": "fixed",
@@ -77,10 +77,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -95,10 +91,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -113,10 +105,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -131,10 +119,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -149,10 +133,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -167,10 +147,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -185,10 +161,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -203,10 +175,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -221,10 +189,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -239,10 +203,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -257,10 +217,6 @@
         },
         "fxChain": "guest-room",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -275,10 +231,6 @@
         },
         "fxChain": "guest-room",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -293,10 +245,6 @@
         },
         "fxChain": "guest-room",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -311,10 +259,6 @@
         },
         "fxChain": "guest-room",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -329,10 +273,6 @@
         },
         "fxChain": "guest-room",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -347,10 +287,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -365,10 +301,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -383,10 +315,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -401,10 +329,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -419,10 +343,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -437,10 +357,6 @@
         },
         "fxChain": "telephone-band",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -455,10 +371,6 @@
         },
         "fxChain": "guest-room",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -473,10 +385,6 @@
         },
         "fxChain": "guest-room",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     },
     {
@@ -491,10 +399,6 @@
         },
         "fxChain": "guest-room",
         "tau": 0.3
-      },
-      "defaultDelivery": {
-        "style": "dramatic",
-        "pace": "slow"
       }
     }
   ]

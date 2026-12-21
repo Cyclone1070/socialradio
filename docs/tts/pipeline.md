@@ -97,22 +97,50 @@ multipart format, retry rules, deployment and verification commands.
 
 ## Cost
 
-Assumptions: 730 wall hours/month, 80% TTS (584 audio-hours/month), Modal on-demand L4 $0.7416/h; GPU hours = audio-hours × RTF.
+Modal's public L4 price on 2026-12-21 is **$0.000206/s ($0.7416/h)**. Load
+time, input execution and the post-input `scaledown_window` are billed; CPU
+and memory are additional. The numbers below are GPU-only and come from one
+four-turn mixed job (three direct host turns and one derived caller, about
+12.5-12.9 s of audio) on the deployed L4. They are a measurement, not a
+production bill.
 
-| Model | GPU | RTF | GPU h/month | Serverless $/month | Min GPUs | Warm 24/7 $/month | Basis |
-|---|---|---:|---:|---:|---:|---:|---|
-| **Libra-TTS** | L4 | 0.162 | 95 | **$70** | 1 | **$541** | Measured warm, L4; 1.62 GiB peak; 24 kHz. |
+| state | engine time | Modal request duration | basis |
+|---|---:|---:|---|
+| warm, same container | 2.14 s | 2.26 s | 0.166 RTF on 12.875 s audio |
+| cold after idle, compile cache present | 48.3 s | 56.0 s | 15.3 s Libra load and 21.9 s first Libra use include startup; OpenVoice load 4.8 s + first source embedding 21.3 s |
+| pre-audit cold, for comparison | 60.2 s execution | 64.5 s | first live version, before the audit |
 
-**OpenVoice is not in the monthly figure yet.** The earlier approved measurement
-was: 9.28 s source -> 2.7 s load, 20.8 s source-embedding extraction, 0.02 s
-target extraction, 0.59 s conversion, 9.28 s output. Source embedding dominates,
-so batch/segment reuse determines the real overhead. The first live
-end-to-end smoke (four turns, including derived conversion) took 74.093 s wall
-including cold start; it is not a throughput measurement.
+At this price an isolated job pays request time plus the idle window. Before
+the audit that was roughly `(64.5 + 60) × $0.000206 = $0.0256` GPU-only; the
+audited worker is `(56.0 + 15) × $0.000206 = $0.0146`, about **43% lower**.
+The warm GPU cost is about `$0.00047` per job.
 
+Extrapolating the single warm RTF of 0.166 over 584 audio-hours gives about
+95 GPU-hours or **$72/month** in warm compute. Treat that as an estimate only:
+a complete plan needs the derived-audio share, the production inter-arrival
+distribution and the actual cold-start rate. Generated call-in audio is
+usually sparse, so cold startups and idle windows dominate the isolated-job
+case. Stage timings show that the old 20.8 s OpenVoice observation was a
+first-use cost, not a per-turn source-embedding cost: warm conversion is
+~0.2 s while a cold first use spends ~26 s. Do not build a caching layer for
+unique source audio on the strength of that old number.
+
+Two optimization experiments were measured and rejected: disabling
+`LIBRA_COMPILE` shortened the cold total from 48.3 s to 40.0 s but made warm
+Libra time 2.5 s instead of 1.9 s (warm RTF 0.166 -> 0.21); an in-memory
+OpenVoice path removed disk round-trips but the first source embedding stayed
+at ~20 s, so the approved upstream converter path was restored. The remaining
+cold cost is dominated by first-use model/kernel initialization. A GPU memory
+snapshot is the next candidate to benchmark, not an implemented claim.
+
+The per-attempt client deadline is 180 s (worker timeout 900 s); this mixed
+job fits, but a maximum 7200 s slot can exceed it. Long-script chunking or a
+coherent end-to-end deadline remains open.
 ## Known limits
 
-- Libra terminal thump is intermittent. Re-run the terminal gate on every render.
+- Libra terminal thump is intermittent. The online worker always applies the
+  approved repair, but the terminal gate is an offline check: re-run it after a
+  model, reference or delivery change. It is not an automated per-render gate.
 - OpenVoice preserves the source's prosody and keeps some source timbre; a new target can trade distinctness for target likeness. Reference range carries over: wide references produce wider clones.
 - Target identity and source bleed are not part of the structural gate.
 - Caller rotation is an in-process cursor; a `voice-service` restart resets it. There is no persisted `last_used_episode`.
@@ -120,12 +148,24 @@ including cold start; it is not a throughput measurement.
   signed off, they are not approved for production rotation, regardless of the
   successful transport smoke.
 - No streaming, per-turn HTTP job or provider failover. One active renderer is
-  selected at boot, and one GPU container serves the job.
+  selected at boot, and one GPU container serves the job. Turns are sequential
+  model calls; the whole-script job is not currently model-level batching across
+  turns. `LibraTTS(batch_size=16)` batches only the utterances inside one
+  turn's text.
+- A cold container still pays tens of seconds of model load/first-use work.
+  Persistent compile caches and a 15 s idle window cut the measured isolated
+  job by about 43%, but do not remove that startup. A GPU memory snapshot is
+  an untested next experiment.
+- `voice-service` has no auth middleware; it is bound to host loopback in
+  compose and is meant to be reached only by the app network.
 
 ## Remaining
 
 1. Listen to the new derived voices and complete the structural-v1 / echo-comb
    pre-screens.
-2. Persist rotation across a voice-service restart if the rotating window must
+2. Benchmark GPU memory snapshots, all-turn batching and T4 vs L4 with
+   cost-per-audio-hour, after getting production inter-arrival data.
+3. Persist rotation across a voice-service restart if the rotating window must
    survive deploys (currently in-process only).
-3. Measure warm OpenVoice batch cost and the actual monthly GPU bill.
+4. Define one end-to-end deadline/chunking rule for very long slots; the
+   per-attempt client deadline is 180 s while the worker timeout is 900 s.

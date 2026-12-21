@@ -1,0 +1,43 @@
+{
+  "protocolVersion": 1,
+  "rendererId": "libra-openvoice-v2",
+  "language": "en",
+  "baseVoiceIds": [
+    "nina",
+    "sofia",
+    "aliya",
+    "maya",
+    "omar",
+    "jon",
+    "bob",
+    "sam"
+  ],
+  "turnStyles": [
+    "warm",
+    "cheerful",
+    "excited",
+    "sad",
+    "frightened",
+    "calm",
+    "serious",
+    "wry",
+    "tender",
+    "whispering",
+    "dramatic",
+    "documentary"
+  ],
+  "turnPaces": [
+    "slow",
+    "fast"
+  ],
+  "fxChains": [
+    "telephone-band",
+    "guest-room"
+  ],
+  "output": {
+    "encoding": "wav",
+    "sampleRate": 24000,
+    "channels": 1,
+    "sampleFormat": "pcm_s16le"
+  }
+}

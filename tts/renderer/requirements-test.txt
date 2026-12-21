@@ -1,0 +1,7 @@
+# Python renderer contract tests only (CPU fakes; no GPU dependencies).
+pydantic==2.12.5
+numpy==2.3.4
+scipy==1.16.3
+soundfile==0.13.1
+fastapi==0.118.0
+httpx==0.28.1

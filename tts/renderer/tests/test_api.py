@@ -8,8 +8,8 @@ from email.policy import default
 import numpy as np
 from fastapi.testclient import TestClient
 
-from tts.renderer.api import RENDERER_ID, create_api
-from tts.renderer.engine import RenderedClip
+from tts.renderer.api import MAX_REQUEST_BYTES, RENDERER_ID, create_api
+from tts.renderer.engine import RenderedClip, VoiceAssetError
 
 
 def wav_bytes(seconds: float = 0.05) -> bytes:
@@ -50,6 +50,11 @@ class FakeEngine:
     def render(self, job):
         self.calls += 1
         return [RenderedClip(turn.turn_id, wav_bytes()) for turn in job.turns]
+
+
+class AssetFailEngine:
+    def render(self, job):
+        raise VoiceAssetError("reference 'sofia' sha256 mismatch")
 
 
 def parts_of(response):
@@ -119,6 +124,40 @@ class ApiTests(unittest.TestCase):
             headers={"authorization": "Bearer "},
         )
         self.assertEqual(response.status_code, 500)
+        self.assertEqual(self.engine.calls, 0)
+
+    def test_same_job_retry_hits_cache_and_changed_content_does_not(self) -> None:
+        headers = {"authorization": "Bearer secret"}
+        first = self.client.post("/v1/render", json=payload(), headers=headers)
+        retry = self.client.post("/v1/render", json=payload(), headers=headers)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(self.engine.calls, 1)
+
+        changed = payload()
+        changed["turns"][0]["text"] = "Different words."
+        different = self.client.post("/v1/render", json=changed, headers=headers)
+        self.assertEqual(different.status_code, 200)
+        self.assertEqual(self.engine.calls, 2)
+
+    def test_voice_asset_failure_is_non_retryable_409_without_internal_detail(self) -> None:
+        client = TestClient(create_api(AssetFailEngine(), token="secret"))
+        response = client.post(
+            "/v1/render",
+            json=payload(),
+            headers={"authorization": "Bearer secret"},
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "voice_asset_error")
+        self.assertNotIn("sha256", response.text)
+
+    def test_an_oversize_body_is_413_before_the_engine_runs(self) -> None:
+        response = self.client.post(
+            "/v1/render",
+            content=b"{" + b" " * MAX_REQUEST_BYTES,
+            headers={"authorization": "Bearer secret", "content-type": "application/json"},
+        )
+        self.assertEqual(response.status_code, 413)
         self.assertEqual(self.engine.calls, 0)
 
 

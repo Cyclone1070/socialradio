@@ -7,12 +7,10 @@ import {
   type RenderVoice,
   type VoiceId,
 } from './speech-renderer';
-import { TURN_PACES, TURN_STYLES, type TurnDelivery } from './types';
 
 export interface VoiceProfile {
   id: VoiceId;
   recipe: RenderVoice;
-  defaultDelivery?: TurnDelivery;
 }
 
 export type VoiceAssignment =
@@ -24,13 +22,6 @@ export interface VoiceCatalogSnapshot {
   assignments: Readonly<Record<string, VoiceAssignment>>;
   voices: readonly VoiceProfile[];
 }
-
-const deliverySchema = z
-  .object({
-    style: z.enum(TURN_STYLES),
-    pace: z.enum(TURN_PACES).optional(),
-  })
-  .strict();
 
 const referenceSchema = z
   .object({
@@ -65,7 +56,6 @@ const profileSchema = z
   .object({
     id: z.string().trim().min(1),
     recipe: renderVoiceSchema,
-    defaultDelivery: deliverySchema.optional(),
   })
   .strict();
 

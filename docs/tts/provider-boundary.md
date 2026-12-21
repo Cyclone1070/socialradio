@@ -67,12 +67,16 @@ into one immutable job:
 - only the fully resolved `RenderVoice`, delivery, seed and text travel to the
   worker. No role, story, channel or script document is in the job.
 
-`voice-service/src/synthesizer.ts` (`synthesizeTrack`) logs the complete job
-once, then calls the selected renderer. `validateSpeechRenderResult` checks
-the returned `jobId` and `rendererId`, requires exactly one clip per turn with
-no extra or duplicate ids, validates every WAV as canonical 24 kHz mono PCM16
-and requires positive total samples. Clips are reordered by job order and their
-PCM is concatenated before the MP3 encode.
+`voice-service/src/synthesizer.ts` (`synthesizeTrack`) logs a job summary
+(job id, catalogue version and turn counts) at info, the text-bearing job only
+at debug, then calls the selected renderer. On success it logs the measured
+audio seconds, bytes, milliseconds and caller ids; the worker separately logs
+one machine-readable `render_timing` line per render. It does not log audio
+text at info. `validateSpeechRenderResult` checks the returned `jobId` and
+`rendererId`, requires exactly one clip per turn with no extra or duplicate
+ids, validates every WAV as canonical 24 kHz mono PCM16 and requires positive
+total samples. Clips are reordered by job order and their PCM is concatenated
+before the MP3 encode.
 
 The Python mirror is `tts/renderer/contract.py` (Pydantic, camelCase aliases,
 `extra="forbid"`, the same enums and constraints). The shared
@@ -105,11 +109,13 @@ requires unknown/retired speakers to throw. There is no `DEFAULT_VOICE` or
 string fallback.
 
 `voice-service/src/voices.ts` (`createVoiceCaster`) resolves casting before the
-job is sent but advances its in-process pool cursor only through
-`casting.commit()` after validation, MP3 encode and measurement succeed. A
-failure leaves the caller pointer untouched. This is a round-robin cursor
-(least-recently-used for this one rotating pool); it is not persisted across a
-`voice-service` restart, and no `last_used_episode` column exists.
+job is sent and **reserves** the caller slot synchronously. Overlapping
+requests therefore get distinct caller voices instead of both reading the
+same cursor. `casting.commit()` keeps the reservation after validation, MP3
+encode and measurement succeed; `casting.abort()` releases it on failure when
+no later request committed past it. The cursor is an in-process round-robin
+cursor; it is not persisted across a `voice-service` restart, and no
+`last_used_episode` column exists.
 
 The reference provenance and hashes are in `tts/derived/manifest.json` and
 `tts/derived/reference-generation.json`. The eight target clips in
@@ -129,7 +135,15 @@ posts the JSON job to `<VOICE_RENDERER_URL>/v1/render` with
 `AbortSignal.timeout(VOICE_RENDERER_TIMEOUT_MS)` (default 180000 ms).
 Network/timeout failures and 429/5xx responses are retryable
 `SpeechRenderError`s; 4xx and malformed responses are not. The orchestrator
-makes at most two attempts (one retry, no sleep) with the identical job.
+makes at most two attempts (one retry, no sleep) with the identical job. The
+timeout is per HTTP attempt, not a whole-job budget.
+
+The worker serialises engine calls and caches completed result clips in a
+bounded in-process LRU (8 entries, 64 MiB), keyed by a SHA-256 of the whole
+canonical job rather than by `jobId` alone. An immediate retry of the same job
+therefore returns the first result without paying for the GPU twice; a changed
+job that reuses an id cannot hit another job's audio. This cache is not
+durable across a container restart.
 
 The response is `multipart/form-data`: a `manifest` JSON part
 `{protocolVersion: 1, jobId, rendererId, clips: [{turnId, part: "clip-0"}, ...]}`
@@ -140,18 +154,29 @@ canonical `Uint8Array` clips; it does not branch on the renderer id.
 an unauthenticated `/health` (`{"status":"ok","rendererId":"libra-openvoice-v2"}`).
 `/v1/render` compares the bearer token with `hmac.compare_digest`; missing,
 invalid JSON/schema and invalid job values are 400 while auth failure is 401.
-`tts/renderer/engine.py` runs a whole job in the thread pool. Direct turns use
-Libra, terminal repair/fade and canonical WAV. Derived turns additionally load
-the hash-checked reference from `tts/derived/references/<reference.id>.wav`,
-convert with OpenVoice V2 (tau 0.3, watermark disabled), resample the 22.05 kHz
-converter output to 24 kHz, apply the stable FX chain, then normalize and write
-the canonical WAV. The worker reuses only the approved
-`tts/quality/libra_post.py` terminal repair helpers; gate scripts remain
-offline.
+The read is capped at 2 MiB (413 above it) before JSON parsing. A missing or
+stale reference raises `VoiceAssetError` and returns a sanitised, non-retryable
+409 rather than a caller-fault 400. `tts/renderer/engine.py` runs a whole job
+in the thread pool under a render lock. It resolves and verifies every
+derived turn's reference **before** the first model call, and its reference
+cache is keyed by `(id, sha256)`, not id alone.
+
+Direct turns use Libra, terminal repair/fade and canonical WAV. Derived turns
+additionally load the hash-checked reference from
+`tts/derived/references/<reference.id>.wav`, convert with OpenVoice V2 (tau
+0.3, watermark never loaded), resample the 22.05 kHz converter output to
+24 kHz, apply the stable FX chain, then normalize and write the canonical WAV.
+The worker reuses only the approved `tts/quality/libra_post.py` terminal
+repair helpers; gate scripts remain offline.
 
 `tts/renderer/modal_app.py` deploys app `late-line-tts-renderer` on a Modal
-L4 with a 900 s timeout, 60 s scaledown, one max container and the
+L4 with a 900 s timeout, 15 s scaledown, one max container and the
 `late-line-tts-renderer-hf-cache` volume mounted at the Hugging Face cache.
+That volume also holds the TorchInductor and Triton compile caches, so a later
+container reuses compiled kernels instead of recompiling all of Libra. The
+image pins the OpenVoice HuggingFace revision
+`f36e7edfe1684461a8343844af60babc2efbb727` and checks both converter file
+SHA-256s at build time.
 It reads the Modal secret `voice-renderer-token` (`VOICE_RENDERER_TOKEN`)
 only. The image pins Libra-TTS 0.1.1 from commit
 `2642632179db91866041ba1a90d0988705217a09`, OpenVoice V2 from commit
@@ -182,16 +207,17 @@ one shared `VoiceCaster` at boot. `src/architecture.spec.ts` keeps model SDK
 imports inside `voice-service/src/providers/` (the placeholder alone imports
 `msedge-tts`; production code cannot).
 
-A failed render never returns a partial track and never commits a caller. The
-worker holds no database, storage, app or script credentials. Its only inputs
-are the authenticated job, its deployed voice assets, the shared HF cache and
-the token.
+A failed render never returns a partial track and aborts its caller
+reservation. The worker holds no database, storage, app or script credentials.
+Its only inputs are the authenticated job, its deployed voice assets, the
+shared HF cache and the token.
 
 ## Verification (2026-12-21)
 
 - Root `npm run gate`: 127 suites / 1,249 tests plus CLI 7 suites / 43 tests.
-- `cd voice-service && npm run gate`: 11 suites / 85 tests including lint and
-  `tsc --noEmit`. Python renderer tests (CPU fakes only): 19 passed.
+- `cd voice-service && npm run gate`: 11 suites / 89 tests including lint and
+  `tsc --noEmit`. Python renderer tests (CPU fakes only): 28 passed, now in CI
+  via `.github/workflows/ci.yml` and `tts/renderer/requirements-test.txt`.
 - Tier 1 Docker: all 9 suites passed after the compose and voice-service image
   changes. It still replays the deterministic voice mock, not the live worker.
 - Deployed `/health` returned 200; an unauthenticated render returned 401; an
@@ -208,10 +234,29 @@ the token.
   These are pre-screens, not a substitute for listening; see
   [quality-gates.md](quality-gates.md).
 
+The independent audit (architecture, correctness/security, tests, GPU cost) is
+recorded in [audit-2026-12-21.md](audit-2026-12-21.md). Its main fixes are the
+caller reservation above, reference prevalidation/hash-keyed cache, bounded
+idempotent retry cache, 2 MiB worker body cap, persistent compile caches and a
+shorter billed idle window. Measured on the deployed L4, a four-turn mixed job
+went from 64.5 s pre-audit cold (60.2 s execution) to 56.0 s cold end-to-end
+(48.3 s engine time after the compile cache warmed), with warm jobs at 2.1-2.3 s.
+The remaining limit is that a truly cold container still spends about 48 s in
+model load/first-use work; see the audit for the rejected experiments and next
+steps.
+
 ## Deliberate limits
 
 - One active renderer for all voices; no failover, routing, AB mixing or
   per-voice provider mixing.
+- `voice-service` still has no auth middleware. Compose now publishes port
+  3002 only on `127.0.0.1`; the service is intended to be reachable only from
+  the app network. A shared-secret edge would be needed if that network is not
+  trusted.
+- The 180 s default client timeout is per attempt while the worker timeout is
+  900 s, so a very long slot (a 7200 s slot can exceed the worker budget) can
+  still fail. Segmenting long scripts or a coherent end-to-end deadline is a
+  remaining product design decision.
 - No streaming and no per-turn HTTP job. One script is one render job.
 - Caller rotation is in-process; a process restart resets the cursor.
 - The worker is single-container with model calls serialized by the GPU
