@@ -1,13 +1,12 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { PiModule } from '../infrastructure/pi/pi.module';
+import { ScriptModelModule } from '../infrastructure/llm/script-model.module';
 import { StorageModule } from '../infrastructure/storage/storage.module';
 import { ScriptService } from './script.service';
 import { ScriptContract } from './script.contract';
 import { ScriptWritingOrchestrator } from './script-writing.orchestrator';
 
 @Module({
-  imports: [PiModule, ConfigModule, StorageModule],
+  imports: [ScriptModelModule, StorageModule],
   providers: [
     ScriptService,
     ScriptWritingOrchestrator,

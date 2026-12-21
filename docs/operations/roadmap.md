@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 What SocialRadio needs and does not have yet. Last verified against the code:
-**2026-12-20**.
+**2026-12-21**.
 
 This is the one place a "not built yet" belongs. Completed implementation logs
 live in [../archive/](../archive/); current architecture is
@@ -157,18 +157,18 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (129 suites / 1,264 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (125 suites / 1,237 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
-`deployment/mocks/model-server.mts` serves the typed gate and Pi writer/reviewer,
+`deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS and media, and
 `deployment/mocks/fetcher-server.mts` serves Reddit fixtures. Compose and
-`deployment/tests/tier1.env` use the `GATE_LLM_*` and `PI_*` paths, and the suites
+`deployment/tests/tier1.env` use the `GATE_LLM_*`, `WRITER_LLM_*` and `REVIEWER_LLM_*` paths, and the suites
 exercise line-up fill, story pick/hold/air, claims, the news path, audio storage and
 continuity refusal against the real app, workers, database and storage. `StoryMatchService` is now an active
 cache: grouping reuses current-version positive and complete negative outcomes,
 persists fresh negative method rows, and Tier 1 checks those rows reach
-PostgreSQL. Stored model image input is also implemented: Pi writer/reviewer
-models get image content when their catalog declares image support, and the
+PostgreSQL. Stored model image input is also implemented: writer and reviewer roles get
+image content when their explicit role vision model is configured, and the
 mock gate receives stored bytes under `GATE_LLM_IMAGE_INPUT=true`; Tier 1 seeds
 a stored PNG and checks all three roles receive image parts on every call.
 
@@ -279,15 +279,14 @@ official `@ai-sdk/deepseek` provider. It reads `GATE_LLM_API_KEY`,
 `GATE_LLM_VISION_MODEL`, each falling back to the matching `LLM_*` setting.
 `.env.example` uses DeepSeek's API URL and `deepseek-chat`; image input stays
 off until both `GATE_LLM_IMAGE_INPUT=true` and the allowlisted vision model
-are set. The Pi writer and reviewer are configured separately by
-`PI_WRITER_PROVIDER`/`PI_WRITER_MODEL` and
-`PI_REVIEWER_PROVIDER`/`PI_REVIEWER_MODEL`, with no silent default and no
-`LLM_MODEL`-only path. A Pi provider key comes from that provider's environment
-(for example `OPENROUTER_API_KEY`).
+are set. Writer and reviewer calls use the same official DeepSeek AI SDK provider behind
+the injected `ScriptModel` interface. `WRITER_LLM_MODEL` and
+`REVIEWER_LLM_MODEL` are set per role; their key and base URL fall back to the
+matching `LLM_*` setting. Optional role vision settings follow the same pattern.
 
 - **Blocks:** predictable cost and availability. There is no live-provider
-  contract test; a gate outage leaves the story open and retries later, and a Pi
-  provider outage stops the slot fill and releases its holds.
+  contract test; a gate outage leaves the story open and retries later, and a
+  script-model provider outage stops the slot fill and releases its holds.
 - **Done means:** a paid first-party provider (or per-role providers) with a
   contract test, which is also when the deferred second-provider fallback becomes
   worth building.
@@ -299,9 +298,9 @@ are set. The Pi writer and reviewer are configured separately by
 - **The paid tier runs on pull requests only** — no nightly, no pre-release schedule.
 - **One fetcher container**, because it is the pacing point. Scaling means another
   pair with its own egress IP.
-- **No startup check for model configuration.** Missing gate keys or Pi
-  provider/model settings fail at the first call that needs them, and a model
-  retired while the app runs fails then too.
+- **No startup check for model configuration.** Missing gate or role model
+  settings fail at the first call that needs them, and a model retired while the
+  app runs fails then too.
 - **No invented fallback script** when generation fails: the queue plays filler.
 - **Per-slice READMEs stay deleted.** Behaviour duplicated in prose drifts; code and
   `docs/` are where it belongs.

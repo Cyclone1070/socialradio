@@ -3,7 +3,7 @@
 This is the placement and runtime contract for SocialRadio. It is a summary of
 the rules enforced by `src/architecture.spec.ts`; if they disagree, the spec wins.
 
-Last verified: **2026-12-18**.
+Last verified: **2026-12-21**.
 
 ## Runtime shape
 
@@ -47,7 +47,7 @@ pipeline-worker (same app image, no HTTP port, poll-only)
    pipeline-worker runner; `src/content/` owns Reddit/RSS acquisition, sources,
    post/article persistence, media capture and link snapshots; `src/story/`
    owns grouping, the quality gate, story state and picking; `src/script/` owns
-   the Pi writer/reviewer prompts and validation; `src/voice/` owns the
+   the writer/reviewer prompts, validation and the ScriptModel boundary; `src/voice/` owns the
    speech-service client.
 2. **Cross-slice imports must be on the allowlist.**
    Every edge is declared in `SLICE_EDGES` in `src/architecture.spec.ts`
@@ -79,7 +79,7 @@ pipeline-worker (same app image, no HTTP port, poll-only)
 | `content` | Reddit communities, RSS feeds, posts, comments, articles, sources, collection, media capture and link snapshots; exposes `ContentContract` | stories, slots, scripts, model providers |
 | `story` | grouping and match evidence, typed quality gate, story status/pool/held/aired state, picker, cleanup; exposes `StoryContract` | line-up, segments, playback, provider clients |
 | `channel` | channels, line-up and slots, segment queue, fill orchestration, playback/HLS, story preparation claims in the pipeline worker; exposes channel routes | story rules, writer prompts |
-| `script` | Pi writer/reviewer loop, slot-kind prompts, script parsing and validation; exposes `ScriptContract` | story storage, picking |
+| `script` | writer/reviewer loop, slot-kind prompts, script parsing and validation; exposes `ScriptContract` | story storage, picking |
 | `voice` | speech-service boundary and audio storage; exposes `VoiceContract` | scene direction, cast policy |
 | `media` | music, break liner and jingle pools for playback filler | line-up slots |
 

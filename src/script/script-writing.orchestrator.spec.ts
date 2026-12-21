@@ -1,13 +1,10 @@
-import type { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
-import type {
-  PiAgentRuntime,
-  PiAgentSession,
-  PiAgentSessionOptions,
-  PiAgentStructuredReply,
-  PiStructuredAnswerSpec,
-} from '../infrastructure/pi/pi-agent-runtime';
-import { PiStructuredAnswerError } from '../infrastructure/pi/pi-agent-runtime';
+import {
+  ScriptModelFormatError,
+  type ScriptModel,
+  type ScriptModelReply,
+  type ScriptModelRequest,
+} from '../infrastructure/llm/script-model';
 import type { StoryMaterial } from '../story/types/story.types';
 import type {
   ScriptRequest,
@@ -188,24 +185,10 @@ interface HarnessOptions {
   imageLoader?: { load: jest.Mock };
 }
 
-const zeroUsage = {
-  input: 1,
-  output: 1,
-  cacheRead: 0,
-  cacheWrite: 0,
-  totalTokens: 10,
-  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-};
-
-function structured<T>(
-  value: T,
-  totalTokens: number,
-): PiAgentStructuredReply<T> {
+function structured<T>(value: T, totalTokens: number): ScriptModelReply<T> {
   return {
     value,
-    text: '',
-    usage: { ...zeroUsage, input: 0, output: 0, totalTokens },
-    stopReason: 'toolUse',
+    usage: { inputTokens: 0, outputTokens: 0, totalTokens },
   };
 }
 
@@ -216,78 +199,61 @@ function harness(options: HarnessOptions = {}) {
   const reviewerPrompts: string[] = [];
   const writerImages: Array<unknown> = [];
   const reviewerImages: Array<unknown> = [];
-  const sessionOptions: PiAgentSessionOptions[] = [];
+  const modelRequests: Array<ScriptModelRequest<unknown>> = [];
   let now = 0;
   const clock = { now: () => now };
-  const config = {
-    get: (key: string) =>
-      ({
-        PI_WRITER_PROVIDER: 'openai',
-        PI_WRITER_MODEL: 'writer-model',
-        PI_REVIEWER_PROVIDER: 'anthropic',
-        PI_REVIEWER_MODEL: 'reviewer-model',
-      })[key],
-  } as unknown as ConfigService;
 
-  const openSession = jest.fn((opts: PiAgentSessionOptions) => {
-    sessionOptions.push(opts);
-    const isReviewer = opts.systemPrompt === REVIEWER_SYSTEM_PROMPT;
-    const queue = (isReviewer ? reviewerQueue : writerQueue) as Array<
-      Step<unknown>
-    >;
-    const promptStructured = jest.fn(
-      async <T>(
-        input: string,
-        output: PiStructuredAnswerSpec<T>,
-        images?: readonly unknown[],
-      ) => {
-        if (isReviewer) {
-          reviewerPrompts.push(input);
-          if (images) reviewerImages.push(images);
-        } else {
-          writerPrompts.push(input);
-          if (images) writerImages.push(images);
-        }
-        const step = queue.shift();
-        if (step === undefined) {
-          throw new Error(
-            `Unexpected ${isReviewer ? 'reviewer' : 'writer'} prompt: ${input.slice(0, 100)}`,
-          );
-        }
-        if (step instanceof Error) throw step;
-        const outcome = isStepFunction(step) ? await step(input) : step;
-        if (outcome instanceof Error) throw outcome;
-        if (outcome instanceof PiStructuredAnswerError) throw outcome;
-        const value = output.parse(outcome);
-        const tokens =
-          typeof options.usage === 'function'
-            ? options.usage(isReviewer ? 'reviewer' : 'writer')
-            : (options.usage ?? 10);
-        now += options.advanceMs ?? 0;
-        return structured(value, tokens);
-      },
-    );
-    const supportsImages = isReviewer
+  const generateStructured = jest.fn(
+    async <T>(request: ScriptModelRequest<T>): Promise<ScriptModelReply<T>> => {
+      modelRequests.push(request);
+      const isReviewer = request.role === 'reviewer';
+      const queue = (isReviewer ? reviewerQueue : writerQueue) as Array<
+        Step<unknown>
+      >;
+      if (isReviewer) {
+        reviewerPrompts.push(request.prompt);
+        if (request.images) reviewerImages.push(request.images);
+      } else {
+        writerPrompts.push(request.prompt);
+        if (request.images) writerImages.push(request.images);
+      }
+      const step = queue.shift();
+      if (step === undefined) {
+        throw new Error(
+          `Unexpected ${request.role} prompt: ${request.prompt.slice(0, 100)}`,
+        );
+      }
+      if (step instanceof Error) throw step;
+      const outcome = isStepFunction(step) ? await step(request.prompt) : step;
+      if (outcome instanceof Error) throw outcome;
+      if (outcome instanceof ScriptModelFormatError) throw outcome;
+      const value = request.schema.parse(outcome);
+      const tokens =
+        typeof options.usage === 'function'
+          ? options.usage(request.role)
+          : (options.usage ?? 10);
+      now += options.advanceMs ?? 0;
+      return structured(value, tokens);
+    },
+  );
+  const supportsImages = jest.fn((role: 'writer' | 'reviewer') =>
+    role === 'reviewer'
       ? options.reviewerSupportsImages === true
-      : options.writerSupportsImages === true;
-    return {
-      supportsImages,
-      prompt: jest.fn(),
-      promptStructured,
-    } as unknown as PiAgentSession;
-  });
-
-  const runtime = { openSession } as unknown as PiAgentRuntime;
+      : options.writerSupportsImages === true,
+  );
+  const model = {
+    generateStructured,
+    supportsImages,
+  } as unknown as ScriptModel;
   const orchestrator = new ScriptWritingOrchestrator(
-    runtime,
-    config,
+    model,
     clock,
     options.imageLoader as never,
   );
   return {
     orchestrator,
-    openSession,
-    sessionOptions,
+    generateStructured,
+    modelRequests,
     writerPrompts,
     reviewerPrompts,
     writerImages,
@@ -338,7 +304,7 @@ describe('ScriptWritingOrchestrator', () => {
     expect(h.reviewerPrompts).toHaveLength(1);
     expect(h.reviewerPrompts[0]).toContain('Nina (style warm):');
     expect(h.reviewerPrompts[0]).not.toContain('OUTLINE_SECRET_MARKER');
-    expect(h.sessionOptions.map((o) => o.systemPrompt)).toEqual([
+    expect(h.modelRequests.map((r) => r.systemPrompt)).toEqual([
       WRITER_SYSTEM_PROMPT,
       WRITER_SYSTEM_PROMPT,
       REVIEWER_SYSTEM_PROMPT,
@@ -358,7 +324,7 @@ describe('ScriptWritingOrchestrator', () => {
     expect(h.writerPrompts).toHaveLength(1);
     expect(h.writerPrompts[0]).not.toContain('Reporter');
     expect(h.reviewerPrompts[0]).toContain('Bob (style documentary):');
-    expect(h.openSession).toHaveBeenCalledTimes(2);
+    expect(h.generateStructured).toHaveBeenCalledTimes(2);
   });
 
   it('repairs a hard-validation failure once and then succeeds', async () => {
@@ -434,7 +400,7 @@ describe('ScriptWritingOrchestrator', () => {
     expect(h.reviewerPrompts).toHaveLength(2);
     expect(h.reviewerPrompts[1]).toContain('A fixable problem.');
     expect(h.reviewerPrompts[1]).toContain(tail);
-    expect(h.openSession).toHaveBeenCalledTimes(4);
+    expect(h.generateStructured).toHaveBeenCalledTimes(4);
   });
 
   it('accepts nitpicks only, returning them in remainingIssues without a rewrite', async () => {
@@ -490,7 +456,7 @@ describe('ScriptWritingOrchestrator', () => {
     expect(outcome.rejection.cause).toBe('review_hard_blocker');
     expect(outcome.rejection.reason).toContain('hard');
     expect(h.reviewerPrompts).toHaveLength(3);
-    expect(h.openSession).toHaveBeenCalledTimes(6);
+    expect(h.generateStructured).toHaveBeenCalledTimes(6);
   });
 
   it('names a picked story on a hard-blocker rejection when exactly one story is named', async () => {
@@ -517,7 +483,7 @@ describe('ScriptWritingOrchestrator', () => {
     const h = harness({
       writer: [{ turns: newsTurns() }],
       reviewer: [
-        new PiStructuredAnswerError('reviewer answer did not match the schema'),
+        new ScriptModelFormatError('reviewer answer did not match the schema'),
       ],
     });
     await expect(

@@ -2,7 +2,7 @@
 
 **Main docs:** open [index.html](index.html) for the docs home. The locked content-pipeline decisions are in [content-pipeline-decisions.md](content-pipeline-decisions.md), the explainer in [content-pipeline.html](content-pipeline.html), and the low-level design plus implementation status in [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
 
-Last verified against the repository: **2026-12-20**.
+Last verified against the repository: **2026-12-21**.
 
 **Field reporter — removed from the MVP code on 2026-12-20 (script contract v2).** It is a v2 idea only: no reporter field, speaker, story choice, voice map or voice continuity remains. See [content-pipeline-decisions.md](content-pipeline-decisions.md).
 
@@ -11,10 +11,10 @@ Last verified against the repository: **2026-12-20**.
 | Topic | Decision | Canonical doc |
 |---|---|---|
 | Runtime architecture | Nest app, fetcher and voice sidecars, durable scrape worker, poll-only pipeline worker | [architecture.md](architecture.md) |
-| Script format | v2 strict turn schema with delivery; Pi writer/reviewer loop with structured replies in fresh sessions; call-in cast Nina/Sam/Caller; news cast Bob only; 5-turn minimum and duration word budget; version-2 stored document | [script-format.md](script-format.md) |
+| Script format | v2 strict turn schema with delivery; AI SDK writer/reviewer loop with independent structured calls; call-in cast Nina/Sam/Caller; news cast Bob only; 5-turn minimum and duration word budget; version-2 stored document | [script-format.md](script-format.md) |
 | Reddit ingestion | Rendered browser DOM by default; per-source Top/Controversial comment order; experimental embed behind a flag | [reddit.md](reddit.md) |
-| Content pipeline decisions | Locked: exact identity → MinHash/LSH + SimHash → image matching; no embeddings, rerankers or LLM close-call judge in v1 (deferred research recorded); Pi writer/reviewer; media and video policy | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
-| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate, Pi writer/reviewer loop and `story_match` evidence cache implemented (slices 0–3); Tier 1 suites and mocks migrated to those contracts; exact, perceptual-hash, local OCR-text and local-feature (ORB/OpenCV.js WASM) image matching implemented (OCR needs `tesseract` runtime); locked TTS remains open | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
+| Content pipeline decisions | Locked: exact identity → MinHash/LSH + SimHash → image matching; no embeddings, rerankers or LLM close-call judge in v1 (deferred research recorded); AI SDK writer/reviewer; media and video policy | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
+| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate, AI SDK writer/reviewer loop and `story_match` evidence cache implemented (slices 0–3); Tier 1 suites and mocks migrated to those contracts; exact, perceptual-hash, local OCR-text and local-feature (ORB/OpenCV.js WASM) image matching implemented (OCR needs `tesseract` runtime); locked TTS remains open | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
 | Production TTS | `voice-service` uses an `msedge-tts` placeholder mapping for Nina/Sam/Bob/Caller/Station and per-turn delivery; the locked Libra/OpenVoice engine is not integrated | [tts/README.md](tts/README.md) |
 | TTS pipeline | **Locked:** Libra-TTS base voices + OpenVoice V2 derived voices | [tts/pipeline.md](tts/pipeline.md) |
 | TTS cast | Hosts **Nina + Sam** (talk show), **Bob** (news); derived guest/caller pool from the 8 Libra base voices | [tts/cast.md](tts/cast.md) |
@@ -53,7 +53,7 @@ Last verified against the repository: **2026-12-20**.
 | Doc | Verified against |
 |---|---|
 | [architecture.md](architecture.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/story/*`, `src/script/*`, `deployment/docker/docker-compose.yml` |
-| [script-format.md](script-format.md) | `src/script/types/script.schema.ts`, `src/script/script-validator.ts`, `src/script/script-writing.orchestrator.ts`, `src/script/script-review-policy.ts`, `src/script/script-document.ts`, `src/script/writers/writer-prompts.ts`, `src/script/reviewer/*`, `src/script/pi-model-config.ts`, `src/story/types/story.types.ts` |
+| [script-format.md](script-format.md) | `src/script/types/script.schema.ts`, `src/script/script-validator.ts`, `src/script/script-writing.orchestrator.ts`, `src/script/script-review-policy.ts`, `src/script/script-document.ts`, `src/script/writers/writer-prompts.ts`, `src/script/reviewer/*`, `src/infrastructure/llm/script-model.ts`, `src/story/types/story.types.ts` |
 | [reddit.md](reddit.md) | `reddit-fetcher/src/*`, `reddit-fetcher/README.md`, `src/content/content.controller.ts`, compose env |
 | [content-pipeline-decisions.md](content-pipeline-decisions.md) | Locked design record, with implementation status and gaps noted against `src/story/*`, `src/script/*`, `src/channel/*` |
 | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`, `deployment/mocks/*`; implemented in code (exact/perceptual/OCR/local-feature image matching implemented; TTS open; OCR/OpenCV.js runtime and local-feature limits noted) |
@@ -63,11 +63,11 @@ Last verified against the repository: **2026-12-20**.
 | [operations/scaling.md](operations/scaling.md) | `src/infrastructure/lease/claim-lease.ts`, `src/channel/pipeline-worker.service.ts`, `src/channel/queue.service.ts`, `src/channel/slot-filler.service.ts`, `src/story/story-cleanup.service.ts`, `src/story/story.constants.ts`, `src/content/rss-collector.service.ts`, `src/content/link-snapshot.service.ts` |
 | [operations/roadmap.md](operations/roadmap.md) | Controllers, `src/main.ts`, `voice-service`, `.env.example`, `deployment/`, CI |
 
-**Known validation gaps (2026-12-20):**
+**Known validation gaps (2026-12-21):**
 
-- `npm run gate` is green (129 suites / 1,264 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (125 suites / 1,237 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
-  under `deployment/mocks/` for the typed gate/Pi models, RSS/article/media fetches, Reddit fetch
+  under `deployment/mocks/` for the typed gate and writer/reviewer models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
   fidelity, Reddit reachability or real TTS quality. Tier 1 passed with the regenerated baseline
   migration, grouping cache `v4`, runner `tesseract-ocr` + `tesseract-ocr-data-eng` and the
@@ -124,8 +124,9 @@ Last verified against the repository: **2026-12-20**.
   failures never fail capture.
 - Model image input is implemented. `storyImagePaths` keeps ordered unique stored raster references
   from included material; `ModelImageLoader` reads those objects, validates PNG/JPEG/GIF/WebP bytes,
-  and skips unreadable objects without hiding the text material. The Pi writer and reviewer send
-  image content only when the catalog model declares `image` input; text-only models are never
+  and skips unreadable objects without hiding the text material. The writer and reviewer send
+  image content only when their role has an explicit `WRITER_LLM_VISION_MODEL` or
+  `REVIEWER_LLM_VISION_MODEL` (falling back to `LLM_VISION_MODEL`); text-only roles are never
   given images. The typed gate sends bytes as AI SDK multimodal user content only when
   `GATE_LLM_IMAGE_INPUT` is truthy and an explicit allowlisted DeepSeek vision model is set
   (`GATE_LLM_VISION_MODEL`, falling back to `LLM_VISION_MODEL`); an image call without one
@@ -152,4 +153,4 @@ sh deployment/tests/run-contract-tests.sh     # Tier 2: reddit and voice probes 
 For docs-only changes, at minimum verify every referenced path still exists and every code symbol
 still exists. TTS gates are separate from `npm run gate`; see
 [tts/quality-gates.md](tts/quality-gates.md). The current docs were checked against the code on
-2026-12-20.
+2026-12-21.

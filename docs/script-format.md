@@ -1,13 +1,13 @@
 # Script format
 
-The shipped script path is a code-owned Pi writer/reviewer loop. `ScriptService`
+The shipped script path is a code-owned writer/reviewer loop. `ScriptService`
 (`src/script/script.service.ts`) is a thin facade over
 `ScriptWritingOrchestrator` (`src/script/script-writing.orchestrator.ts`). The
 orchestrator builds prompts, applies hard validation and the pure review policy,
 and owns limits and error classification. Validation is the authority for what
 may air.
 
-Last verified: **2026-12-20**.
+Last verified: **2026-12-21**.
 
 ## One definition per record
 
@@ -108,15 +108,17 @@ brief and continuity directive. For each picked story it includes:
 
 There are no excerpts, top-comment subsets, model-written digests or unrelated
 stories in the prompt. Stored material is text plus image metadata/references.
-Separately, `storyImagePaths` and `ModelImageLoader` read stored raster bytes; Pi
-writer and reviewer receive them as image content only when their Pi model's
-catalog metadata lists image input (text-only models do not).
+Separately, `storyImagePaths` and `ModelImageLoader` read stored raster bytes.
+The writer and reviewer receive them as image content only when their role has
+an explicit vision model configured: `WRITER_LLM_VISION_MODEL` or
+`REVIEWER_LLM_VISION_MODEL` (falling back to `LLM_VISION_MODEL`). Without one,
+the role is text-only and stored image bytes are not loaded for it.
 
 The prompt does not carry a word-budget target or a copy of the response schema.
 The slot brief carries duration and focus; the structured request carries the
 schema. Allowed speakers are supplied as data, not as a rules essay.
 
-## Writer prompts and fresh sessions
+## Writer prompts and independent calls
 
 `src/script/writers/writer-prompts.ts` exports `WRITER_SYSTEM_PROMPT`,
 `CALL_IN_WRITER_PROMPT_VERSION` = `call-in-writer-v2`,
@@ -132,27 +134,26 @@ shared `buildScriptPrompt`.
 - Hard-validation repairs include the problem text and the rejected reply in a
   short repair note.
 
-`PiScriptWriter` (`src/script/writers/pi-script-writer.ts`) uses the
-`PI_WRITER_PROVIDER`/`PI_WRITER_MODEL` configuration from
-`src/script/pi-model-config.ts` (required, no silent default). Each prompt uses a
-fresh Pi agent session with no external tools, using only the in-process
-`respond` tool; there is no hidden writer transcript carried between prompts. `PiAgentRuntime.openSession` constructs the agent, and
-`promptStructured` invokes it with one `respond` tool whose parameters are the
-JSON Schema generated from the same Zod schema used to parse the answer. The
-tool carries `constrainedSampling: { type: 'json_schema', strict: 'prefer' }`;
-the answer is still parsed afterwards with the schema's `parse`. A wrong name,
-no call, more than one call or invalid arguments is `PiStructuredAnswerError`.
-Usage sums every new assistant message in that call. Invalid `respond` arguments end the structured turn after one model request (no automatic retry).
+Each prompt is an independent call through the injected `ScriptModel` interface
+(`src/infrastructure/llm/script-model.ts`), implemented by
+`AiSdkScriptModel` (`src/infrastructure/llm/ai-sdk-script-model.ts`) with the
+Vercel AI SDK. There is no hidden writer transcript carried between prompts.
+The writer model is configured by `WRITER_LLM_MODEL` (or `LLM_MODEL`), with
+`WRITER_LLM_API_KEY` and `WRITER_LLM_BASE_URL` falling back to the matching
+`LLM_*` settings. The adapter sends the Zod schema through `Output.object` and
+returns its parsed value and token usage. A schema-invalid answer is a
+`ScriptModelFormatError`; it ends that model request and is handled by the
+existing validation-repair path (no automatic model retry).
 
 ## Reviewer and the code-owned loop
 
-`PiScriptReviewer` (`src/script/reviewer/pi-script-reviewer.ts`) is a separate
-Pi agent with no external tools (plus the same in-process `respond` tool),
-using the required `PI_REVIEWER_PROVIDER`/`PI_REVIEWER_MODEL` configuration. Every review prompt gets a fresh session. It sees the slot brief,
-the same complete picked material, the current script and prior reviews
-rendered by `formatReviewHistory`; it never sees hidden writer reasoning, gate
-scores or a requirement to match its earlier opinion. The prompt says to apply
-the same standard every round.
+Reviewer calls use the same `ScriptModel` interface with role `reviewer` and
+separate `REVIEWER_LLM_MODEL` (plus optional key/base URL) settings. Each review
+prompt is an independent structured call. It sees the slot brief, the same
+complete picked material, the current script and prior reviews rendered by
+`formatReviewHistory`; it never sees hidden writer reasoning, gate scores or a
+requirement to match its earlier opinion. The prompt says to apply the same
+standard every round.
 
 The reviewer answer is `src/script/reviewer/review.schema.ts`
 (`REVIEW_SCHEMA_VERSION` = `script-review-v2`): an object with `issues` only,
@@ -249,7 +250,8 @@ assumed from the text model: gate images require `GATE_LLM_IMAGE_INPUT=true` and
 an explicit vision-model setting (`GATE_LLM_VISION_MODEL`, falling back to
 `LLM_VISION_MODEL`) from DeepSeek's vision capability list. Without a supported
 vision model the gate call fails rather than attaching images to a text-only
-model. The Pi writer/reviewer image path uses Pi's own model catalog instead.
+model. The writer and reviewer use the same DeepSeek vision allowlist through
+their `WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL` settings.
 
 ## Voice delivery boundary
 
@@ -272,4 +274,5 @@ TTS item.
 - [../src/script/script-writing.orchestrator.spec.ts](../src/script/script-writing.orchestrator.spec.ts) — loop, limits and error classification tests.
 - [../src/script/script-validator.spec.ts](../src/script/script-validator.spec.ts) — validation tests.
 - [../src/script/script-document.spec.ts](../src/script/script-document.spec.ts) — codec tests.
-- [../src/script/pi-model-config.ts](../src/script/pi-model-config.ts) — required Pi provider/model configuration.
+- [../src/infrastructure/llm/script-model.ts](../src/infrastructure/llm/script-model.ts) — the script model interface.
+- [../src/infrastructure/llm/ai-sdk-script-model.ts](../src/infrastructure/llm/ai-sdk-script-model.ts) — the Vercel AI SDK implementation.

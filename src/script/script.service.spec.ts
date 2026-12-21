@@ -98,7 +98,7 @@ describe('ScriptService.writeScript', () => {
     );
   });
 
-  it('requires the Pi writer/reviewer orchestrator at construction', async () => {
+  it('requires the writer/reviewer orchestrator at construction', async () => {
     await expect(
       Test.createTestingModule({ providers: [ScriptService] }).compile(),
     ).rejects.toThrow('ScriptWritingOrchestrator');

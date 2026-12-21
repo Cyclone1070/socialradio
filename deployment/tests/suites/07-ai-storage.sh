@@ -37,7 +37,7 @@ psql_run -c "
 " >/dev/null || fail "failed to seed call-in posts"
 
 # Attach one real captured-image object to every seeded call-in post so the
-# gate and both Pi roles exercise stored image bytes, not just metadata.
+# gate and both script roles exercise stored image bytes, not just metadata.
 # Distinct fixtures keep exact image-hash grouping from merging the posts.
 for ENTRY in deposit-receipt.png:1 harbour-ferry.png:2 city-bridge.png:3 repair-log.png:4; do
   IMAGE_NAME=${ENTRY%%:*}
@@ -99,7 +99,7 @@ req GET "$MOCKS_URL/__control"
 assert_jq '.gateCalls >= 4 and .gateImageCalls == .gateCalls and .gateImages >= .gateCalls' 'typed gate received each seeded story image as multimodal content'
 echo "  ✓ the gate received one stored PNG per prepared call-in story"
 
-echo "46. Live request fills a two-conversation block through the real Pi writer/reviewer and voice clients"
+echo "46. Live request fills a two-conversation block through the real writer/reviewer and voice clients"
 assert_status GET "$BASE_URL/channels/$CALL_CHAN_ID/live.m3u8" 200
 TALKS=0
 i=0
@@ -153,11 +153,11 @@ done
 echo "  ✓ both conversations stored the four-step outline inside their script document"
 
 req GET "$MOCKS_URL/__control"
-assert_jq '.reviewerCalls >= 4 and .writerCalls >= 6' 'reviewer asked for a rewrite and the Pi writer produced revised scripts'
+assert_jq '.reviewerCalls >= 4 and .writerCalls >= 6' 'reviewer asked for a rewrite and the writer produced revised scripts'
 assert_jq '.gateCalls >= 4' 'typed gate received the story material'
-assert_jq '.writerCalls >= 6 and .writerImageCalls == .writerCalls and .writerImages >= .writerCalls' 'every Pi writer call received the picked story image bytes'
-assert_jq '.reviewerCalls >= 2 and .reviewerImageCalls == .reviewerCalls and .reviewerImages >= .reviewerCalls' 'every Pi reviewer call received the picked story image bytes'
-echo "  ✓ gate, Pi writer and Pi reviewer each received stored image content on every call"
+assert_jq '.writerCalls >= 6 and .writerImageCalls == .writerCalls and .writerImages >= .writerCalls' 'every writer call received the picked story image bytes'
+assert_jq '.reviewerCalls >= 2 and .reviewerImageCalls == .reviewerCalls and .reviewerImages >= .reviewerCalls' 'every reviewer call received the picked story image bytes'
+echo "  ✓ gate, writer and reviewer each received stored image content on every call"
 
 echo "47. Voice output is real audio in SeaweedFS and the recorded duration matches it"
 AUDIO_URL=$(psql_run -t -A -c "SELECT audio_url FROM segment WHERE id = '$TALK_ONE';")

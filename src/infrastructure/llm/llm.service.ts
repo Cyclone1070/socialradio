@@ -6,6 +6,7 @@ import {
   Output,
   streamText,
   LanguageModel,
+  type LanguageModelUsage,
 } from 'ai';
 import { createDeepSeek } from '@ai-sdk/deepseek';
 import type { ZodType } from 'zod';
@@ -17,11 +18,34 @@ export function isDeepSeekVisionModel(modelName: string): boolean {
   return (DEEPSEEK_VISION_MODELS as readonly string[]).includes(modelName);
 }
 
+/** Provider-neutral token counts kept with a structured result. */
+export interface LlmUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
+export interface StructuredGeneration<T> {
+  value: T;
+  usage: LlmUsage;
+}
+
+function llmUsage(usage: LanguageModelUsage | undefined): LlmUsage {
+  const inputTokens = usage?.inputTokens ?? 0;
+  const outputTokens = usage?.outputTokens ?? 0;
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens: usage?.totalTokens ?? inputTokens + outputTokens,
+  };
+}
+
 export class StructuredGenerationError extends Error {
   constructor(
     message: string,
     readonly rejectedText: string | undefined,
     cause?: unknown,
+    readonly usage?: LlmUsage,
   ) {
     super(message, { cause });
     this.name = 'StructuredGenerationError';
@@ -94,12 +118,32 @@ export class LlmService {
     return this.getLanguageModelFor('VISION_MODEL', 'LLM vision model name');
   }
 
+  /** Whether this role has an explicit vision-model setting to use for images. */
+  hasVisionModel(): boolean {
+    return (this.setting('VISION_MODEL')?.trim() ?? '') !== '';
+  }
+
   async generateStructured<T>(
     systemPrompt: string,
     userPrompt: string,
     schema: ZodType<T>,
     images: readonly ModelImageInput[] = [],
   ): Promise<T> {
+    const result = await this.generateStructuredWithUsage(
+      systemPrompt,
+      userPrompt,
+      schema,
+      images,
+    );
+    return result.value;
+  }
+
+  async generateStructuredWithUsage<T>(
+    systemPrompt: string,
+    userPrompt: string,
+    schema: ZodType<T>,
+    images: readonly ModelImageInput[] = [],
+  ): Promise<StructuredGeneration<T>> {
     try {
       const content =
         images.length > 0
@@ -134,10 +178,15 @@ export class LlmService {
         },
       });
 
-      return result.output;
+      return { value: result.output, usage: llmUsage(result.usage) };
     } catch (error) {
       if (NoObjectGeneratedError.isInstance(error)) {
-        throw new StructuredGenerationError(error.message, error.text, error);
+        throw new StructuredGenerationError(
+          error.message,
+          error.text,
+          error,
+          llmUsage(error.usage),
+        );
       }
       throw error;
     }

@@ -26,9 +26,9 @@ services:
   browserless:
     image: node:24-alpine
     command: ["node", "-e", "setInterval(() => {}, 1 << 30)"]
-  # Tier 1 mock for both model boundaries: the typed quality gate (GATE_LLM_*)
-  # and the Pi writer/reviewer (PI_*_BASE_URL). The app's AI SDK, LlmService,
-  # Pi agent loop and every parser stay real; only the provider endpoint is mock.
+  # Tier 1 mock for the typed quality gate (GATE_LLM_*) and writer/reviewer
+  # structured calls (WRITER_LLM_* / REVIEWER_LLM_*). The app's AI SDK, LlmService,
+  # schema parsing and validation stay real; only the provider endpoint is mock.
   # It lives only on the public-unicast mock_public network so rss-mock can pass
   # the app's safe-URL checks without weakening them.
   mocks:

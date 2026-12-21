@@ -1,6 +1,6 @@
 # Running more than one app instance
 
-Last verified: **2026-12-20** (first audited 2026-10-01). Verdict: several app,
+Last verified: **2026-12-21** (first audited 2026-10-01). Verdict: several app,
 scrape-worker and pipeline-worker processes can run against the same database
 without corrupting channel, queue, source or story state. Paid work is serialized
 per channel (buffer fill, story preparation) and per RSS feed by database claims.
@@ -90,9 +90,10 @@ process-local and are spelled out below.
 - **Pipeline sweep overlap.** The worker's `sweeping` flag prevents overlapping
   sweeps within one process only. Across processes, source claims and the
   per-channel story claim serialize the paid parts.
-- **Pi sessions.** The Pi writer and reviewer sessions are in-memory per slot
-  attempt; they hold no durable state and are created fresh after a process or
-  attempt failure. The database story state remains the source of truth.
+- **Writer/reviewer calls.** Each writer and reviewer prompt is an independent
+  stateless structured call through the AI SDK adapter. No model session or
+  transcript survives between prompts; after a process or attempt failure the
+  database story state remains the source of truth.
 
 ## Coordination guards
 
@@ -134,14 +135,15 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-20): 129 suites / 1,264 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-21): 125 suites / 1,237 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
-  reuse and negative persistence, stored image extraction/loading, Pi and gate
-  image-message transport (official `@ai-sdk/deepseek` for gate images, Pi content parts), story picker holds, RSS fetch claims, watchdog
+  reuse and negative persistence, stored image extraction/loading, writer/reviewer
+  and gate image-message transport (official `@ai-sdk/deepseek` for all three),
+  story picker holds, RSS fetch claims, watchdog
   filler, pipeline sweeps and the seed race.
 - **Tier 1 Docker is migrated to the current contracts (re-verified 2026-12-20).** The nine black-box
-  suites and `deployment/mocks/` exercise the current line-up/story/Pi/RSS
+  suites and `deployment/mocks/` exercise the current line-up/story/writer/RSS
   contracts against the real app, workers, database and storage. The two-instance
   harness in the test compose file (two app containers on one database) is part
   of that stack. `StoryPrepService` prefetches `StoryMatchService` rows for the
@@ -150,7 +152,8 @@ doubles the rate the pacer exists to hold down.
   recompute, so bump `GROUPING_CONSTANTS.version` when matchers change. Tier 1
   seeds a stored PNG and asserts gate/writer/reviewer requests carry image parts;
   `GATE_LLM_IMAGE_INPUT=true` and the explicit allowlisted `GATE_LLM_VISION_MODEL`
-  cover the gate; Pi capability comes from builtin catalog metadata. Acceptance is against deterministic mocks only:
+  cover the gate; the writer and reviewer each require an explicit role vision
+  model (`WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL`). Acceptance is against deterministic mocks only:
   voice replays a placeholder recording; the locked TTS wiring remains
   unimplemented. Exact, perceptual-hash, local OCR text and local-feature
   (OpenCV.js ORB WASM, nullable `post_media.local_features`, 0.75 both-direction
@@ -195,18 +198,18 @@ doubles the rate the pacer exists to hold down.
   `storyGateRetryDelaySeconds(attempts)` (60s doubling to a 15-minute cap); other
   preparation failures set a 60s retry (`STORY_PREP_RETRY_BASE_SECONDS`). A
   successful preparation clears the mark.
-- **Gate and Pi configuration:** the gate decision adapter reads
+- **Model configuration:** the gate decision adapter reads
   `GATE_LLM_API_KEY`, `GATE_LLM_BASE_URL` and `GATE_LLM_MODEL`, falling back per
   setting to `LLM_*`; missing values fail the call, not a silent default. The
-  model call timeout is 30s to first chunk, 15s between chunks and 5 minutes total
+  writer and reviewer read `WRITER_LLM_*` and `REVIEWER_LLM_*`, also falling back
+  per setting to `LLM_*`; a missing role model fails the call. The model call
+  timeout is 30s to first chunk, 15s between chunks and 5 minutes total
   (`LlmService.generateStructured`). A gate format failure retries once with the
   rejected answer; a provider/format outage increments `gate_attempts`, leaves
-  the story open and sets the channel retry mark. The Pi writer/reviewer require
-  `PI_WRITER_PROVIDER`, `PI_WRITER_MODEL`, `PI_REVIEWER_PROVIDER` and
-  `PI_REVIEWER_MODEL` with **no silent default** (`resolvePiModelConfig`);
-  missing settings throw a configuration error. Each slot script attempt is capped
-  at 3 review rounds, 250,000 tokens and 10 minutes, with 2 hard-validation
-  attempts (see [docs/script-format.md](../script-format.md)).
+  the story open and sets the channel retry mark. Image input for a writer or
+  reviewer requires an explicit allowlisted role vision model. Each slot script
+  attempt is capped at 3 review rounds, 250,000 tokens and 10 minutes, with 2
+  hard-validation attempts (see [docs/script-format.md](../script-format.md)).
 - **Media and link fetch:** image downloads and link snapshots use the same
   safe-fetch envelope. Defaults are **15000 ms**, **2,000,000** decompressed bytes
   and **3** manual redirects, settable through `MEDIA_FETCH_TIMEOUT_MS`,

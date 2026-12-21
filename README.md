@@ -1,7 +1,7 @@
 # SocialRadio
 
 An AI radio backend. It collects Reddit posts and RSS articles, groups them into stories with a
-deterministic matching pipeline, gates each story with a typed decision model, and has a Pi
+deterministic matching pipeline, gates each story with a typed decision model, and has a
 writer/reviewer loop turn the picked stories into a call-in or news-roundup script. The script is
 voiced and streamed as a live HLS playlist, with conversations interleaved with music and
 pre-recorded "we'll be right back" announcements. There are no adverts: the advert type, its
@@ -26,11 +26,11 @@ requests, and the audio is static files served from object storage.
 | `src/content` | Reddit and RSS acquisition: scrape jobs, the fetcher client, RSS collection, sources, media capture and link snapshots |
 | `src/story` | Grouping and match evidence, the typed quality gate, story lifecycle/pool, picker and cleanup |
 | `src/channel` | Stations, line-up and loop order, slot filling, the queue, the playhead, the HLS manifest, the pipeline worker |
-| `src/script` | Pi writer/reviewer loop, prompts, parsing and script validation |
+| `src/script` | Writer/reviewer loop, prompts, validation and script documents |
 | `src/voice` | HTTP client for the speech service |
 | `src/media` | Music, break liner and jingle pools the queue draws filler from |
 | `src/user` | Login, identity, roles, the boot-time admin seed |
-| `src/infrastructure` | Database, storage, logging, auth guards, healthcheck, claim leases, and the LLM, gate-decision and Pi adapters |
+| `src/infrastructure` | Database, storage, logging, auth guards, healthcheck, claim leases, and the LLM, gate-decision and script-model adapters |
 | `reddit-fetcher/` | Sidecar: browserless, reddit browsing, the pacing queue |
 | `voice-service/` | Sidecar: TTS engine, voice casting, concatenation, measured duration |
 | `tts/` | Locked TTS assets: base voices, runners, quality gates, approved audition |
@@ -42,8 +42,8 @@ requests, and the audio is static files served from object storage.
 ```sh
 cp .env.example .env
 # Fill in LLM_API_KEY (or GATE_LLM_API_KEY/BASE_URL/MODEL) for the quality gate.
-# Set PI_WRITER_PROVIDER/MODEL and PI_REVIEWER_PROVIDER/MODEL, plus the Pi
-# provider's own key (for example OPENROUTER_API_KEY). Pi has no silent default.
+# Set WRITER_LLM_MODEL and REVIEWER_LLM_MODEL; credentials and base URL fall back
+# to the shared LLM_* values. The writer, reviewer and gate all use the AI SDK.
 docker compose -f deployment/docker/docker-compose.yml up --build
 ```
 
@@ -121,21 +121,22 @@ sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mo
 sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-`npm run gate` is green today: **129 suites / 1,264 tests** plus **CLI 7 suites / 43 tests**.
-It covers the content pipeline, story lifecycle, grouping, typed gate, Pi writer/reviewer loop,
+`npm run gate` is green today: **125 suites / 1,237 tests** plus **CLI 7 suites / 43 tests**.
+It covers the content pipeline, story lifecycle, grouping, typed gate, writer/reviewer loop,
 line-up and slot filling, script validation, voice casting contract and architecture guardrails.
 
 **Tier 1 is migrated to the content-pipeline contracts.** The nine black-box Docker suites drive
 the real app, workers, database and object storage against deterministic mock providers:
-`deployment/mocks/model-server.mts` serves the typed gate and the Pi writer/reviewer loop,
+`deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS articles and images, `fetcher-server.mts` serves
 Reddit fixtures, and `voice-server.mts` replays a fixed placeholder recording. Compose and
-`deployment/tests/tier1.env` wire the `GATE_LLM_*` and `PI_*` model paths, RSS/article URLs and
+`deployment/tests/tier1.env` wire the `GATE_LLM_*`, `WRITER_LLM_*` and `REVIEWER_LLM_*` model paths, RSS/article URLs and
 storage settings. The suites cover auth, line-ups, security, playback, scraping/RSS/media/link
-capture, story prep/gate/claims, Pi writing/reviewing, audio storage, broadcasting and continuity
-refusal. Image bytes are passed to models that declare image input: Pi writer/reviewer models
-use their catalog capability, and the typed gate takes stored images when
-`GATE_LLM_IMAGE_INPUT=true` confirms the chosen model accepts them. The committed voice fixture is
+capture, story prep/gate/claims, writing/reviewing, audio storage, broadcasting and continuity
+refusal. Image bytes are passed to models that declare image input: writer and reviewer
+roles need an explicit `WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL`, and
+the typed gate takes stored images when `GATE_LLM_IMAGE_INPUT=true` confirms the
+chosen model accepts them. The committed voice fixture is
 **not** output from the locked TTS engine, and the open TTS gap below is still not accepted by
 Tier 1. Exact, perceptual-hash, local OCR-text and local-feature (ORB via the npm
 `@techstark/opencv-js` WASM build) image matching are implemented in grouping and covered by the
@@ -168,7 +169,7 @@ known gaps, and a task → doc map.
 - [docs/architecture.md](docs/architecture.md) — placement rules, runtime shape and the guardrails `src/architecture.spec.ts` enforces
 - [docs/content-pipeline-decisions.md](docs/content-pipeline-decisions.md) — the locked content-pipeline decisions
 - [docs/content-pipeline-low-level-design.md](docs/content-pipeline-low-level-design.md) — the low-level design and current implementation status
-- [docs/script-format.md](docs/script-format.md) — cast, Pi writer/reviewer loop and validation
+- [docs/script-format.md](docs/script-format.md) — cast, writer/reviewer loop and validation
 - [docs/reddit.md](docs/reddit.md) — the fetcher contract, per-source comment order, embed flag, and one-fetcher rule
 - [docs/tts/README.md](docs/tts/README.md) — locked Libra-TTS + OpenVoice V2 pipeline; current state
 - [docs/tts/cast.md](docs/tts/cast.md) — Nina + Sam (talk show), Bob (news), caller pool; reporter voices are v2 only (removed from the MVP code)

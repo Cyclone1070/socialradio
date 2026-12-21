@@ -1,34 +1,31 @@
 import { Optional } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import {
-  PiAgentRuntime,
-  PiStructuredAnswerError,
-} from '../infrastructure/pi/pi-agent-runtime';
-import type {
-  PiAgentReply,
-  PiAgentStructuredReply,
-} from '../infrastructure/pi/pi-agent-runtime';
+import type { ZodType } from 'zod';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { ModelImageLoader } from '../infrastructure/llm/model-image-loader.service';
 import type { ModelImageInput } from '../infrastructure/llm/model-image-input';
+import {
+  ScriptModel,
+  ScriptModelFormatError,
+  type ScriptModelReply,
+  type ScriptModelUsage,
+} from '../infrastructure/llm/script-model';
 import { storyImagePaths } from '../story/stored-story-images';
-import { PiScriptWriter } from './writers/pi-script-writer';
-import type { PiWriterAgent } from './writers/pi-script-writer';
-import { PiScriptReviewer } from './reviewer/pi-script-reviewer';
-import type { PiReviewerAgent } from './reviewer/pi-script-reviewer';
 import {
   buildOutlinePrompt,
   buildScriptPrompt,
   type WriterRepairNote,
   writerPromptVersionFor,
+  WRITER_SYSTEM_PROMPT,
 } from './writers/writer-prompts';
 import {
   REVIEW_SCHEMA_VERSION,
+  scriptReviewSchema,
   unknownStoryIds,
   type ScriptReview,
 } from './reviewer/review.schema';
 import {
   REVIEWER_PROMPT_VERSION,
+  REVIEWER_SYSTEM_PROMPT,
   buildReviewPrompt,
 } from './reviewer/reviewer-prompts';
 import {
@@ -44,8 +41,10 @@ import type {
   ScriptRejection,
   ScriptRequest,
   ScriptTurn,
+  WriterOutlineReply,
   WriterScriptReply,
 } from './types/script.types';
+import { writerOutlineSchema, writerScriptSchema } from './types/script.types';
 
 export interface ScriptClock {
   now(): number;
@@ -70,7 +69,7 @@ class HardValidationFailedError extends Error {
 }
 
 function tokenCountForReply(
-  usage: PiAgentReply['usage'] | undefined,
+  usage: ScriptModelUsage | undefined,
   inputChars: number,
   outputChars: number,
 ): number {
@@ -78,8 +77,9 @@ function tokenCountForReply(
   if (typeof total === 'number' && Number.isFinite(total) && total > 0) {
     return total;
   }
-  const input = typeof usage?.input === 'number' ? usage.input : 0;
-  const output = typeof usage?.output === 'number' ? usage.output : 0;
+  const input = typeof usage?.inputTokens === 'number' ? usage.inputTokens : 0;
+  const output =
+    typeof usage?.outputTokens === 'number' ? usage.outputTokens : 0;
   if (Number.isFinite(input + output) && input + output > 0) {
     return input + output;
   }
@@ -89,25 +89,19 @@ function tokenCountForReply(
 const rejectionMessage = (messages: string[]): string => messages.join('; ');
 
 /**
- * Code-owned Pi writer/reviewer loop for one slot attempt. Every model prompt
- * gets a fresh session; the loop only orchestrates, validates and applies the
- * pure review policy. Provider errors, malformed reviewer replies and
- * guardrails throw ScriptRunError; only failed content becomes a rejection.
+ * Code-owned writer/reviewer loop for one slot attempt. Every model prompt is
+ * an independent structured call; the loop only orchestrates, validates and
+ * applies the pure review policy. Provider errors, malformed reviewer replies
+ * and guardrails throw ScriptRunError; only failed content becomes a rejection.
  */
 export class ScriptWritingOrchestrator {
   private readonly logger = createServiceLogger(ScriptWritingOrchestrator.name);
-  private readonly writerFactory: PiScriptWriter;
-  private readonly reviewerFactory: PiScriptReviewer;
 
   constructor(
-    piRuntime: PiAgentRuntime,
-    configService: ConfigService,
+    private readonly scriptModel: ScriptModel,
     @Optional() private readonly clock: ScriptClock = SYSTEM_SCRIPT_CLOCK,
     @Optional() private readonly imageLoader?: ModelImageLoader,
-  ) {
-    this.writerFactory = new PiScriptWriter(piRuntime, configService);
-    this.reviewerFactory = new PiScriptReviewer(piRuntime, configService);
-  }
+  ) {}
 
   async writeScript(request: ScriptRequest): Promise<ScriptOutcome> {
     const startedAt = this.clock.now();
@@ -158,7 +152,7 @@ export class ScriptWritingOrchestrator {
     };
 
     const charge = (
-      usage: PiAgentReply['usage'] | undefined,
+      usage: ScriptModelUsage | undefined,
       systemPrompt: string,
       prompt: string,
       images: readonly ModelImageInput[],
@@ -213,10 +207,10 @@ export class ScriptWritingOrchestrator {
           reviewerPromptVersion,
           reviewerSchemaVersion,
         },
-        `Pi ${role} provider call failed; this is an outage, not a script rejection`,
+        `Script ${role} model call failed; this is an outage, not a script rejection`,
       );
       return new ScriptRunError(
-        `Pi ${role} provider call failed: ${failure.message}`,
+        `Script ${role} model call failed: ${failure.message}`,
         'provider',
         { cause: error },
       );
@@ -224,26 +218,27 @@ export class ScriptWritingOrchestrator {
 
     const promptWriter = async <T>(
       prompt: string,
-      call: (
-        agent: PiWriterAgent,
-        images?: readonly ModelImageInput[],
-      ) => Promise<PiAgentStructuredReply<T>>,
-    ): Promise<PiAgentStructuredReply<T>> => {
+      schema: ZodType<T>,
+    ): Promise<ScriptModelReply<T>> => {
       checkBeforeCall();
-      const agent = this.writerFactory.open(request);
-      const images = await imagesFor(agent.supportsImages);
-      let reply: PiAgentStructuredReply<T>;
+      const images = await imagesFor(this.scriptModel.supportsImages('writer'));
+      let reply: ScriptModelReply<T>;
       try {
-        reply =
-          images.length > 0 ? await call(agent, images) : await call(agent);
+        reply = await this.scriptModel.generateStructured({
+          role: 'writer',
+          systemPrompt: WRITER_SYSTEM_PROMPT,
+          prompt,
+          schema,
+          ...(images.length > 0 ? { images } : {}),
+        });
       } catch (error) {
-        if (error instanceof PiStructuredAnswerError) {
+        if (error instanceof ScriptModelFormatError) {
           charge(
             error.usage,
-            agent.systemPrompt,
+            WRITER_SYSTEM_PROMPT,
             prompt,
             images,
-            error.answerText?.length ?? 0,
+            error.rejectedText?.length ?? 0,
           );
           throw error;
         }
@@ -251,7 +246,7 @@ export class ScriptWritingOrchestrator {
       }
       charge(
         reply.usage,
-        agent.systemPrompt,
+        WRITER_SYSTEM_PROMPT,
         prompt,
         images,
         JSON.stringify(reply.value).length,
@@ -261,22 +256,26 @@ export class ScriptWritingOrchestrator {
 
     const promptReviewer = async (prompt: string): Promise<ScriptReview> => {
       checkBeforeCall();
-      const agent: PiReviewerAgent = this.reviewerFactory.open();
-      const images = await imagesFor(agent.supportsImages);
-      let reply: PiAgentStructuredReply<ScriptReview>;
+      const images = await imagesFor(
+        this.scriptModel.supportsImages('reviewer'),
+      );
+      let reply: ScriptModelReply<ScriptReview>;
       try {
-        reply =
-          images.length > 0
-            ? await agent.promptReview(prompt, images)
-            : await agent.promptReview(prompt);
+        reply = await this.scriptModel.generateStructured({
+          role: 'reviewer',
+          systemPrompt: REVIEWER_SYSTEM_PROMPT,
+          prompt,
+          schema: scriptReviewSchema,
+          ...(images.length > 0 ? { images } : {}),
+        });
       } catch (error) {
-        if (error instanceof PiStructuredAnswerError) {
+        if (error instanceof ScriptModelFormatError) {
           charge(
             error.usage,
-            agent.systemPrompt,
+            REVIEWER_SYSTEM_PROMPT,
             prompt,
             images,
-            error.answerText?.length ?? 0,
+            error.rejectedText?.length ?? 0,
           );
           this.logger.error(
             {
@@ -300,7 +299,7 @@ export class ScriptWritingOrchestrator {
       }
       charge(
         reply.usage,
-        agent.systemPrompt,
+        REVIEWER_SYSTEM_PROMPT,
         prompt,
         images,
         JSON.stringify(reply.value).length,
@@ -371,15 +370,13 @@ export class ScriptWritingOrchestrator {
           request,
           repairNote(problem, rejectedOutput),
         );
-        let reply: PiAgentStructuredReply<{ outline: string }>;
+        let reply: ScriptModelReply<WriterOutlineReply>;
         try {
-          reply = await promptWriter(prompt, (agent, images) =>
-            agent.promptOutline(prompt, images),
-          );
+          reply = await promptWriter(prompt, writerOutlineSchema);
         } catch (error) {
-          if (error instanceof PiStructuredAnswerError) {
+          if (error instanceof ScriptModelFormatError) {
             problem = `outline answer was invalid: ${error.message}`;
-            rejectedOutput = error.answerText ?? '';
+            rejectedOutput = error.rejectedText ?? '';
             this.logger.warn(
               {
                 role: 'writer',
@@ -438,15 +435,13 @@ export class ScriptWritingOrchestrator {
             ? { repair: repairNote(problem, rejectedOutput) }
             : {}),
         });
-        let reply: PiAgentStructuredReply<WriterScriptReply>;
+        let reply: ScriptModelReply<WriterScriptReply>;
         try {
-          reply = await promptWriter(prompt, (agent, images) =>
-            agent.promptScript(prompt, images),
-          );
+          reply = await promptWriter(prompt, writerScriptSchema);
         } catch (error) {
-          if (error instanceof PiStructuredAnswerError) {
+          if (error instanceof ScriptModelFormatError) {
             problem = `script answer was invalid: ${error.message}`;
-            rejectedOutput = error.answerText ?? '';
+            rejectedOutput = error.rejectedText ?? '';
             this.logger.warn(
               {
                 role: 'writer',
@@ -538,7 +533,7 @@ export class ScriptWritingOrchestrator {
             reviewerPromptVersion,
             reviewerSchemaVersion,
           },
-          'Pi script review recorded',
+          'Script review recorded',
         );
 
         const action = decideAfterReview(
@@ -561,7 +556,7 @@ export class ScriptWritingOrchestrator {
               reviewerPromptVersion,
               reviewerSchemaVersion,
             },
-            'Pi writer/reviewer loop accepted the script',
+            'Writer/reviewer loop accepted the script',
           );
           return {
             kind: 'ready',

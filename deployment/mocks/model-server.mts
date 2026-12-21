@@ -3,16 +3,13 @@
  *
  * - the typed story quality gate (AI SDK + @ai-sdk/deepseek, non-streaming
  *   /chat/completions with JSON output), and
- * - the Pi writer/reviewer agents (builtin provider model with an overridden
- *   base URL, streaming /chat/completions chat completions).
+ * - writer/reviewer structured calls through the same AI SDK adapter (same
+ *   /chat/completions endpoint with JSON output).
  *
  * It inspects the system/user prompts the real app builds and returns the
  * shape those parsers require: gate decisions with known reason codes, a
  * STEP 1..4 outline, JSON dialogue turns within the slot word budget, and
  * reviewer JSON. It never authenticates or reaches the network.
- *
- * HTTP surface:
- *   GET  /health             liveness
  *   GET  /models             OpenAI-style model list
  *   POST /chat/completions   and /v1/chat/completions
  *   GET  /__control          current controls and call counters
@@ -801,7 +798,8 @@ createServer((req, res) => {
       object: 'list',
       data: [
         { id: DEFAULT_MODEL, object: 'model', owned_by: 'mock' },
-        { id: 'amazon/nova-lite-v1', object: 'model', owned_by: 'mock' },
+        { id: 'mock-writer-model', object: 'model', owned_by: 'mock' },
+        { id: 'mock-reviewer-model', object: 'model', owned_by: 'mock' },
       ],
     });
   }
