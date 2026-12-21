@@ -33,9 +33,9 @@ No new app slice and no shared domain package.
 
 | Context | Owns | Must not know |
 |---|---|---|
-| `src/script` | spoken text and `delivery` | voice ids, models, providers |
+| `src/script` | spoken text, speaker identities, the allowed and required cast, and `delivery` | voice ids, voice assignments, models, providers |
 | `src/voice` (`VoiceContract`, `AudioService`) | `synthesizeScript`, HTTP to `voice-service`, audio storage and measured length | casting, provider details |
-| `voice-service` | validate the script; cast; rotate caller voices; choose seeds; build the plan; call the renderer; order the returned clips; assemble and measure the final track | cloud/vendor SDKs and raw model shapes |
+| `voice-service` | bind each script speaker to a voice assignment; rotate caller voices; choose seeds; build the plan; call the renderer; order the returned clips; assemble and measure the final track | cloud/vendor SDKs and raw model shapes |
 | render worker | produce exactly the clips for one plan: Libra render, terminal repair, derived conversion, FX and resampling | channel, story, script, DB, casting, rotation |
 | `tts/quality` | offline gates and listening evidence | the online request flow |
 
@@ -146,19 +146,25 @@ interface VoiceProfile {
   defaultDelivery: TurnDelivery;        // pinned baseline from cast.md
 }
 
+// SpeakerId is defined by the script slice, not by voice-service.
+// e.g. "Nina" | "Sam" | "Bob" | "Caller"
+
+type VoiceAssignment =
+  | { kind: "fixed"; voiceId: VoiceId }
+  | { kind: "rotating"; pool: readonly VoiceId[] };
+
 interface VoiceCatalogSnapshot {
   version: string;                      // hash of this snapshot
-  hostVoices: Readonly<Record<string, VoiceId>>; // speaker name -> host voice
-  callerPool: readonly VoiceId[];       // the rotation pool
+  assignments: Readonly<Record<SpeakerId, VoiceAssignment>>;
   voices: readonly VoiceProfile[];
 }
 ```
 
-The snapshot contains the host bindings, the caller pool, the IDs behind them
-and their approved render recipes. `VoiceId` is the stable, app-visible identity
-(for example a derived caller ID); it is not the model speaker ID. The worker
-receives the resolved `RenderVoice`, not the catalogue, and never chooses a
-voice.
+The snapshot contains one voice assignment per script speaker — a fixed voice
+for a host, or a rotating pool for a caller — and the approved render recipes
+behind the voice IDs. `VoiceId` is the stable, app-visible identity (for example
+a derived caller ID); it is not the model speaker ID. The worker receives the
+resolved `RenderVoice`, not the catalogue, and never chooses a voice.
 
 The plan carries only what the worker needs: text, delivery, seed and the voice
 recipe. No speaker name, story id, channel id or script document crosses this
@@ -167,18 +173,35 @@ behaviour; only the chosen voice and its recipe travel onward.
 
 ## Where the cast mapping is decided
 
-Casting is data owned by `voice-service`, not by a provider adapter or the app.
-[cast.md](cast.md) sets the policy: fixed host voices, host lines directly from
-Libra, derived voices from a source performance plus another base voice as the
-target reference, and the rotating caller pool.
+The speaker vocabulary itself is owned by the **script slice**. The authority for
+who may speak is `CALL_IN_CAST`, `NEWS_BASE_CAST` and `NEWS_CAST`, checked through
+`allowedSpeakersForRequest` and `requiredSpeakersForRequest` in
+`src/script/script-validator.ts`. The accepted `Script` carries `speaker`; the
+voice service does not get a second speaker enum and does not decide which
+speakers are allowed. That belongs here because these names are the dialogue
+roles and they vary by `slot.kind`.
+
+The **voice assignment** for an allowed speaker is data owned by `voice-service`,
+not by a provider adapter or the app. [cast.md](cast.md) sets the policy: fixed
+host voices, host lines directly from Libra, derived voices from a source
+performance plus another base voice as the target reference, and the rotating
+caller pool.
+
+Since the app and voice-service are separate npm packages, the existing
+cross-package contract test (`src/voice/voice.contract.spec.ts`, which already
+compares the delivery and tag vocabularies) must also compare the catalogue's
+`assignments` keys with the script-owned speaker set. Every script speaker must
+have exactly one assignment; an unknown or missing speaker is an error. There is
+no `DEFAULT_VOICE` fallback. The assignment is a binding, not a second list of
+allowed speakers.
 
 The concrete mapping is an immutable voice catalogue, proposed at
 `voice-service/catalog/voice-catalog.json` and loaded by
 `voice-service/src/voice-catalog.ts`. The offline derived-manifest build will
 generate and commit it. It has two different things:
 
-- `hostVoices` (speaker name -> `VoiceId`) and `callerPool` (ordered `VoiceId[]`)
-  say **who is allowed to speak** and who rotates;
+- `assignments` binds each script speaker to either a fixed `VoiceId` or an
+  ordered `VoiceId[]` that rotates;
 - `voices[].recipe` says **how that voice sounds**: the `RenderVoice` above.
   For a derived voice that is the full combination — `performer` (the base
   voice acting the line), `target` and the hashed `reference` clip OpenVoice
@@ -192,8 +215,10 @@ gates and listening; do not change a renderer. A model/provider switch reads the
 same catalogue, but a new engine needs its own approved recipes for those ids.
 
 This catalogue does not exist yet. Today `voice-service/src/voices.ts` hard-codes
-the placeholder `SPEAKER_VOICE_MAP` and four-entry `CALLER_VOICE_POOL`. The locked
-24-id derived manifest is the next build; it is not the placeholder pool.
+the placeholder `SPEAKER_VOICE_MAP` and four-entry `CALLER_VOICE_POOL`, special-
+cases `Caller`, and falls back to Sam for unknown speakers; all of that goes.
+The locked 24-id derived manifest is the next build; it is not the placeholder
+pool. `Station` is not a script speaker and stays out of this vocabulary.
 
 ## One batch, one job
 
