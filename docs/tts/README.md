@@ -1,6 +1,6 @@
 # TTS: locked pipeline
 
-Last verified: **2026-12-20**. Status: **locked 2026-12-15** (the current voice-service mapping is a placeholder, not the locked engine).
+Last verified: **2026-12-21**. Status: **locked 2026-12-15** (the current voice-service mapping is a placeholder, not the locked engine).
 
 **MVP scope — 2026-12-20: the field reporter was removed from the MVP code in the script contract v2 rework.** It is a v2 idea only: no reporter field, speaker, voice map, pool or channel voice persistence exists.
 
@@ -35,6 +35,7 @@ script line → Libra base render → terminal-frame repair
 - [pipeline.md](pipeline.md) — stages, scripts, measured costs, known limits.
 - [cast.md](cast.md) — base voices, derived pool, rotation, mic FX.
 - [quality-gates.md](quality-gates.md) — approved gates, commands, and coverage limits.
+- [provider-boundary.md](provider-boundary.md) — proposed `SpeechRenderer` port, worker boundary, provider switching and build order (not implemented).
 
 ## Current state
 

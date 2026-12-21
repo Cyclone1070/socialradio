@@ -32,7 +32,7 @@ Last verified against the repository: **2026-12-21**.
 | Changing a feature slice or adding a file | [architecture.md](architecture.md) |
 | Touching the script prompts or validation | [script-format.md](script-format.md) |
 | Changing Reddit scraping | [reddit.md](reddit.md) and [../reddit-fetcher/README.md](../reddit-fetcher/README.md) |
-| Working on TTS or listening to voices | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md), [tts/pipeline.md](tts/pipeline.md) |
+| Working on TTS or listening to voices | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md), [tts/pipeline.md](tts/pipeline.md), [tts/provider-boundary.md](tts/provider-boundary.md) |
 | Running or changing TTS quality gates | [tts/quality-gates.md](tts/quality-gates.md) |
 | Sizing the monthly TTS GPU bill | [tts/pipeline.md](tts/pipeline.md#cost) |
 | Scaling the app or debugging claims | [operations/scaling.md](operations/scaling.md) |
@@ -59,6 +59,7 @@ Last verified against the repository: **2026-12-21**.
 | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`, `deployment/mocks/*`; implemented in code (exact/perceptual/OCR/local-feature image matching implemented; TTS open; OCR/OpenCV.js runtime and local-feature limits noted) |
 | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md) | `tts/base-voices/manifest.json`; `voice-service/src/voices.ts` (placeholder role mapping to Libra base ids, msedge adapter); `src/voice/types/audio.types.ts` (accepted `Script` and `TalkData`, per-turn delivery); no reporter role or voice field |
 | [tts/pipeline.md](tts/pipeline.md) | `tts/pipeline/libra_base_voices.py`, `tts/pipeline/openvoice_runner.py`; measured run 2026-12-15 |
+| [tts/provider-boundary.md](tts/provider-boundary.md) | Proposed design, no code yet: interface shapes, ownership and provider-switch rules |
 | [tts/quality-gates.md](tts/quality-gates.md) | `tts/quality/check_clip.py`, `tts/quality/gate/config.json`, `tts/quality/gate/validation.json`, `tts/quality/libra_terminal_gate.py`, `tts/base-voices/terminal-gate.json` |
 | [operations/scaling.md](operations/scaling.md) | `src/infrastructure/lease/claim-lease.ts`, `src/channel/pipeline-worker.service.ts`, `src/channel/queue.service.ts`, `src/channel/slot-filler.service.ts`, `src/story/story-cleanup.service.ts`, `src/story/story.constants.ts`, `src/content/rss-collector.service.ts`, `src/content/link-snapshot.service.ts` |
 | [operations/roadmap.md](operations/roadmap.md) | Controllers, `src/main.ts`, `voice-service`, `.env.example`, `deployment/`, CI |

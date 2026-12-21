@@ -1,6 +1,6 @@
 # TTS pipeline
 
-Last verified: **2026-12-20**. Status: **locked**.
+Last verified: **2026-12-21**. Status: **locked**. The proposed provider boundary and implementation order are in [provider-boundary.md](provider-boundary.md); no code has changed.
 
 **MVP scope — 2026-12-20: the field reporter was removed from the MVP code in the script contract v2 rework.** The locked pipeline's MVP derived voices are guest/caller only.
 
