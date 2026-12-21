@@ -165,6 +165,36 @@ recipe. No speaker name, story id, channel id or script document crosses this
 boundary. `voice-service` does the casting and keeps the existing `VoiceCaster`
 behaviour; only the chosen voice and its recipe travel onward.
 
+## Where the cast mapping is decided
+
+Casting is data owned by `voice-service`, not by a provider adapter or the app.
+[cast.md](cast.md) sets the policy: fixed host voices, host lines directly from
+Libra, derived voices from a source performance plus another base voice as the
+target reference, and the rotating caller pool.
+
+The concrete mapping is an immutable voice catalogue, proposed at
+`voice-service/catalog/voice-catalog.json` and loaded by
+`voice-service/src/voice-catalog.ts`. The offline derived-manifest build will
+generate and commit it. It has two different things:
+
+- `hostVoices` (speaker name -> `VoiceId`) and `callerPool` (ordered `VoiceId[]`)
+  say **who is allowed to speak** and who rotates;
+- `voices[].recipe` says **how that voice sounds**: the `RenderVoice` above.
+  For a derived voice that is the full combination — `performer` (the base
+  voice acting the line), `target` and the hashed `reference` clip OpenVoice
+  copies, `fxChain`, and `tau`. For a host it is just `{ kind: "direct",
+  performer }`.
+
+Each approved combination gets its own `VoiceId` (for example a caller voice
+id), and only that id is returned to the app. It is an opaque name there. Change
+a combination by changing the catalogue entry for that id, re-running the
+gates and listening; do not change a renderer. A model/provider switch reads the
+same catalogue, but a new engine needs its own approved recipes for those ids.
+
+This catalogue does not exist yet. Today `voice-service/src/voices.ts` hard-codes
+the placeholder `SPEAKER_VOICE_MAP` and four-entry `CALLER_VOICE_POOL`. The locked
+24-id derived manifest is the next build; it is not the placeholder pool.
+
 ## One batch, one job
 
 One script is one `SpeechRenderJob`, not one job per turn. That keeps model load

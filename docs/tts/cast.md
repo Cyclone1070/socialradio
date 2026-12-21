@@ -1,6 +1,6 @@
 # Cast and derived voices
 
-Last verified: **2026-12-20**. Status: **locked** (engine and cast rules); the
+Last verified: **2026-12-21**. Status: **locked** (engine and cast rules); the
 current `voice-service` role mapping uses Libra base voice ids but is still
 synthesized by the `msedge` placeholder engine.
 
@@ -43,7 +43,7 @@ Rules:
 - **Field reporter — removed from the MVP code on 2026-12-20.** No reporter voice ID, pool, channel column or continuity path exists. Caller voices rotate per request and the used caller voice ids are returned to the app.
 - **Host-adjacent roles** (newsreader stand-in, announcer) can also come from the pool, but never replace Nina, Sam, or Bob on their fixed roles.
 
-The locked derived manifest does not exist yet; building it is the next step in [pipeline.md](pipeline.md). The current placeholder pools below are not that manifest.
+The locked derived manifest does not exist yet; building it is the next step in [pipeline.md](pipeline.md). Its proposed shape, ID-to-recipe mapping and owner are in [provider-boundary.md](provider-boundary.md#where-the-cast-mapping-is-decided). The current placeholder pools below are not that manifest.
 
 ## Current placeholder mapping (Libra base ids, msedge engine)
 
