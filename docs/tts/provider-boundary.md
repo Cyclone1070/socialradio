@@ -187,13 +187,27 @@ host voices, host lines directly from Libra, derived voices from a source
 performance plus another base voice as the target reference, and the rotating
 caller pool.
 
-Since the app and voice-service are separate npm packages, the existing
-cross-package contract test (`src/voice/voice.contract.spec.ts`, which already
-compares the delivery and tag vocabularies) must also compare the catalogue's
-`assignments` keys with the script-owned speaker set. Every script speaker must
-have exactly one assignment; an unknown or missing speaker is an error. There is
-no `DEFAULT_VOICE` fallback. The assignment is a binding, not a second list of
-allowed speakers.
+This boundary is enforced, not left to memory. The script slice is the one
+source for speaker IDs and cast rules. The proposed contract arrangement is:
+
+1. Put the speaker vocabulary and its slot-kind cast membership behind one
+   script-owned contract export, and have the validator and prompts read it.
+2. Generate a small voice-service contract file from that export in
+   `npm run gate`. The catalogue's `assignments` are typed
+   `Record<SpeakerId, VoiceAssignment>`; the generator check and the catalogue
+   loader require exact equality — every speaker has exactly one assignment,
+   no unknown assignment. Missing is a startup/compile error, not a fallback.
+3. Extend `src/voice/voice.contract.spec.ts` (which already compares the delivery
+   and tag vocabularies) to post every allowed cast shape and an unknown speaker.
+   The mapping must be total and an unknown speaker must be refused; there is no
+   `DEFAULT_VOICE` fallback.
+
+A new or renamed speaker therefore changes the script-owned contract first, and
+`npm run gate` fails until the voice mapping catches up. If the check is absent,
+current `voice-service/src/voices.ts` shows the risk: it contains `Station`,
+special-cases `Caller`, and sends an unknown speaker to Sam. The contract is a
+binding, not a second list of allowed speakers, and drift is not accepted as a
+limitation.
 
 The concrete mapping is an immutable voice catalogue, proposed at
 `voice-service/catalog/voice-catalog.json` and loaded by
