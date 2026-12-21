@@ -18,12 +18,24 @@ const logger = pino({
 
 const catalog = loadVoiceCatalog();
 const renderer = createSpeechRendererFromEnv(process.env);
-// One caster for the process so caller voices rotate across requests.
+const voiceServiceToken = process.env.VOICE_SERVICE_TOKEN?.trim();
+if (!voiceServiceToken) {
+  throw new Error('VOICE_SERVICE_TOKEN is required');
+}
+// Stateless catalogue resolver. Channel rotation is read/persisted by the app.
 const caster = createVoiceCaster(catalog);
 
 createApp(
-  (script) => synthesizeTrack(script, renderer, { catalog, caster, logger }),
+  (script, context) =>
+    synthesizeTrack(script, renderer, {
+      catalog,
+      caster,
+      logger,
+      rotationHints: context.rotationHints,
+      deadlineAtEpochMs: context.deadlineAtEpochMs,
+    }),
   logger,
+  voiceServiceToken,
 ).listen(port, () => {
   logger.info({ port, renderer: renderer.id }, 'voice-service listening');
 });

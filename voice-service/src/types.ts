@@ -64,10 +64,13 @@ export type Script = {
 };
 
 /** What the service answers: the finished audio and how long it really is. */
+import type { VoiceCast } from './speech-renderer';
+
 export type Track = {
   audio: Buffer;
   seconds: number;
-  callerVoiceIds?: string[];
+  /** Speaker-keyed cast for this exact render, including its catalogue version. */
+  voiceCast: VoiceCast;
 };
 
 /** The script had nothing a voice could say. Not an outage: the caller sent it. */

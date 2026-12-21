@@ -1,4 +1,5 @@
 import express from 'express';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import pino from 'pino';
 import pinoHttp from 'pino-http';
 import { z } from 'zod';
@@ -9,6 +10,8 @@ import {
   TURN_STYLES,
   Track,
 } from './types';
+import type { VoiceRotationHint } from './speech-renderer';
+import { SpeechRenderError } from './speech-renderer';
 
 const deliverySchema = z
   .object({
@@ -35,57 +38,121 @@ const scriptSchema = z
   })
   .strict();
 
+const rotationHintSchema = z
+  .object({
+    speaker: z.string().min(1),
+    afterVoiceId: z.string().min(1).nullable(),
+    afterVoiceCatalogVersion: z.string().min(1).nullable(),
+  })
+  .strict()
+  .refine(
+    (hint) =>
+      (hint.afterVoiceId === null) === (hint.afterVoiceCatalogVersion === null),
+    'a rotation hint needs both predecessor fields or neither',
+  );
+
+const synthesisRequestSchema = z
+  .object({
+    script: scriptSchema,
+    channelId: z.string().min(1),
+    rotationHints: z.array(rotationHintSchema).max(32),
+    deadlineAtEpochMs: z.number().int().positive(),
+  })
+  .strict();
+
+export interface SynthesizeRequestContext {
+  channelId: string;
+  rotationHints: VoiceRotationHint[];
+  deadlineAtEpochMs: number;
+}
+
 /**
- * HTTP surface of the voice service: one endpoint, the script in and the audio
- * out. Every turn carries the writer's delivery (style and optional pace);
- * voice, language and seed are chosen here. The length travels in a header
- * because the caller stores it as the segment's length, and it is measured
- * here, where the audio is produced. Caller voices travel in a header too so
- * the channel can see who rotated in.
+ * HTTP surface of the voice service: one endpoint, the script plus channel
+ * context in and the audio plus typed cast out. The script stays the writer's
+ * strict document; channel and rotation fields live in this envelope.
  */
 export function createApp(
-  synthesize: (script: Script) => Promise<Track>,
+  synthesize: (
+    script: Script,
+    context: SynthesizeRequestContext,
+  ) => Promise<Track>,
   logger: pino.Logger = pino(),
+  token: string = process.env.VOICE_SERVICE_TOKEN ?? '',
 ): express.Express {
+  if (!token.trim()) {
+    throw new Error('VOICE_SERVICE_TOKEN is required');
+  }
+  const expected = createHash('sha256').update(token).digest();
   const app = express();
-  app.use(pinoHttp({ logger }));
-  app.use(express.json({ limit: '2mb' }));
+  app.use(
+    pinoHttp({
+      logger,
+      redact: ['req.headers.authorization'],
+    }),
+  );
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
 
-  app.post('/synthesize', (req, res) => {
-    const parsed = scriptSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'body is not a script' });
-      return;
-    }
+  app.post(
+    '/synthesize',
+    (req, res, next) => {
+      const header = req.headers.authorization ?? '';
+      const actual = createHash('sha256')
+        .update(header.startsWith('Bearer ') ? header.slice(7) : '')
+        .digest();
+      if (!timingSafeEqual(expected, actual)) {
+        res.status(401).json({ error: 'unauthorized' });
+        return;
+      }
+      next();
+    },
+    express.json({ limit: '2mb' }),
+    (req, res) => {
+      const parsed = synthesisRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: 'body is not a voice synthesis request' });
+        return;
+      }
 
-    synthesize(parsed.data)
-      .then((track) => {
-        const headers: Record<string, string | number> = {
-          'content-type': 'audio/mpeg',
-          'content-length': track.audio.length,
-          'x-duration-seconds': String(track.seconds),
-        };
-        if (track.callerVoiceIds && track.callerVoiceIds.length > 0) {
-          headers['x-caller-voice-ids'] = track.callerVoiceIds.join(',');
-        }
-        res.writeHead(200, headers);
-        res.end(track.audio);
-      })
-      .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : String(err);
-        if (err instanceof NothingToSpeakError) {
-          res.status(400).json({ error: message });
-          return;
-        }
-        // The engine failed, which is this service's problem, not the caller's.
-        logger.error({ err: message }, 'synthesis failed');
-        res.status(500).json({ error: message });
-      });
-  });
+      const context: SynthesizeRequestContext = {
+        channelId: parsed.data.channelId,
+        rotationHints: parsed.data.rotationHints,
+        deadlineAtEpochMs: parsed.data.deadlineAtEpochMs,
+      };
+      synthesize(parsed.data.script, context)
+        .then((track) => {
+          const headers: Record<string, string | number> = {
+            'content-type': 'audio/mpeg',
+            'content-length': track.audio.length,
+            'x-duration-seconds': String(track.seconds),
+            'x-voice-cast': JSON.stringify(track.voiceCast),
+          };
+          res.writeHead(200, headers);
+          res.end(track.audio);
+        })
+        .catch((err: unknown) => {
+          const message = err instanceof Error ? err.message : String(err);
+          if (err instanceof NothingToSpeakError) {
+            res.status(400).json({ error: message });
+            return;
+          }
+          if (err instanceof SpeechRenderError && /deadline/i.test(message)) {
+            res.status(504).json({
+              error: 'speech render deadline exceeded',
+              code: 'render_deadline_exceeded',
+            });
+            return;
+          }
+          // The engine failed, which is this service's problem, not the caller's.
+          logger.error({ err: message }, 'synthesis failed');
+          res.status(500).json({ error: message });
+        });
+    },
+  );
 
   return app;
 }

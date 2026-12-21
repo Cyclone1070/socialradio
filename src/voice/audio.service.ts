@@ -1,55 +1,102 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { z } from 'zod';
 import { StorageService } from '../infrastructure/storage/storage.service';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { VoiceContract } from './voice.contract';
 import { Script } from '../script/types/script.types';
-import { TalkData, VoiceSynthesisRequest } from './types/audio.types';
+import {
+  TalkData,
+  VoiceCast,
+  VoiceSynthesisContext,
+  VoiceSynthesisRequest,
+} from './types/audio.types';
 
-/** Comma-separated caller voice ids, or empty when the service sent none. */
-function callerVoiceIdsFrom(response: Response): string[] {
-  const header = response.headers.get('x-caller-voice-ids');
-  if (!header) return [];
-  return header
-    .split(',')
-    .map((id) => id.trim())
-    .filter((id) => id.length > 0);
+const voiceCastSchema = z
+  .object({
+    voiceCatalogVersion: z.string().min(1),
+    assignments: z.array(
+      z
+        .object({
+          speaker: z.string().min(1),
+          voiceId: z.string().min(1),
+          rotating: z.boolean(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+function parseVoiceCast(response: Response): VoiceCast {
+  const header = response.headers.get('x-voice-cast');
+  if (!header) throw new Error('voice service did not return a voice cast');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(header) as unknown;
+  } catch {
+    throw new Error('voice service returned an unreadable voice cast');
+  }
+  const result = voiceCastSchema.safeParse(parsed);
+  if (!result.success) {
+    throw new Error(
+      `voice service returned an invalid voice cast: ${result.error.message}`,
+    );
+  }
+  return result.data;
 }
 
 /**
- * The app's side of the voice boundary: send the script, store the audio that comes
- * back, keep the length the service measured for it.
- *
- * Nothing here knows about voices, formats, concatenation or bitrates - all of that
- * is the service's business. Swapping speech engines means pointing
- * VOICE_SERVICE_URL at a different service, with no change to this file or to any
- * caller. The writer's delivery on each turn travels with the script; the
- * voice service adds the voice, language and seed it owns.
+ * The app's side of the voice boundary: send the script plus its channel and
+ * rotation context, store the audio that comes back, and keep the cast report.
+ * Voice definitions, voice choice, seeding and audio assembly stay inside the
+ * voice service; this slice carries the channel-owned rotation state verbatim.
  */
 @Injectable()
 export class AudioService implements VoiceContract {
   private readonly logger = createServiceLogger(AudioService.name);
+  private readonly voiceServiceToken: string;
 
   constructor(
     private readonly configService: ConfigService,
     private readonly storageService: StorageService,
-  ) {}
+  ) {
+    this.voiceServiceToken = (
+      this.configService.get<string>('VOICE_SERVICE_TOKEN') ?? ''
+    ).trim();
+    if (!this.voiceServiceToken) {
+      throw new Error('VOICE_SERVICE_TOKEN is required');
+    }
+  }
 
   async synthesizeScript(
     script: Script,
     outputPath: string,
+    context: VoiceSynthesisContext,
   ): Promise<TalkData> {
     const baseUrl = this.configService.get<string>('VOICE_SERVICE_URL');
     if (!baseUrl) {
       throw new Error('VOICE_SERVICE_URL is not configured');
     }
+    const remainingMs = context.deadlineAtEpochMs - Date.now();
+    if (remainingMs <= 0) {
+      throw new Error('voice synthesis deadline has already passed');
+    }
 
     const startMs = Date.now();
-    const body: VoiceSynthesisRequest = script;
+    const body: VoiceSynthesisRequest = {
+      script,
+      channelId: context.channelId,
+      rotationHints: context.rotationHints,
+      deadlineAtEpochMs: context.deadlineAtEpochMs,
+    };
     const response = await fetch(`${baseUrl}/synthesize`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${this.voiceServiceToken}`,
+      },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(remainingMs),
     });
 
     if (!response.ok) {
@@ -68,8 +115,7 @@ export class AudioService implements VoiceContract {
       );
     }
 
-    const callerVoiceIds = callerVoiceIdsFrom(response);
-
+    const voiceCast = parseVoiceCast(response);
     const audio = Buffer.from(await response.arrayBuffer());
     await this.storageService.write({ key: outputPath, content: audio });
 
@@ -79,6 +125,7 @@ export class AudioService implements VoiceContract {
         turns: script.turns.length,
         bytes: audio.length,
         durationSeconds,
+        voiceCatalogVersion: voiceCast.voiceCatalogVersion,
         outKey: outputPath,
         ms: Date.now() - startMs,
       },
@@ -89,7 +136,7 @@ export class AudioService implements VoiceContract {
       filePath: outputPath,
       durationSeconds,
       storyIds: script.storyIds,
-      ...(callerVoiceIds.length > 0 ? { callerVoiceIds } : {}),
+      voiceCast,
     };
   }
 }

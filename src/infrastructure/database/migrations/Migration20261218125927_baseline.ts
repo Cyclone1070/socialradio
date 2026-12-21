@@ -256,5 +256,33 @@ export class Migration20261218125927_baseline extends Migration {
     this.addSql(
       `alter table "story_item" add constraint "story_item_story_id_foreign" foreign key ("story_id") references "story" ("id") on update cascade on delete cascade;`,
     );
+
+    this.addSql(
+      `create table "segment_voice_cast" ("id" uuid not null default gen_random_uuid(), "segment_id" uuid not null, "speaker" varchar(255) not null, "voice_id" varchar(255) not null, "voice_catalog_version" varchar(255) not null, "created_at" timestamptz not null default now(), constraint "segment_voice_cast_pkey" primary key ("id"), constraint segment_voice_cast_speaker_not_empty check (length(trim(speaker)) > 0), constraint segment_voice_cast_voice_id_not_empty check (length(trim(voice_id)) > 0), constraint segment_voice_cast_catalog_version_not_empty check (length(trim(voice_catalog_version)) > 0));`,
+    );
+
+    this.addSql(
+      `create index "segment_voice_cast_segment_id_index" on "segment_voice_cast" ("segment_id");`,
+    );
+
+    this.addSql(
+      `alter table "segment_voice_cast" add constraint "segment_voice_cast_segment_id_speaker_unique" unique ("segment_id", "speaker");`,
+    );
+
+    this.addSql(
+      `create table "channel_voice_rotation" ("id" uuid not null default gen_random_uuid(), "channel_id" uuid not null, "speaker" varchar(255) not null, "last_voice_id" varchar(255) not null, "voice_catalog_version" varchar(255) not null, "updated_at" timestamptz not null default now(), constraint "channel_voice_rotation_pkey" primary key ("id"), constraint channel_voice_rotation_speaker_not_empty check (length(trim(speaker)) > 0), constraint channel_voice_rotation_last_voice_not_empty check (length(trim(last_voice_id)) > 0), constraint channel_voice_rotation_catalog_version_not_empty check (length(trim(voice_catalog_version)) > 0));`,
+    );
+
+    this.addSql(
+      `alter table "channel_voice_rotation" add constraint "channel_voice_rotation_channel_id_speaker_unique" unique ("channel_id", "speaker");`,
+    );
+
+    this.addSql(
+      `alter table "segment_voice_cast" add constraint "segment_voice_cast_segment_id_foreign" foreign key ("segment_id") references "segment" ("id") on update cascade on delete cascade;`,
+    );
+
+    this.addSql(
+      `alter table "channel_voice_rotation" add constraint "channel_voice_rotation_channel_id_foreign" foreign key ("channel_id") references "channel" ("id") on update cascade on delete cascade;`,
+    );
   }
 }

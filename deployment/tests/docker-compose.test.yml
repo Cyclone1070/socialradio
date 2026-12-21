@@ -17,9 +17,13 @@ services:
   voice-mock:
     image: node:24-alpine
     command: ["node", "/mocks/voice-server.mts"]
+    environment:
+      VOICE_SERVICE_TOKEN: tier1-voice-service-token
+      VOICE_CATALOG_DIR: /catalog
     volumes:
       - ../mocks:/mocks:ro
       - ../../voice-service/fixtures:/fixtures:ro
+      - ../../voice-service/catalog:/catalog:ro
 
   # The real browserless image is a large pull and Tier 1 never renders a page,
   # so it is stubbed out: the app's depends_on is satisfied without downloading it.

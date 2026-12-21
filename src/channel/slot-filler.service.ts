@@ -7,10 +7,12 @@ import { LineupService } from './lineup.service';
 import type { LineupSlotDto } from './dto/lineup-response.dto';
 import type { BlockSegmentSpec } from './queue.service';
 import { Channel } from './entities/channel.entity';
+import { ChannelVoiceRotation } from './entities/channel-voice-rotation.entity';
 import { Segment } from './entities/segment.entity';
 import type { TalkSegment } from './entities/segment.entity';
 import {
   ChannelSchema,
+  ChannelVoiceRotationSchema,
   SegmentSchema,
 } from '../infrastructure/database/schemas/channel.schema';
 import { StoryContract } from '../story/story.contract';
@@ -23,6 +25,8 @@ import type {
 } from '../script/types/script.types';
 import type { StoredScript } from '../script/script-document';
 import { VoiceContract } from '../voice/voice.contract';
+import type { VoiceRotationHint } from '../voice/types/audio.types';
+import { voiceRenderDeadlineAt } from '../voice/render-deadline';
 import { ContentContract } from '../content/content.contract';
 import type { SourceRef } from '../content/types/source.types';
 import { buildDirective, continuityFor } from './continuity';
@@ -78,6 +82,8 @@ export class SlotFillerService {
     private readonly channelRepo: EntityRepository<Channel>,
     @InjectRepository(SegmentSchema)
     private readonly segmentRepo: EntityRepository<Segment>,
+    @InjectRepository(ChannelVoiceRotationSchema)
+    private readonly rotationRepo: EntityRepository<ChannelVoiceRotation>,
   ) {}
 
   async fillBlock(
@@ -101,6 +107,14 @@ export class SlotFillerService {
     const rejectedStoryIds = new Set<string>();
     let rejections = 0;
     let stopReason: SlotFillStopReason = 'max-talk-slots';
+    const rotationHints = new Map<string, VoiceRotationHint>();
+    for (const row of await this.rotationRepo.find({ channelId })) {
+      rotationHints.set(row.speaker, {
+        speaker: row.speaker,
+        afterVoiceId: row.lastVoiceId,
+        afterVoiceCatalogVersion: row.voiceCatalogVersion,
+      });
+    }
 
     const releaseAllHolds = async (
       extraIds: readonly string[],
@@ -286,11 +300,18 @@ export class SlotFillerService {
 
       const scriptDocument = encodeScript(scriptObj);
       const filePath = `audio/talk-${randomUUID()}.mp3`;
+      const hintsUsed = [...rotationHints.values()];
+      const deadlineAtEpochMs = voiceRenderDeadlineAt(slot.durationSeconds);
       let voiceTrack;
       try {
         voiceTrack = await this.voiceContract.synthesizeScript(
           scriptObj,
           filePath,
+          {
+            channelId,
+            rotationHints: hintsUsed,
+            deadlineAtEpochMs,
+          },
         );
       } catch (err) {
         this.logger.warn(
@@ -303,6 +324,15 @@ export class SlotFillerService {
         );
         await releaseAllHolds(pickedIds);
         return { specs: [], stopReason: 'failed' };
+      }
+
+      for (const assignment of voiceTrack.voiceCast.assignments) {
+        if (!assignment.rotating) continue;
+        rotationHints.set(assignment.speaker, {
+          speaker: assignment.speaker,
+          afterVoiceId: assignment.voiceId,
+          afterVoiceCatalogVersion: voiceTrack.voiceCast.voiceCatalogVersion,
+        });
       }
 
       if (lease.shouldStop) {
@@ -319,6 +349,8 @@ export class SlotFillerService {
         audioUrl: voiceTrack.filePath,
         durationSeconds: voiceTrack.durationSeconds,
         script: scriptDocument,
+        voiceCast: voiceTrack.voiceCast,
+        rotationHints: hintsUsed,
       };
       specs.push(spec);
       blockStoryIds.push(...pickedIds);

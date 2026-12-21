@@ -10,18 +10,28 @@ worker. It does not change the locked pipeline or the approval rules in
 
 ## Decision
 
-The app-facing boundary stays where it is: `src/voice` calls `voice-service`
-with an accepted `Script`, and gets audio, measured duration and optional
-`callerVoiceIds`. The app never sees a model, seed, sample rate, voice recipe
-or GPU URL.
+The app-facing boundary stays at `src/voice`: it calls `voice-service` with a
+typed envelope containing the accepted `Script`, `channelId`, the committed
+rotation hints and an absolute deadline, and gets audio, measured duration and a
+speaker-keyed `voiceCast` (with its catalogue version). The app never sees a
+model, seed, sample rate, voice recipe or GPU URL.
 
-`voice-service` owns **voice direction**:
+`voice-service` owns the immutable catalogue and **stateless voice resolution**:
 
-- load the immutable catalogue and bind every script-owned speaker to a voice;
-- maintain caller rotation, choose the deterministic seed and build one job;
+- load the immutable catalogue and resolve every script-owned speaker from the
+  app-supplied predecessor hint (no mutable process cursor);
+- choose the deterministic seed, build the job and split it into turn-boundary
+  chunks when necessary;
 - send that job through the `SpeechRenderer` port;
 - validate every returned clip, reorder by `turnId`, concatenate, encode the
   app MP3 and measure its duration.
+
+The app's channel slice owns **durable rotation state**. It reads
+`ChannelVoiceRotation` before synthesis, puts the predecessor hint in the
+envelope, carries the returned cast in `BlockSegmentSpec`, and writes
+`SegmentVoiceCast` plus the new rotation inside the existing
+`QueueService.appendBlock` transaction. A failed render or rejected block writes
+no cast and does not advance rotation.
 
 The worker owns **computation only**: Libra-TTS synthesis, terminal repair,
 OpenVoice V2 conversion for derived voices, the stable FX chain, resampling and
@@ -29,7 +39,8 @@ canonical per-turn WAV output. It receives a fully resolved job: no speaker
 name, channel, story, script or app credential crosses the boundary.
 
 ```text
-channel -> VoiceContract -> POST /synthesize -> voice-service
+channel -> VoiceContract (channel rotation hint + deadline)
+                                         -> POST /synthesize -> voice-service
                                                 |
                                       cast + build SpeechRenderJob + log
                                                 |
@@ -42,7 +53,10 @@ channel -> VoiceContract -> POST /synthesize -> voice-service
                                                        -> OpenVoice -> FX
                                                        -> canonical 24 kHz WAV
                                                 |
-                                  validate -> concat -> MP3 -> measure -> commit
+                                  validate -> concat -> MP3 -> measure
+                                                |
+                                  QueueService.appendBlock (one DB transaction)
+                                  writes talk segment + SegmentVoiceCast + rotation
 ```
 
 ## Contracts
@@ -70,13 +84,15 @@ into one immutable job:
 `voice-service/src/synthesizer.ts` (`synthesizeTrack`) logs a job summary
 (job id, catalogue version and turn counts) at info, the text-bearing job only
 at debug, then calls the selected renderer. On success it logs the measured
-audio seconds, bytes, milliseconds and caller ids; the worker separately logs
+audio seconds, bytes, milliseconds and catalogue version; the worker separately logs
 one machine-readable `render_timing` line per render. It does not log audio
 text at info. `validateSpeechRenderResult` checks the returned `jobId` and
 `rendererId`, requires exactly one clip per turn with no extra or duplicate
 ids, validates every WAV as canonical 24 kHz mono PCM16 and requires positive
 total samples. Clips are reordered by job order and their PCM is concatenated
-before the MP3 encode.
+before the MP3 encode. Large jobs are split at turn boundaries with deterministic
+chunk job ids (same turn ids and seeds); each chunk is retried and validated on
+its own.
 
 The Python mirror is `tts/renderer/contract.py` (Pydantic, camelCase aliases,
 `extra="forbid"`, the same enums and constraints). The shared
@@ -108,14 +124,20 @@ assignment keys to equal that list, requires every allowed speaker to cast and
 requires unknown/retired speakers to throw. There is no `DEFAULT_VOICE` or
 string fallback.
 
-`voice-service/src/voices.ts` (`createVoiceCaster`) resolves casting before the
-job is sent and **reserves** the caller slot synchronously. Overlapping
-requests therefore get distinct caller voices instead of both reading the
-same cursor. `casting.commit()` keeps the reservation after validation, MP3
-encode and measurement succeed; `casting.abort()` releases it on failure when
-no later request committed past it. The cursor is an in-process round-robin
-cursor; it is not persisted across a `voice-service` restart, and no
-`last_used_episode` column exists.
+`voice-service/src/voices.ts` (`VoiceCaster`) is stateless: `cast(turns, hints)`
+resolves each speaker, starts a rotating pool at the next id after the supplied
+predecessor (at the pool head when no predecessor exists), and returns every
+speaker's voice plus a `rotating` flag and the catalogue version.
+
+`src/channel/entities/channel-voice-rotation.entity.ts` owns the durable
+per-channel predecessor (`lastVoiceId` + `voiceCatalogVersion`), and
+`segment-voice-cast.entity.ts` owns the immutable per-segment speaker → voice
+evidence. `SlotFillerService` reads the committed hint and passes the previous
+slot's returned cast as the next slot's hint within one block.
+`QueueService.validateTalkBlock` verifies the optimistic chain under the
+existing channel row lock, and `recordVoiceCasting` writes the cast rows and
+advances the cursor in the same transaction as the talk segments. A stale hint
+rejects the whole block without writing segments, cast or rotation.
 
 The reference provenance and hashes are in `tts/derived/manifest.json` and
 `tts/derived/reference-generation.json`. The eight target clips in
@@ -131,12 +153,18 @@ writes the catalogue.
 `voice-service/src/providers/http-libra-openvoice.renderer.ts`
 (`HttpLibraOpenVoiceRenderer`, id `libra-openvoice-v2`) owns the transport. It
 posts the JSON job to `<VOICE_RENDERER_URL>/v1/render` with
-`Authorization: Bearer <VOICE_RENDERER_TOKEN>` and an
-`AbortSignal.timeout(VOICE_RENDERER_TIMEOUT_MS)` (default 180000 ms).
-Network/timeout failures and 429/5xx responses are retryable
-`SpeechRenderError`s; 4xx and malformed responses are not. The orchestrator
-makes at most two attempts (one retry, no sleep) with the identical job. The
-timeout is per HTTP attempt, not a whole-job budget.
+`Authorization: Bearer <VOICE_RENDERER_TOKEN>`. If the job has an absolute
+deadline the transport guard is set slightly after it, so the worker returns
+its explicit 504 first; `VOICE_RENDERER_TIMEOUT_MS` (default 180000 ms) is the
+fallback for jobs without one. Only 429, 5xx except 504, and connect-time
+refusal errors are retryable; timeouts, malformed responses and 4xx are not.
+Retries use capped exponential backoff with jitter and honour `Retry-After`.
+The orchestrator makes at most two attempts for the identical immutable job.
+
+`AudioService` sends `VOICE_SERVICE_TOKEN` as a bearer credential, and
+`createApp` rejects a missing/wrong token with 401 before JSON parsing. Both
+sides fail at startup when the token is absent. pino redacts the authorization
+header. `/health` is the only unauthenticated route and carries only liveness.
 
 The worker serialises engine calls and caches completed result clips in a
 bounded in-process LRU (8 entries, 64 MiB), keyed by a SHA-256 of the whole
@@ -159,7 +187,11 @@ stale reference raises `VoiceAssetError` and returns a sanitised, non-retryable
 409 rather than a caller-fault 400. `tts/renderer/engine.py` runs a whole job
 in the thread pool under a render lock. It resolves and verifies every
 derived turn's reference **before** the first model call, and its reference
-cache is keyed by `(id, sha256)`, not id alone.
+cache is keyed by `(id, sha256)`, not id alone. The job's optional
+`deadlineAtEpochMs` is checked before every turn; expiry returns an explicit
+504 `render_deadline_exceeded`. `synthesizeTrack` splits long scripts at turn
+boundaries and feeds every chunk the same absolute deadline; each chunk is a
+separate idempotent job.
 
 Direct turns use Libra, terminal repair/fade and canonical WAV. Derived turns
 additionally load the hash-checked reference from
@@ -203,20 +235,22 @@ selects exactly one adapter at boot:
 
 The old per-turn request type and `SPEAKER_VOICE_MAP`/`CALLER_VOICE_POOL` are
 gone. `voice-service/src/server.ts` creates the single configured renderer and
-one shared `VoiceCaster` at boot. `src/architecture.spec.ts` keeps model SDK
+a stateless `VoiceCaster` at boot; it stores no rotation. The app requires
+`VOICE_SERVICE_TOKEN` at startup.
+`src/architecture.spec.ts` keeps model SDK
 imports inside `voice-service/src/providers/` (the placeholder alone imports
 `msedge-tts`; production code cannot).
 
-A failed render never returns a partial track and aborts its caller
-reservation. The worker holds no database, storage, app or script credentials.
+A failed render never returns a partial track or a usable cast; no DB rotation
+row is written. The worker holds no database, storage, app or script credentials.
 Its only inputs are the authenticated job, its deployed voice assets, the
 shared HF cache and the token.
 
 ## Verification (2026-12-21)
 
-- Root `npm run gate`: 127 suites / 1,249 tests plus CLI 7 suites / 43 tests.
-- `cd voice-service && npm run gate`: 11 suites / 89 tests including lint and
-  `tsc --noEmit`. Python renderer tests (CPU fakes only): 28 passed, now in CI
+- Root `npm run gate`: 128 suites / 1,257 tests plus CLI 7 suites / 43 tests.
+- `cd voice-service && npm run gate`: 11 suites / 94 tests including lint and
+  `tsc --noEmit`. Python renderer tests (CPU fakes only): 30 passed, now in CI
   via `.github/workflows/ci.yml` and `tts/renderer/requirements-test.txt`.
 - Tier 1 Docker: all 9 suites passed after the compose and voice-service image
   changes. It still replays the deterministic voice mock, not the live worker.
@@ -224,11 +258,9 @@ shared HF cache and the token.
   authenticated schema-invalid job returned 400 before model execution.
 - Eight live reference clips rendered through the deployed worker, 10.00-16.64 s
   each, and passed the approved terminal-frame check.
-- One live end-to-end script with two hosts, one derived caller and Bob produced a
-  13.728 s MP3 in 74.093 s, returned `callerVoiceIds: ["caller-sofia-phone-a"]`,
-  and exercised direct Libra, derived OpenVoice, FX, MP3 encode and measurement.
-  This included the first cold start after deployment and is not a throughput
-  measurement.
+- The earlier live end-to-end script (before the rotation-state release) produced
+  a 13.728 s MP3 in 74.093 s through direct Libra, derived OpenVoice, FX and MP3
+  encode. Its old `x-caller-voice-ids` response is superseded by `voiceCast`.
 - The listening gate has not been signed off for the 24 new derived voices, and
   the structural-v1 / echo-comb gates have not been re-run on the new clips.
   These are pre-screens, not a substitute for listening; see
@@ -249,16 +281,20 @@ steps.
 
 - One active renderer for all voices; no failover, routing, AB mixing or
   per-voice provider mixing.
-- `voice-service` still has no auth middleware. Compose now publishes port
-  3002 only on `127.0.0.1`; the service is intended to be reachable only from
-  the app network. A shared-secret edge would be needed if that network is not
-  trusted.
-- The 180 s default client timeout is per attempt while the worker timeout is
-  900 s, so a very long slot (a 7200 s slot can exceed the worker budget) can
-  still fail. Segmenting long scripts or a coherent end-to-end deadline is a
-  remaining product design decision.
+- `voice-service` requires a shared `VOICE_SERVICE_TOKEN` on `/synthesize`;
+  compose additionally publishes port 3002 only on `127.0.0.1`. This is a
+  single-host service credential; move to workload identity/mTLS if it leaves
+  that boundary.
+- `VoiceContract` passes an absolute deadline derived from the slot length
+  (`voiceRenderDeadlineAt`: 120 s base + 0.75 s per audio second), large
+  scripts split at turn boundaries, and the worker checks the deadline before
+  every turn. The worker remains capped at 900 s; an extremely long single turn
+  can still overrun it.
 - No streaming and no per-turn HTTP job. One script is one render job.
-- Caller rotation is in-process; a process restart resets the cursor.
+- Caller rotation is durable in Postgres per channel; older caller-voice
+  history was never persisted, so existing channels start from the pool head.
+- The render cache (8 entries / 64 MiB) is in-process only; a transient retry
+  after the worker container is lost still recomputes.
 - The worker is single-container with model calls serialized by the GPU
   container; it is not a high-concurrency service.
 - Voice ids, reference clips, FX chains and the locked gates are data or

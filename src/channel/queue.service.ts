@@ -4,6 +4,8 @@ import { InjectRepository } from '@mikro-orm/nestjs';
 import { LockMode, RequestContext } from '@mikro-orm/core';
 import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
 import { Channel } from './entities/channel.entity';
+import { ChannelVoiceRotation } from './entities/channel-voice-rotation.entity';
+import { SegmentVoiceCast } from './entities/segment-voice-cast.entity';
 import { Slot, type SlotKind } from './entities/slot.entity';
 import {
   Segment,
@@ -14,9 +16,11 @@ import {
 } from './entities/segment.entity';
 import {
   ChannelSchema,
+  ChannelVoiceRotationSchema,
   SegmentSchema,
   SlotSchema,
 } from '../infrastructure/database/schemas/channel.schema';
+import type { VoiceCast, VoiceRotationHint } from '../voice/types/audio.types';
 import { StorySchema } from '../infrastructure/database/schemas/story.schema';
 import { createServiceLogger } from '../infrastructure/logging/logging.module';
 import { MediaContract } from '../media/media.contract';
@@ -66,6 +70,10 @@ export interface BlockSegmentSpec {
   artist?: string;
   /** The accepted conversation document: turns, outline and version. */
   script?: StoredScript;
+  /** Voice-service result: every spoken speaker's voice and catalogue version. */
+  voiceCast?: VoiceCast;
+  /** The committed predecessors this cast was chosen from (rotating speakers). */
+  rotationHints?: VoiceRotationHint[];
 }
 
 function playableSeconds(duration: number | null | undefined): number {
@@ -258,6 +266,7 @@ export class QueueService {
           );
         }
       }
+      await this.recordVoiceCasting(em, channelId, talkSpecs, talkSegments);
 
       const loopOrder = station.loopOrder ? [...station.loopOrder] : [];
       const cursorIndex = loopOrder.indexOf(station.nextSlotPosition);
@@ -342,6 +351,13 @@ export class QueueService {
       }
     }
 
+    const voiceFailure = await this.validateVoiceCasting(
+      em,
+      channelId,
+      talkSpecs,
+    );
+    if (voiceFailure) return voiceFailure;
+
     const storyIds = [...seenStoryIds];
     if (storyIds.length === 0) return null;
     const storyRepo = em.getRepository(StorySchema);
@@ -368,6 +384,126 @@ export class QueueService {
       }
     }
     return null;
+  }
+
+  /**
+   * The block is an optimistic rotation chain: its first cast must start from
+   * the committed per-channel cursor and every later cast must be the successor
+   * of the one before it. Nothing is reserved while the GPU runs; a stale chain
+   * rejects the whole block instead of committing the wrong voice.
+   */
+  private async validateVoiceCasting(
+    em: EntityManager,
+    channelId: string,
+    talkSpecs: BlockSegmentSpec[],
+  ): Promise<string | null> {
+    const rotationRepo = em.getRepository(ChannelVoiceRotationSchema);
+    const rows = await rotationRepo.find({ channelId });
+    const state = new Map(
+      rows.map((row) => [
+        row.speaker,
+        { voiceId: row.lastVoiceId, version: row.voiceCatalogVersion },
+      ]),
+    );
+
+    for (const spec of talkSpecs) {
+      const cast = spec.voiceCast;
+      if (!cast) return 'talk spec is missing its voice cast';
+      const assignmentBySpeaker = new Map<
+        string,
+        (typeof cast.assignments)[number]
+      >();
+      for (const assignment of cast.assignments) {
+        if (assignmentBySpeaker.has(assignment.speaker)) {
+          return `voice cast repeats speaker ${assignment.speaker}`;
+        }
+        assignmentBySpeaker.set(assignment.speaker, assignment);
+      }
+      if (spec.script) {
+        const scriptSpeakers = new Set(
+          spec.script.turns.map((turn) => turn.speaker),
+        );
+        if (
+          scriptSpeakers.size !== assignmentBySpeaker.size ||
+          [...scriptSpeakers].some(
+            (speaker) => !assignmentBySpeaker.has(speaker),
+          )
+        ) {
+          return 'voice cast does not cover the script speakers';
+        }
+      }
+
+      for (const assignment of cast.assignments) {
+        if (!assignment.rotating) continue;
+        const hint = spec.rotationHints?.find(
+          (entry) => entry.speaker === assignment.speaker,
+        );
+        const expected = state.get(assignment.speaker);
+        if (
+          (hint?.afterVoiceId ?? null) !== (expected?.voiceId ?? null) ||
+          (hint?.afterVoiceCatalogVersion ?? null) !==
+            (expected?.version ?? null)
+        ) {
+          return `stale rotation hint for ${assignment.speaker}`;
+        }
+        state.set(assignment.speaker, {
+          voiceId: assignment.voiceId,
+          version: cast.voiceCatalogVersion,
+        });
+      }
+    }
+    return null;
+  }
+
+  /** Write the immutable cast and advance the per-channel rotation with the block. */
+  private async recordVoiceCasting(
+    em: EntityManager,
+    channelId: string,
+    talkSpecs: readonly BlockSegmentSpec[],
+    talkSegments: readonly TalkSegment[],
+  ): Promise<void> {
+    const rotationRepo = em.getRepository(ChannelVoiceRotationSchema);
+    const rows = await rotationRepo.find({ channelId });
+    const bySpeaker = new Map(rows.map((row) => [row.speaker, row] as const));
+    const now = new Date();
+
+    for (let index = 0; index < talkSpecs.length; index += 1) {
+      const cast = talkSpecs[index].voiceCast;
+      const segment = talkSegments[index];
+      if (!cast) continue;
+      for (const assignment of cast.assignments) {
+        em.persist(
+          new SegmentVoiceCast(
+            segment.id,
+            assignment.speaker,
+            assignment.voiceId,
+            cast.voiceCatalogVersion,
+            undefined,
+            now,
+          ),
+        );
+      }
+      for (const assignment of cast.assignments) {
+        if (!assignment.rotating) continue;
+        let row = bySpeaker.get(assignment.speaker);
+        if (!row) {
+          row = new ChannelVoiceRotation(
+            channelId,
+            assignment.speaker,
+            assignment.voiceId,
+            cast.voiceCatalogVersion,
+            undefined,
+            now,
+          );
+          bySpeaker.set(assignment.speaker, row);
+          em.persist(row);
+        } else {
+          row.lastVoiceId = assignment.voiceId;
+          row.voiceCatalogVersion = cast.voiceCatalogVersion;
+          row.updatedAt = now;
+        }
+      }
+    }
   }
 
   private buildSegment(spec: BlockSegmentSpec): Segment {

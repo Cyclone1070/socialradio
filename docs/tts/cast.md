@@ -45,7 +45,7 @@ Rules:
 - **Cross the bases.** Use a source host different from the target base; otherwise conversion is redundant. A caller line can be performed by Nina or Sam and rendered with a different target timbre.
 - **Prefer non-host targets for regular guests.** Sofia, Aliya, Maya, Omar, and Jon are the safe default; using a host base as a guest target risks blurring the fixed Nina/Sam/Bob identities.
 - **Stable FX.** Mic/FX is part of the character, not a per-line random choice. The implemented chains are `telephone-band` and `guest-room` (`SPEECH_FX_CHAINS` in `voice-service/src/speech-renderer.ts`). Hosts are never processed.
-- **Rotation.** The pool has 24 distinct caller IDs before the first repeat (8 targets × 3 source/FX families). `VoiceCaster` reserves a caller slot synchronously during cast, so overlapping requests receive distinct voices; the reservation is kept by `commit()` after the complete track renders, validates, encodes and measures. A failure aborts the reservation (releasing it when no later request has committed past it), so the ordinary failed render does not consume a caller voice. A process restart resets the cursor; no `last_used_episode` is persisted.
+- **Rotation.** The pool has 24 distinct caller IDs before the first repeat (8 targets × 3 source/FX families). Rotation is per channel and durable: `ChannelVoiceRotation` stores the last voice id and catalogue version, while `SegmentVoiceCast` records the speaker-keyed cast of each talk segment. `QueueService.appendBlock` validates the whole block's optimistic cast chain and writes segments, cast evidence and rotation in one transaction. A failed render or stale block writes nothing and consumes no caller voice.
 - **Field reporter — removed from the MVP code on 2026-12-20.** No reporter voice ID, pool, channel column or continuity path exists. Caller voices rotate per request and the used caller voice ids are returned to the app.
 - **Host-adjacent roles** (newsreader stand-in, announcer) can also come from the pool, but never replace Nina, Sam, or Bob on their fixed roles.
 
@@ -71,8 +71,9 @@ Every target gets three families, yielding IDs of the form
 The exact source, target, reference id/hash, FX and `tau: 0.3` are stored per
 profile in the catalogue; the generator input is `tts/derived/manifest.json`.
 `voice-service/src/speech-plan.ts` resolves the profile to the job recipe.
-The caller-facing `callerVoiceIds` returned by `synthesizeTrack` are these
-opaque voice ids, not performer or target ids.
+The typed `voiceCast` returned by `synthesizeTrack` contains these opaque voice
+ids per script speaker (with a `rotating` flag and catalogue version), not
+performer or target ids.
 
 The eight target references are in `tts/derived/references/`. They were
 generated through the live worker from all eight base voices with the same
@@ -86,8 +87,9 @@ listening gate have not yet been run on the new derived pool.
 contract test in `src/voice/voice.contract.spec.ts` asserts that the catalog's
 assignment keys equal that list, that every allowed speaker casts, and that
 unknown/retired speakers throw. There is no default voice or silent fallback.
-`voice-service/src/voices.ts` now owns casting and text cleaning (`VoiceCaster`,
-`createVoiceCaster`, `cleanSpokenText`, `stripVocalTags`); the old
+`voice-service/src/voices.ts` owns stateless casting and text cleaning (`VoiceCaster`,
+`createVoiceCaster`, `cleanSpokenText`, `stripVocalTags`); the channel domain owns
+the rotation state. The old
 `SPEAKER_VOICE_MAP`, `CALLER_VOICE_POOL` and
 `voiceForSpeaker` are gone.
 

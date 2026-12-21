@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { createApp } from './app';
+import { createApp, type SynthesizeRequestContext } from './app';
 import {
   NothingToSpeakError,
   Script,
@@ -9,8 +9,15 @@ import {
 } from './types';
 
 const audio = Buffer.from([0xff, 0xf3, 0x64, 0xc4]);
+const TOKEN = 'test-voice-service-token';
+const AUTHORIZATION = `Bearer ${TOKEN}`;
+const voiceCast = {
+  voiceCatalogVersion: 'sha256:test',
+  assignments: [{ speaker: 'Nina', voiceId: 'nina', rotating: false }],
+};
+const okTrack: Track = { audio, seconds: 2.5, voiceCast };
 
-const script = {
+const script: Script = {
   slotId: 'slot-1',
   kind: 'call_in',
   storyIds: ['story-1'],
@@ -24,121 +31,163 @@ const script = {
   ],
 };
 
+const context: SynthesizeRequestContext = {
+  channelId: 'channel-1',
+  rotationHints: [],
+  deadlineAtEpochMs: 1_900_000_000_000,
+};
+
+type Synthesize = (
+  script: Script,
+  context: SynthesizeRequestContext,
+) => Promise<Track>;
+
+const envelope = (
+  innerScript: unknown = script,
+  overrides: Partial<SynthesizeRequestContext> = {},
+): Record<string, unknown> => ({
+  script: innerScript,
+  ...context,
+  ...overrides,
+});
+
 describe('the voice service HTTP surface', () => {
-  const appWith = (synthesize: (script: Script) => Promise<Track>) =>
-    createApp(synthesize);
+  const appWith = (synthesize: Synthesize) =>
+    createApp(synthesize, undefined, TOKEN);
+  const synthesizeMock = (millions: Partial<Track> = {}) =>
+    jest
+      .fn<Promise<Track>, [Script, SynthesizeRequestContext]>()
+      .mockResolvedValue({
+        ...okTrack,
+        ...millions,
+      });
 
-  it('answers a script with the audio, its length and the cast it used', async () => {
-    const synthesize = jest
-      .fn<Promise<Track>, [Script]>()
-      .mockResolvedValue({ audio, seconds: 2.5 });
-
+  it('answers an authenticated envelope with audio, length and the typed cast', async () => {
+    const synthesize = synthesizeMock();
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send(script);
+      .set('authorization', AUTHORIZATION)
+      .send(envelope());
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('audio/mpeg');
-    // The caller stores this number as the segment's length, so it travels with
-    // the audio rather than being recomputed by whoever receives it.
     expect(res.headers['x-duration-seconds']).toBe('2.5');
+    expect(JSON.parse(res.headers['x-voice-cast'])).toEqual(voiceCast);
     expect(res.headers['x-caller-voice-ids']).toBeUndefined();
     expect(res.body).toEqual(audio);
-    expect(synthesize).toHaveBeenCalledWith(script);
+    expect(synthesize).toHaveBeenCalledWith(script, context);
   });
 
-  it('carries every turn delivery across the HTTP boundary', async () => {
-    const synthesize = jest
-      .fn<Promise<Track>, [Script]>()
-      .mockResolvedValue({ audio, seconds: 2.5 });
+  it('rejects a missing or wrong service token before parsing or working', async () => {
+    const synthesize = synthesizeMock();
+    const missing = await request(appWith(synthesize))
+      .post('/synthesize')
+      .send(envelope());
+    expect(missing.status).toBe(401);
+    const wrong = await request(appWith(synthesize))
+      .post('/synthesize')
+      .set('authorization', 'Bearer wrong')
+      .send(envelope());
+    expect(wrong.status).toBe(401);
+    expect(synthesize).not.toHaveBeenCalled();
+  });
 
+  it('refuses a missing token at construction, not on a paid request', () => {
+    expect(() =>
+      createApp(synthesizeMock() as unknown as Synthesize, undefined, ''),
+    ).toThrow(/VOICE_SERVICE_TOKEN is required/);
+  });
+
+  it('carries every turn delivery and the channel context across the HTTP boundary', async () => {
+    const synthesize = synthesizeMock();
+    const changed = {
+      ...script,
+      turns: [
+        {
+          speaker: 'Nina',
+          text: '<laugh> Hello.',
+          delivery: { style: 'wry', pace: 'slow' },
+        },
+        {
+          speaker: 'Sam',
+          text: 'Glad to be here.',
+          delivery: { style: 'cheerful', pace: 'fast' },
+        },
+      ],
+    };
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send({
-        ...script,
-        turns: [
-          {
-            speaker: 'Nina',
-            text: '<laugh> Hello.',
-            delivery: { style: 'wry', pace: 'slow' },
-          },
-          {
-            speaker: 'Sam',
-            text: 'Glad to be here.',
-            delivery: { style: 'cheerful', pace: 'fast' },
-          },
-        ],
-      });
+      .set('authorization', AUTHORIZATION)
+      .send(envelope(changed, { channelId: 'channel-7' }));
 
     expect(res.status).toBe(200);
-    expect(synthesize).toHaveBeenCalledWith(
-      expect.objectContaining({
-        turns: [
-          {
-            speaker: 'Nina',
-            text: '<laugh> Hello.',
-            delivery: { style: 'wry', pace: 'slow' },
-          },
-          {
-            speaker: 'Sam',
-            text: 'Glad to be here.',
-            delivery: { style: 'cheerful', pace: 'fast' },
-          },
-        ],
-      }),
-    );
+    expect(synthesize).toHaveBeenCalledWith(changed, {
+      ...context,
+      channelId: 'channel-7',
+    });
   });
 
   it('accepts every style and both paces, and an optional pace', async () => {
-    const synthesize = jest
-      .fn<Promise<Track>, [Script]>()
-      .mockResolvedValue({ audio, seconds: 2.5 });
+    const synthesize = synthesizeMock();
+    const varied = {
+      ...script,
+      turns: TURN_STYLES.map((style, index) => ({
+        speaker: index % 2 === 0 ? 'Nina' : 'Sam',
+        text: `Line ${index + 1}.`,
+        delivery: {
+          style,
+          ...(index === 0 ? { pace: TURN_PACES[0] } : {}),
+          ...(index === 1 ? { pace: TURN_PACES[1] } : {}),
+        },
+      })),
+    };
 
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send({
-        ...script,
-        turns: TURN_STYLES.map((style, index) => ({
-          speaker: index % 2 === 0 ? 'Nina' : 'Sam',
-          text: `Line ${index + 1}.`,
-          delivery: {
-            style,
-            ...(index === 0 ? { pace: TURN_PACES[0] } : {}),
-            ...(index === 1 ? { pace: TURN_PACES[1] } : {}),
-          },
-        })),
-      });
+      .set('authorization', AUTHORIZATION)
+      .send(envelope(varied));
 
     expect(res.status).toBe(200);
     expect(synthesize).toHaveBeenCalledTimes(1);
   });
 
   it('accepts the null outline of a news script', async () => {
-    const synthesize = jest
-      .fn<Promise<Track>, [Script]>()
-      .mockResolvedValue({ audio, seconds: 2.5 });
-
+    const synthesize = synthesizeMock();
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send({ ...script, kind: 'news_roundup', outline: null });
+      .set('authorization', AUTHORIZATION)
+      .send(envelope({ ...script, kind: 'news_roundup', outline: null }));
 
     expect(res.status).toBe(200);
   });
 
-  it('returns the caller voices in response headers', async () => {
-    const synthesize = jest.fn<Promise<Track>, [Script]>().mockResolvedValue({
-      audio,
-      seconds: 2.5,
-      callerVoiceIds: ['sofia'],
-    });
-
+  it.each([
+    ['missing channel', { ...envelope(), channelId: undefined }],
+    ['empty channel', { ...envelope(), channelId: '' }],
+    ['missing deadline', { ...envelope(), deadlineAtEpochMs: undefined }],
+    ['zero deadline', { ...envelope(), deadlineAtEpochMs: 0 }],
+    ['extra envelope field', { ...envelope(), extra: true }],
+    [
+      'rotation hint with only voice',
+      {
+        ...envelope(),
+        rotationHints: [
+          {
+            speaker: 'Caller',
+            afterVoiceId: 'x',
+            afterVoiceCatalogVersion: null,
+          },
+        ],
+      },
+    ],
+  ])('refuses an invalid envelope: %s', async (_name, body) => {
+    const synthesize = synthesizeMock();
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send(script);
-
-    expect(res.status).toBe(200);
-    expect(res.headers['x-caller-voice-ids']).toBe('sofia');
-    expect(synthesize).toHaveBeenCalledWith(script);
+      .set('authorization', AUTHORIZATION)
+      .send(body);
+    expect(res.status).toBe(400);
+    expect(synthesize).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -153,11 +202,7 @@ describe('the voice service HTTP surface', () => {
         slotId: 'slot-1',
         kind: 'call_in',
         turns: [
-          {
-            speaker: 'Nina',
-            text: 'Hello.',
-            delivery: { style: 'warm' },
-          },
+          { speaker: 'Nina', text: 'Hello.', delivery: { style: 'warm' } },
         ],
       },
     ],
@@ -168,21 +213,14 @@ describe('the voice service HTTP surface', () => {
     ],
     [
       'a turn without a style',
-      {
-        ...script,
-        turns: [{ speaker: 'Nina', text: 'Hello.', delivery: {} }],
-      },
+      { ...script, turns: [{ speaker: 'Nina', text: 'Hello.', delivery: {} }] },
     ],
     [
       'a style outside the twelve',
       {
         ...script,
         turns: [
-          {
-            speaker: 'Nina',
-            text: 'Hello.',
-            delivery: { style: 'neutral' },
-          },
+          { speaker: 'Nina', text: 'Hello.', delivery: { style: 'neutral' } },
         ],
       },
     ],
@@ -213,7 +251,7 @@ describe('the voice service HTTP surface', () => {
       },
     ],
     [
-      'a writer-supplied voice, language or seed on a turn',
+      'a writer-supplied voice on a turn',
       {
         ...script,
         turns: [
@@ -222,19 +260,17 @@ describe('the voice service HTTP surface', () => {
             text: 'Hello.',
             delivery: { style: 'warm' },
             voice: 'nina',
-            language: 'en',
-            seed: 7,
           },
         ],
       },
     ],
-    ['an unknown top-level field', { ...script, extra: true }],
-  ])('refuses a body that is not a script: %s', async (_name, body) => {
-    const synthesize = jest.fn<Promise<Track>, [Script]>();
-
+    ['an unknown script field', { ...script, extra: true }],
+  ])('refuses a body whose script is invalid: %s', async (_name, body) => {
+    const synthesize = synthesizeMock();
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send(body);
+      .set('authorization', AUTHORIZATION)
+      .send(envelope(body));
 
     expect(res.status).toBe(400);
     expect(synthesize).not.toHaveBeenCalled();
@@ -242,33 +278,34 @@ describe('the voice service HTTP surface', () => {
 
   it('answers 400 when the script has nothing to speak', async () => {
     const synthesize = jest
-      .fn<Promise<Track>, [Script]>()
+      .fn<Promise<Track>, [Script, SynthesizeRequestContext]>()
       .mockRejectedValue(
         new NothingToSpeakError('script has no turns to speak'),
       );
 
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send({ ...script, turns: [] });
+      .set('authorization', AUTHORIZATION)
+      .send(envelope({ ...script, turns: [] }));
 
     expect(res.status).toBe(400);
   });
 
-  it('answers 500 when the engine fails, which is not the caller_s fault', async () => {
+  it('answers 500 when the engine fails', async () => {
     const synthesize = jest
-      .fn<Promise<Track>, [Script]>()
+      .fn<Promise<Track>, [Script, SynthesizeRequestContext]>()
       .mockRejectedValue(new Error('the endpoint refused the connection'));
 
     const res = await request(appWith(synthesize))
       .post('/synthesize')
-      .send(script);
+      .set('authorization', AUTHORIZATION)
+      .send(envelope());
 
     expect(res.status).toBe(500);
   });
 
-  it('answers health checks', async () => {
+  it('answers health checks without authentication', async () => {
     const res = await request(appWith(jest.fn())).get('/health');
-
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok' });
   });

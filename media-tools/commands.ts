@@ -12,6 +12,7 @@ import { MikroORM } from '@mikro-orm/postgresql';
 import mikroOrmConfig from '../src/infrastructure/database/mikro-orm.config';
 import { StorageService } from '../src/infrastructure/storage/storage.service';
 import { AudioService } from '../src/voice/audio.service';
+import { voiceRenderDeadlineAt } from '../src/voice/render-deadline';
 import type { Script } from '../src/script/types/script.types';
 import { contentKey, breakLinerKey } from './keys';
 import { LibraryEntry, withEntry } from './manifest';
@@ -321,6 +322,11 @@ export async function speakLibrary(argv: string[]): Promise<void> {
         const track = await audio.synthesizeScript(
           breakLinerScript(key, line),
           key,
+          {
+            channelId: 'media-library',
+            rotationHints: [],
+            deadlineAtEpochMs: voiceRenderDeadlineAt(120),
+          },
         );
         return { key, durationSeconds: track.durationSeconds };
       },

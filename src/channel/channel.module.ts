@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import {
   ChannelSchema,
+  ChannelVoiceRotationSchema,
   SegmentSchema,
   SlotSchema,
   SlotSourceSchema,
@@ -32,6 +33,7 @@ import { StorageModule } from '../infrastructure/storage/storage.module';
     MikroOrmModule.forFeature([
       ChannelSchema,
       SegmentSchema,
+      ChannelVoiceRotationSchema,
       SlotSchema,
       SlotSourceSchema,
     ]),

@@ -55,6 +55,29 @@ function errorDetail(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Only a handful of connect-time failures are known to happen before the
+ * server could have accepted and started the paid job. Timeouts/resets after
+ * dispatch are ambiguous and are not retried automatically. */
+function isPreAcceptanceError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === 'TimeoutError' || error.name === 'AbortError')
+    return false;
+  const cause = (error as Error & { cause?: { code?: unknown } }).cause;
+  return (
+    typeof cause?.code === 'string' &&
+    ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(cause.code)
+  );
+}
+
+function retryAfterMs(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const at = Date.parse(header);
+  if (Number.isFinite(at)) return Math.max(0, at - Date.now());
+  return undefined;
+}
+
 /**
  * HTTP client for the GPU render worker. Transport and 429/5xx failures are
  * marked retryable so the orchestrator can resend the identical job. Invalid
@@ -82,6 +105,17 @@ export class HttpLibraOpenVoiceRenderer implements SpeechRenderer {
   }
 
   async render(job: SpeechRenderJob): Promise<SpeechRenderResult> {
+    let timeoutMs = this.timeoutMs;
+    if (job.deadlineAtEpochMs !== undefined) {
+      const remaining = job.deadlineAtEpochMs - Date.now();
+      if (remaining <= 0) {
+        throw new SpeechRenderError('speech render deadline exceeded', false);
+      }
+      // Transport guard sits just beyond the server-owned deadline: the
+      // worker returns its explicit deadline outcome first.
+      timeoutMs = remaining + 5_000;
+    }
+
     let response: Response;
     try {
       response = await this.fetchImpl(this.endpoint, {
@@ -91,26 +125,28 @@ export class HttpLibraOpenVoiceRenderer implements SpeechRenderer {
           'content-type': 'application/json',
         },
         body: JSON.stringify(job),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       throw new SpeechRenderError(
         `speech renderer request failed: ${errorDetail(error)}`,
-        true,
+        isPreAcceptanceError(error),
       );
     }
 
     if (!response.ok) {
-      let detail = '';
-      try {
-        detail = (await response.text()).slice(0, 500);
-      } catch {
-        // The status is enough when the error body cannot be read.
+      const detail = (await response.text().catch(() => '')).slice(0, 500);
+      let retryAfter: number | undefined;
+      if (response.status === 429) {
+        retryAfter = retryAfterMs(response.headers.get('retry-after'));
       }
-      const retryable = response.status >= 500 || response.status === 429;
+      const retryable =
+        response.status === 429 ||
+        (response.status >= 500 && response.status !== 504);
       throw new SpeechRenderError(
         `speech renderer returned HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
         retryable,
+        retryAfter,
       );
     }
 

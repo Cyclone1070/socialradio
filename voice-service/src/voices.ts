@@ -1,121 +1,83 @@
 import type { VoiceCatalogSnapshot } from './voice-catalog';
-import type { VoiceId } from './speech-renderer';
+import type {
+  VoiceCast,
+  VoiceCastAssignment,
+  VoiceId,
+  VoiceRotationHint,
+} from './speech-renderer';
 import { Turn, VOCAL_TAGS } from './types';
 
-/**
- * One request's resolved speaker -> voice assignment.
- *
- * A rotating slot is reserved during cast(), so concurrent requests cannot be
- * handed the same caller voice while an earlier render is still awaiting the
- * GPU. commit() keeps it; abort() returns it only when no later request has
- * committed past it.
- */
-export interface VoiceCasting {
+/** One script's resolved cast plus a lookup convenience for the planner. */
+export interface VoiceCasting extends VoiceCast {
   voiceFor: (speaker: string) => VoiceId;
-  /** The rotating identity(ies) picked for this request, in speaking order. */
-  callerVoiceIds: VoiceId[];
-  commit: () => void;
-  abort: () => void;
-}
-
-interface RotatingCursor {
-  nextIndex: number;
-  inFlight: Set<number>;
-  commits: number;
-}
-
-interface Allocation {
-  cursor: RotatingCursor;
-  index: number;
-  commitsAtCast: number;
 }
 
 /**
- * Casting is a property of voice-service, not of an app caller or a model
- * adapter. It reads the loaded voice catalogue, and has no default voice for
- * an unknown speaker.
+ * Stateless catalogue resolution. A rotating speaker starts after the supplied
+ * committed predecessor, or at the pool head when there is no predecessor. The
+ * caller's channel-owned rotation row is persisted only by the app's append
+ * transaction; this function never mutates state.
  */
 export class VoiceCaster {
-  private readonly rotating = new Map<string, RotatingCursor>();
+  constructor(private readonly catalog: VoiceCatalogSnapshot) {}
 
-  constructor(
-    private readonly catalog: VoiceCatalogSnapshot,
-    startCallerIndex = 0,
-  ) {
-    for (const [speaker, assignment] of Object.entries(catalog.assignments)) {
-      if (assignment.kind !== 'rotating') continue;
-      this.rotating.set(speaker, {
-        nextIndex: normalizeIndex(startCallerIndex, assignment.pool.length),
-        inFlight: new Set(),
-        commits: 0,
-      });
-    }
-  }
-
-  cast(turns: readonly Turn[]): VoiceCasting {
+  cast(
+    turns: readonly Turn[],
+    hints: readonly VoiceRotationHint[] = [],
+  ): VoiceCasting {
     const bySpeaker = new Map<string, VoiceId>();
-    const allocations = new Map<string, Allocation>();
-    const callerVoiceIds: VoiceId[] = [];
+    const assignments: VoiceCastAssignment[] = [];
+    const seenHints = new Set<string>();
 
-    const finish = (keep: boolean): void => {
-      for (const { cursor, index, commitsAtCast } of allocations.values()) {
-        if (!cursor.inFlight.delete(index)) continue;
-        if (keep) {
-          cursor.commits += 1;
-        } else if (
-          cursor.inFlight.size === 0 &&
-          cursor.commits === commitsAtCast
-        ) {
-          // For the ordinary sequential failure, recycle the slot. After a
-          // concurrent commit, rewinding would repeat an already used voice.
-          cursor.nextIndex = index;
-        }
+    for (const hint of hints) {
+      if (seenHints.has(hint.speaker)) {
+        throw new Error(`Duplicate rotation hint for "${hint.speaker}"`);
       }
-    };
+      seenHints.add(hint.speaker);
+      if (
+        (hint.afterVoiceId === null) !==
+        (hint.afterVoiceCatalogVersion === null)
+      ) {
+        throw new Error(
+          `Rotation hint for "${hint.speaker}" must have both predecessor voice and catalogue version, or neither`,
+        );
+      }
+    }
 
-    try {
-      for (const turn of turns) {
-        if (bySpeaker.has(turn.speaker)) continue;
-        const assignment = this.catalog.assignments[turn.speaker];
-        if (!assignment) {
-          throw new Error(
-            `Speaker "${turn.speaker}" has no voice assignment in the catalogue`,
-          );
-        }
-        if (assignment.kind === 'fixed') {
-          bySpeaker.set(turn.speaker, assignment.voiceId);
-          continue;
-        }
-
-        const cursor = this.rotating.get(turn.speaker);
-        if (!cursor)
-          throw new Error(`Missing rotating cursor for ${turn.speaker}`);
-        if (cursor.inFlight.size >= assignment.pool.length) {
-          throw new Error(
-            `Every caller voice for "${turn.speaker}" is already in flight`,
-          );
-        }
-        let index = cursor.nextIndex;
-        while (cursor.inFlight.has(index)) {
-          index = (index + 1) % assignment.pool.length;
-        }
-        const voiceId = assignment.pool[index];
-        bySpeaker.set(turn.speaker, voiceId);
-        callerVoiceIds.push(voiceId);
-        cursor.inFlight.add(index);
-        cursor.nextIndex = (index + 1) % assignment.pool.length;
-        allocations.set(turn.speaker, {
-          cursor,
-          index,
-          commitsAtCast: cursor.commits,
+    for (const turn of turns) {
+      if (bySpeaker.has(turn.speaker)) continue;
+      const assignment = this.catalog.assignments[turn.speaker];
+      if (!assignment) {
+        throw new Error(
+          `Speaker "${turn.speaker}" has no voice assignment in the catalogue`,
+        );
+      }
+      if (assignment.kind === 'fixed') {
+        bySpeaker.set(turn.speaker, assignment.voiceId);
+        assignments.push({
+          speaker: turn.speaker,
+          voiceId: assignment.voiceId,
+          rotating: false,
         });
+        continue;
       }
-    } catch (error) {
-      finish(false);
-      throw error;
+
+      const hint = hints.find((entry) => entry.speaker === turn.speaker);
+      let poolIndex = 0;
+      if (hint?.afterVoiceId) {
+        const previousIndex = assignment.pool.indexOf(hint.afterVoiceId);
+        if (previousIndex >= 0) {
+          poolIndex = (previousIndex + 1) % assignment.pool.length;
+        }
+      }
+      const voiceId = assignment.pool[poolIndex];
+      bySpeaker.set(turn.speaker, voiceId);
+      assignments.push({ speaker: turn.speaker, voiceId, rotating: true });
     }
 
     return {
+      voiceCatalogVersion: this.catalog.version,
+      assignments,
       voiceFor: (speaker) => {
         const voiceId = bySpeaker.get(speaker);
         if (!voiceId) {
@@ -123,21 +85,12 @@ export class VoiceCaster {
         }
         return voiceId;
       },
-      callerVoiceIds,
-      commit: () => finish(true),
-      abort: () => finish(false),
     };
   }
 }
 
-function normalizeIndex(index: number, size: number): number {
-  return ((index % size) + size) % size;
-}
-
-export const createVoiceCaster = (
-  catalog: VoiceCatalogSnapshot,
-  startCallerIndex = 0,
-): VoiceCaster => new VoiceCaster(catalog, startCallerIndex);
+export const createVoiceCaster = (catalog: VoiceCatalogSnapshot): VoiceCaster =>
+  new VoiceCaster(catalog);
 
 const VOCAL_TAG_SET: ReadonlySet<string> = new Set(VOCAL_TAGS);
 const ANGLE_RUN = /<[^<>\r\n]*>/g;

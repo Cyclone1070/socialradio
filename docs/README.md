@@ -66,7 +66,7 @@ Last verified against the repository: **2026-12-21**.
 
 **Known validation gaps (2026-12-21):**
 
-- `npm run gate` is green (127 suites / 1,249 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (128 suites / 1,257 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate and writer/reviewer models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
@@ -80,7 +80,7 @@ Last verified against the repository: **2026-12-21**.
   only `reddit-contract.ts` and `voice-contract.ts`.
 - The locked Libra-TTS + OpenVoice V2 renderer is wired into `voice-service` through
   `VOICE_RENDERER=libra-openvoice-v2` and the authenticated Modal worker. The voice-service
-  gate is green (11 suites / 89 tests) and Python renderer tests pass (28, in CI); a live
+  gate is green (11 suites / 94 tests) and Python renderer tests pass (30, in CI); a live
   four-turn smoke produced a 13.728 s MP3 and returned a caller voice id. An independent
   audit and its fixes are in [tts/audit-2026-12-21.md](tts/audit-2026-12-21.md); measured
   cold/warm costs are in [tts/pipeline.md](tts/pipeline.md#cost). Tier 1 still mocks

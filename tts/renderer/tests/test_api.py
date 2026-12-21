@@ -9,7 +9,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 from tts.renderer.api import MAX_REQUEST_BYTES, RENDERER_ID, create_api
-from tts.renderer.engine import RenderedClip, VoiceAssetError
+from tts.renderer.engine import RenderDeadlineExceeded, RenderedClip, VoiceAssetError
 
 
 def wav_bytes(seconds: float = 0.05) -> bytes:
@@ -55,6 +55,11 @@ class FakeEngine:
 class AssetFailEngine:
     def render(self, job):
         raise VoiceAssetError("reference 'sofia' sha256 mismatch")
+
+
+class DeadlineFailEngine:
+    def render(self, job):
+        raise RenderDeadlineExceeded("render deadline exceeded before turn-0")
 
 
 def parts_of(response):
@@ -150,6 +155,16 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["code"], "voice_asset_error")
         self.assertNotIn("sha256", response.text)
+
+    def test_render_deadline_is_a_504_with_a_stable_code(self) -> None:
+        client = TestClient(create_api(DeadlineFailEngine(), token="secret"))
+        response = client.post(
+            "/v1/render",
+            json=payload(),
+            headers={"authorization": "Bearer secret"},
+        )
+        self.assertEqual(response.status_code, 504)
+        self.assertEqual(response.json()["code"], "render_deadline_exceeded")
 
     def test_an_oversize_body_is_413_before_the_engine_runs(self) -> None:
         response = self.client.post(

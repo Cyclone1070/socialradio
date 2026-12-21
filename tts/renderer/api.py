@@ -17,7 +17,12 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from .contract import SpeechRenderJob
-from .engine import RenderEngine, RenderedClip, VoiceAssetError
+from .engine import (
+    RenderDeadlineExceeded,
+    RenderEngine,
+    RenderedClip,
+    VoiceAssetError,
+)
 
 RENDERER_ID = "libra-openvoice-v2"
 MAX_RENDER_CACHE_BYTES = 64 * 1024 * 1024
@@ -165,6 +170,15 @@ def create_api(
 
         try:
             clips = await run_in_threadpool(render_job, job)
+        except RenderDeadlineExceeded as error:
+            logger.warning("render deadline exceeded job=%s: %s", job.job_id, error)
+            return JSONResponse(
+                status_code=504,
+                content={
+                    "error": "render deadline exceeded",
+                    "code": "render_deadline_exceeded",
+                },
+            )
         except VoiceAssetError as error:
             logger.error("voice asset failure job=%s: %s", job.job_id, error)
             return JSONResponse(

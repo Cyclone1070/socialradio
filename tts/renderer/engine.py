@@ -39,6 +39,10 @@ class VoiceAssetError(RuntimeError):
     """A bundled reference is missing or disagrees with the pinned hash."""
 
 
+class RenderDeadlineExceeded(RuntimeError):
+    """The caller's absolute render budget ran out before this turn started."""
+
+
 class LibraSynthesizer(Protocol):
     def synthesize(
         self,
@@ -252,6 +256,13 @@ class RenderEngine:
         fx_seconds = 0.0
         encode_seconds = 0.0
         for index, turn in enumerate(job.turns):
+            if (
+                job.deadline_at_epoch_ms is not None
+                and int(time.time() * 1000) >= job.deadline_at_epoch_ms
+            ):
+                raise RenderDeadlineExceeded(
+                    f"render deadline exceeded before {turn.turn_id}"
+                )
             voice = turn.voice
             turn_started = time.perf_counter()
             samples = self._synthesize(turn)

@@ -5,22 +5,31 @@ import {
   encodeSpeechMp3,
   parseSpeechWav,
 } from './speech-audio';
-import { buildSpeechJob } from './speech-plan';
+import { buildSpeechJob, chunkSpeechJob } from './speech-plan';
 import {
   SpeechRenderError,
   type RenderedClip,
   type SpeechRenderJob,
   type SpeechRenderResult,
   type SpeechRenderer,
+  type VoiceCast,
+  type VoiceRotationHint,
 } from './speech-renderer';
 import { loadVoiceCatalog, type VoiceCatalogSnapshot } from './voice-catalog';
 import { cleanSpokenText, createVoiceCaster, type VoiceCaster } from './voices';
 import type { Script, Track } from './types';
 
+const RETRY_BASE_MS = 250;
+const RETRY_CAP_MS = 5_000;
+
 export interface SynthesizeOptions {
   catalog?: VoiceCatalogSnapshot;
-  /** Reuse one caster across requests so caller rotation advances. */
+  /** Stateless catalogue resolver; supplied by tests and by the HTTP server. */
   caster?: VoiceCaster;
+  /** Committed predecessors for rotating speakers, read from channel state. */
+  rotationHints?: readonly VoiceRotationHint[];
+  /** Absolute Unix-ms deadline for the complete synthesis (all chunks). */
+  deadlineAtEpochMs?: number;
   /** Job summaries are info; the complete text-bearing job is debug only. */
   logger?: { info: Logger['info']; debug?: Logger['debug'] };
   /** Attempts for one immutable job; only transient renderer failures retry. */
@@ -28,9 +37,9 @@ export interface SynthesizeOptions {
 }
 
 /**
- * Validate the whole result before touching audio or rotation state: exact
- * turn-id set, no duplicates/extras, canonical 24 kHz mono PCM16 WAV, and
- * enough samples for a positive duration. Returned clips follow job order.
+ * Validate one render result before touching audio: exact turn-id set, no
+ * duplicates/extras, canonical 24 kHz mono PCM16 WAV, and positive total
+ * samples. Returned clips follow job order.
  */
 export function validateSpeechRenderResult(
   job: SpeechRenderJob,
@@ -89,27 +98,50 @@ export function validateSpeechRenderResult(
   return job.turns.map((turn) => byTurn.get(turn.turnId) as RenderedClip);
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function retryDelayMs(error: SpeechRenderError, attempt: number): number {
+  if (error.retryAfterMs !== undefined) {
+    return Math.min(Math.max(error.retryAfterMs, 0), RETRY_CAP_MS);
+  }
+  const cap = Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 ** (attempt - 1));
+  return Math.ceil(Math.random() * cap);
+}
+
 async function renderWithRetry(
   renderer: SpeechRenderer,
   job: SpeechRenderJob,
   attempts: number,
+  deadlineAtEpochMs?: number,
 ): Promise<SpeechRenderResult> {
   let attempt = 0;
   while (true) {
+    if (deadlineAtEpochMs !== undefined && Date.now() >= deadlineAtEpochMs) {
+      throw new SpeechRenderError('speech render deadline exceeded', false);
+    }
     attempt += 1;
     try {
       return await renderer.render(job);
     } catch (error) {
       const retryable = error instanceof SpeechRenderError && error.retryable;
       if (!retryable || attempt >= attempts) throw error;
+      const delay = retryDelayMs(error, attempt);
+      if (
+        deadlineAtEpochMs !== undefined &&
+        Date.now() + delay >= deadlineAtEpochMs
+      ) {
+        throw error;
+      }
+      await sleep(delay);
     }
   }
 }
 
 /**
- * One script -> one fully-resolved render job -> one MP3 track. Casting is
- * chosen before the call, but caller rotation is committed only after the
- * complete result has been validated, encoded and measured.
+ * One script -> resolved cast -> chunked immutable jobs -> one MP3 track.
+ * The cast is returned to the app; this service mutates no rotation state.
  */
 export async function synthesizeTrack(
   script: Script,
@@ -121,53 +153,60 @@ export async function synthesizeTrack(
   const spokenTurns = script.turns.filter(
     (turn) => cleanSpokenText(turn.text).length > 0,
   );
-  const casting = caster.cast(spokenTurns);
-  try {
-    const startedAt = Date.now();
-    const job = buildSpeechJob(script, catalog, casting);
-    options.logger?.info(
-      {
-        jobId: job.jobId,
-        voiceCatalogVersion: job.voiceCatalogVersion,
-        turnCount: job.turns.length,
-        derivedTurnCount: job.turns.filter(
-          (turn) => turn.voice.kind === 'derived',
-        ).length,
-      },
-      'Speech render job',
-    );
-    options.logger?.debug?.({ job }, 'Speech render job body');
+  const casting = caster.cast(spokenTurns, options.rotationHints ?? []);
+  const startedAt = Date.now();
 
+  const baseJob = buildSpeechJob(script, catalog, casting);
+  const deadlineAtEpochMs = options.deadlineAtEpochMs;
+  if (deadlineAtEpochMs !== undefined) {
+    baseJob.deadlineAtEpochMs = deadlineAtEpochMs;
+  }
+  const jobs = chunkSpeechJob(baseJob);
+  options.logger?.info(
+    {
+      jobId: baseJob.jobId,
+      voiceCatalogVersion: baseJob.voiceCatalogVersion,
+      turnCount: baseJob.turns.length,
+      chunkCount: jobs.length,
+      derivedTurnCount: baseJob.turns.filter(
+        (turn) => turn.voice.kind === 'derived',
+      ).length,
+    },
+    'Speech render job',
+  );
+  options.logger?.debug?.({ job: baseJob }, 'Speech render job body');
+
+  const clips: RenderedClip[] = [];
+  for (const job of jobs) {
     const result = await renderWithRetry(
       renderer,
       job,
       options.renderAttempts ?? 2,
+      deadlineAtEpochMs,
     );
-    const clips = validateSpeechRenderResult(job, renderer.id, result);
-    const pcm = concatSpeechClips(clips.map((clip) => clip.audio));
-    const audio = await encodeSpeechMp3(pcm);
-    const seconds = measureMp3Seconds(audio);
-
-    casting.commit();
-    options.logger?.info(
-      {
-        jobId: job.jobId,
-        audioSeconds: seconds,
-        bytes: audio.length,
-        ms: Date.now() - startedAt,
-        callerVoiceIds: casting.callerVoiceIds,
-      },
-      'Speech render complete',
-    );
-    return {
-      audio,
-      seconds,
-      ...(casting.callerVoiceIds.length > 0
-        ? { callerVoiceIds: casting.callerVoiceIds }
-        : {}),
-    };
-  } catch (error) {
-    casting.abort();
-    throw error;
+    clips.push(...validateSpeechRenderResult(job, renderer.id, result));
   }
+  if (deadlineAtEpochMs !== undefined && Date.now() >= deadlineAtEpochMs) {
+    throw new SpeechRenderError('speech render deadline exceeded', false);
+  }
+
+  const pcm = concatSpeechClips(clips.map((clip) => clip.audio));
+  const audio = await encodeSpeechMp3(pcm);
+  const seconds = measureMp3Seconds(audio);
+  const voiceCast: VoiceCast = {
+    voiceCatalogVersion: casting.voiceCatalogVersion,
+    assignments: casting.assignments,
+  };
+
+  options.logger?.info(
+    {
+      jobId: baseJob.jobId,
+      audioSeconds: seconds,
+      bytes: audio.length,
+      ms: Date.now() - startedAt,
+      voiceCatalogVersion: voiceCast.voiceCatalogVersion,
+    },
+    'Speech render complete',
+  );
+  return { audio, seconds, voiceCast };
 }

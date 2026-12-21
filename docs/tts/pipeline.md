@@ -133,9 +133,12 @@ at ~20 s, so the approved upstream converter path was restored. The remaining
 cold cost is dominated by first-use model/kernel initialization. A GPU memory
 snapshot is the next candidate to benchmark, not an implemented claim.
 
-The per-attempt client deadline is 180 s (worker timeout 900 s); this mixed
-job fits, but a maximum 7200 s slot can exceed it. Long-script chunking or a
-coherent end-to-end deadline remains open.
+The app gives each synthesis one absolute deadline (120 s base + 0.75 s per
+audio second). Long scripts are split at turn boundaries into deterministic
+jobs sharing that deadline; the worker checks it before each turn and returns
+504 `render_deadline_exceeded` before the transport guard fires. The worker's
+own 900 s cap remains, so one exceptionally long single turn can still
+overrun. All production requests carry a deadline.
 ## Known limits
 
 - Libra terminal thump is intermittent. The online worker always applies the
@@ -143,7 +146,9 @@ coherent end-to-end deadline remains open.
   model, reference or delivery change. It is not an automated per-render gate.
 - OpenVoice preserves the source's prosody and keeps some source timbre; a new target can trade distinctness for target likeness. Reference range carries over: wide references produce wider clones.
 - Target identity and source bleed are not part of the structural gate.
-- Caller rotation is an in-process cursor; a `voice-service` restart resets it. There is no persisted `last_used_episode`.
+- Caller rotation is durable per channel in Postgres (last voice id + catalogue
+  version) and cast evidence per talk segment. Rotation and segments commit in
+  one transaction; there is no separate `last_used_episode` history.
 - The listening gate for the 24 new derived voices is pending. Until it is
   signed off, they are not approved for production rotation, regardless of the
   successful transport smoke.
@@ -156,8 +161,9 @@ coherent end-to-end deadline remains open.
   Persistent compile caches and a 15 s idle window cut the measured isolated
   job by about 43%, but do not remove that startup. A GPU memory snapshot is
   an untested next experiment.
-- `voice-service` has no auth middleware; it is bound to host loopback in
-  compose and is meant to be reached only by the app network.
+- `voice-service` requires `VOICE_SERVICE_TOKEN` on `/synthesize`. Its port is
+  also bound to host loopback in compose; the token is the authentication
+  boundary, not the network location.
 
 ## Remaining
 
@@ -165,7 +171,3 @@ coherent end-to-end deadline remains open.
    pre-screens.
 2. Benchmark GPU memory snapshots, all-turn batching and T4 vs L4 with
    cost-per-audio-hour, after getting production inter-arrival data.
-3. Persist rotation across a voice-service restart if the rotating window must
-   survive deploys (currently in-process only).
-4. Define one end-to-end deadline/chunking rule for very long slots; the
-   per-attempt client deadline is 180 s while the worker timeout is 900 s.

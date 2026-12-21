@@ -12,7 +12,12 @@ from pydantic import ValidationError
 
 from tts.renderer import audio
 from tts.renderer.contract import SpeechRenderJob
-from tts.renderer.engine import ReferenceBank, RenderEngine, VoiceAssetError
+from tts.renderer.engine import (
+    ReferenceBank,
+    RenderDeadlineExceeded,
+    RenderEngine,
+    VoiceAssetError,
+)
 
 
 def tone(seconds: float = 0.2) -> np.ndarray:
@@ -152,6 +157,14 @@ class EngineTests(unittest.TestCase):
         payload["turns"][1]["voice"]["fxChain"] = "mystery"
         with self.assertRaisesRegex(ValidationError, "telephone-band|guest-room"):
             SpeechRenderJob.model_validate(payload)
+
+    def test_expired_deadline_stops_before_any_model_call(self) -> None:
+        payload = job_payload(self.sha)
+        payload["deadlineAtEpochMs"] = 1
+        with self.assertRaises(RenderDeadlineExceeded):
+            self.engine.render(SpeechRenderJob.model_validate(payload))
+        self.assertEqual(self.synth.calls, [])
+        self.assertEqual(self.converter.calls, [])
 
 
 if __name__ == "__main__":

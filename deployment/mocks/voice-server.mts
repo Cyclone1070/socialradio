@@ -11,6 +11,16 @@ import { createServer, IncomingMessage, ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+type VoiceAssignment =
+  | { kind: 'fixed'; voiceId: string }
+  | { kind: 'rotating'; pool: string[] };
+const VOICE_CATALOG = JSON.parse(
+  readFileSync(join(process.env.VOICE_CATALOG_DIR ?? '/catalog', 'voice-catalog.json'), 'utf8'),
+) as {
+  version: string;
+  assignments: Record<string, VoiceAssignment>;
+};
+
 const PORT = Number(process.env.STUB_PORT ?? 4012);
 const DIR = process.env.FIXTURES_DIR ?? '/fixtures';
 
@@ -18,9 +28,6 @@ const track = readFileSync(join(DIR, 'track.mp3'));
 const meta = JSON.parse(readFileSync(join(DIR, 'track.json'), 'utf8')) as {
   seconds: number;
 };
-
-/** Deterministic placeholder cast, matching the approved caller pool in voice-service. */
-const CALLER_VOICE = 'sofia';
 
 const SCRIPT_FIELDS = new Set([
   'slotId',
@@ -180,6 +187,76 @@ const json = (res: ServerResponse, status: number, body: unknown): void => {
   res.end(payload);
 };
 
+
+interface RotationHintBody {
+  speaker: string;
+  afterVoiceId: string | null;
+  afterVoiceCatalogVersion: string | null;
+}
+
+interface SynthesisRequest {
+  script: ScriptBody;
+  channelId: string;
+  rotationHints: RotationHintBody[];
+  deadlineAtEpochMs: number;
+}
+
+const isRotationHint = (value: unknown): value is RotationHintBody => {
+  if (!isRecord(value)) return false;
+  return (
+    Object.keys(value).every((key) =>
+      ['speaker', 'afterVoiceId', 'afterVoiceCatalogVersion'].includes(key),
+    ) &&
+    nonEmptyString(value.speaker) &&
+    (value.afterVoiceId === null || nonEmptyString(value.afterVoiceId)) &&
+    (value.afterVoiceCatalogVersion === null ||
+      nonEmptyString(value.afterVoiceCatalogVersion))
+  );
+};
+
+const isSynthesisRequest = (value: unknown): value is SynthesisRequest => {
+  if (!isRecord(value)) return false;
+  if (
+    Object.keys(value).some(
+      (key) => !['script', 'channelId', 'rotationHints', 'deadlineAtEpochMs'].includes(key),
+    )
+  ) {
+    return false;
+  }
+  return (
+    isScript(value.script) &&
+    nonEmptyString(value.channelId) &&
+    Array.isArray(value.rotationHints) &&
+    value.rotationHints.every(isRotationHint) &&
+    typeof value.deadlineAtEpochMs === 'number' &&
+    Number.isFinite(value.deadlineAtEpochMs) &&
+    value.deadlineAtEpochMs > 0
+  );
+};
+
+function castFor(script: ScriptBody, hints: RotationHintBody[]) {
+  const assignments = [];
+  const seen = new Set<string>();
+  for (const turn of script.turns) {
+    if (seen.has(turn.speaker)) continue;
+    seen.add(turn.speaker);
+    const assignment = VOICE_CATALOG.assignments[turn.speaker];
+    if (!assignment) continue;
+    if (assignment.kind === 'fixed') {
+      assignments.push({ speaker: turn.speaker, voiceId: assignment.voiceId, rotating: false });
+      continue;
+    }
+    const hint = hints.find((entry) => entry.speaker === turn.speaker);
+    let index = 0;
+    if (hint?.afterVoiceId) {
+      const previous = assignment.pool.indexOf(hint.afterVoiceId);
+      if (previous >= 0) index = (previous + 1) % assignment.pool.length;
+    }
+    assignments.push({ speaker: turn.speaker, voiceId: assignment.pool[index], rotating: true });
+  }
+  return { voiceCatalogVersion: VOICE_CATALOG.version, assignments };
+}
+
 createServer(async (req, res) => {
   const url = req.url ?? '';
 
@@ -191,23 +268,26 @@ createServer(async (req, res) => {
     return json(res, 404, { error: `no mock route for ${url}` });
   }
 
-  const body = await readBody(req);
-  if (!isScript(body)) {
-    return json(res, 400, { error: 'body is not a script' });
+  const token = process.env.VOICE_SERVICE_TOKEN ?? '';
+  if (token && req.headers.authorization !== `Bearer ${token}`) {
+    return json(res, 401, { error: 'unauthorized' });
   }
-  if (!speakable(body.turns)) {
+
+  const body = await readBody(req);
+  if (!isSynthesisRequest(body)) {
+    return json(res, 400, { error: 'body is not a voice synthesis request' });
+  }
+  if (!speakable(body.script.turns)) {
     return json(res, 400, { error: 'script has no turns to speak' });
   }
 
-  const speakers = new Set(body.turns.map((turn) => turn.speaker));
+  const voiceCast = castFor(body.script, body.rotationHints);
   const headers: Record<string, string | number> = {
     'content-type': 'audio/mpeg',
     'content-length': track.length,
     'x-duration-seconds': String(meta.seconds),
+    'x-voice-cast': JSON.stringify(voiceCast),
   };
-  if (speakers.has('Caller')) {
-    headers['x-caller-voice-ids'] = CALLER_VOICE;
-  }
   res.writeHead(200, headers);
   res.end(track);
 }).listen(PORT, '0.0.0.0', () => {

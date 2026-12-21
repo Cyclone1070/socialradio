@@ -26,6 +26,13 @@ export interface TurnSeedInput {
 }
 
 /**
+ * Upper bound on text in one render request. A 15-minute script can exceed one
+ * client/worker deadline, so we split only at turn boundaries; seeds and turn
+ * ids stay those of the complete script.
+ */
+export const DEFAULT_RENDER_CHUNK_CHARS = 4000;
+
+/**
  * Deterministic 31-bit seed for one turn: SHA-256 over the accepted script
  * content (kind, slot, speaker, delivery, text) and the turn's original
  * position. A retry of the same script reads the same; different positions do
@@ -96,4 +103,40 @@ export function buildSpeechJob(
     turns,
     output: { ...SPEECH_OUTPUT_FORMAT },
   };
+}
+
+/** Split a job into deterministic turn-boundary chunks; small jobs stay intact. */
+export function chunkSpeechJob(
+  job: SpeechRenderJob,
+  maxChars = DEFAULT_RENDER_CHUNK_CHARS,
+): SpeechRenderJob[] {
+  if (!Number.isInteger(maxChars) || maxChars < 1) {
+    throw new Error('render chunk size must be a positive integer');
+  }
+  const totalChars = job.turns.reduce((sum, turn) => sum + turn.text.length, 0);
+  if (totalChars <= maxChars) return [job];
+
+  const groups: (readonly SpeechTurnPlan[])[] = [];
+  let current: SpeechTurnPlan[] = [];
+  let currentChars = 0;
+  for (const turn of job.turns) {
+    if (current.length > 0 && currentChars + turn.text.length > maxChars) {
+      groups.push(current);
+      current = [];
+      currentChars = 0;
+    }
+    current.push(turn);
+    currentChars += turn.text.length;
+  }
+  if (current.length > 0) groups.push(current);
+
+  return groups.map((turns, index) => ({
+    ...job,
+    jobId: createHash('sha256')
+      .update(
+        JSON.stringify([job.jobId, index, turns.map((turn) => turn.turnId)]),
+      )
+      .digest('hex'),
+    turns,
+  }));
 }

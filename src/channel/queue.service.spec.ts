@@ -11,8 +11,12 @@ import {
 import { Channel } from './entities/channel.entity';
 import { Slot } from './entities/slot.entity';
 import { Segment, TalkSegment } from './entities/segment.entity';
+import { ChannelVoiceRotation } from './entities/channel-voice-rotation.entity';
+import { SegmentVoiceCast } from './entities/segment-voice-cast.entity';
+import type { VoiceCast } from '../voice/types/audio.types';
 import {
   ChannelSchema,
+  ChannelVoiceRotationSchema,
   SegmentSchema,
   SlotSchema,
 } from '../infrastructure/database/schemas/channel.schema';
@@ -71,16 +75,33 @@ function makeScriptDocument(kind: 'call_in' | 'news_roundup' = 'call_in') {
   });
 }
 
+const CALL_IN_VOICE_CAST: VoiceCast = {
+  voiceCatalogVersion: 'test-catalog-v1',
+  assignments: [
+    { speaker: 'Nina', voiceId: 'host-nina', rotating: false },
+    { speaker: 'Sam', voiceId: 'host-sam', rotating: false },
+    { speaker: 'Caller', voiceId: 'caller-one', rotating: true },
+  ],
+};
+
+const NEWS_VOICE_CAST: VoiceCast = {
+  voiceCatalogVersion: 'test-catalog-v1',
+  assignments: [{ speaker: 'Bob', voiceId: 'host-bob', rotating: false }],
+};
+
 function talkSpec(overrides: Partial<BlockSegmentSpec> = {}): BlockSegmentSpec {
+  const slotKind = overrides.slotKind ?? 'call_in';
   return {
     kind: 'talk',
     slotId: 'slot-1',
-    slotKind: 'call_in',
+    slotKind,
     slotPosition: 1,
     storyIds: ['story-1'],
     audioUrl: 'audio/talk-1.mp3',
     durationSeconds: 900,
-    script: makeScriptDocument(overrides.slotKind ?? 'call_in'),
+    script: makeScriptDocument(slotKind),
+    voiceCast: slotKind === 'call_in' ? CALL_IN_VOICE_CAST : NEWS_VOICE_CAST,
+    rotationHints: [],
     ...overrides,
   };
 }
@@ -164,6 +185,8 @@ function buildHarness(
   const slots = [...(options.slots ?? defaultSlots())];
   const stories = [...(options.stories ?? [])];
   let persisted: Segment[] = [];
+  const allPersisted: unknown[] = [];
+  const rotationRows: ChannelVoiceRotation[] = [];
   const persistedInTransaction: boolean[] = [];
   let sequence = 0;
   let transactionCount = 0;
@@ -190,6 +213,10 @@ function buildHarness(
 
   const slotRepo = {
     find: jest.fn(() => Promise.resolve(slots)),
+  };
+
+  const rotationRepo = {
+    find: jest.fn(() => Promise.resolve(rotationRows)),
   };
 
   const storyRepo = {
@@ -238,15 +265,24 @@ function buildHarness(
     fork: jest.Mock;
   } = {
     fork: jest.fn(() => em),
-    persist: jest.fn((entity: Segment) => {
-      persisted.push(entity);
-      persistedInTransaction.push(inTransaction);
+    persist: jest.fn((entity: unknown) => {
+      allPersisted.push(entity);
+      if (entity instanceof Segment) {
+        persisted.push(entity);
+        persistedInTransaction.push(inTransaction);
+      }
     }),
     flush: jest.fn(() => {
-      for (const entity of persisted) {
-        if (!entity.id) {
+      for (const entity of allPersisted) {
+        if (!(entity as { id?: string }).id) {
           sequence += 1;
-          (entity as unknown as { _id: string })._id = `seg-${sequence}`;
+          (entity as { _id: string })._id = `seg-${sequence}`;
+        }
+        if (
+          entity instanceof ChannelVoiceRotation &&
+          !rotationRows.includes(entity)
+        ) {
+          rotationRows.push(entity);
         }
       }
       return Promise.resolve();
@@ -256,6 +292,7 @@ function buildHarness(
       if (cls === SegmentSchema) return segmentRepo;
       if (cls === SlotSchema) return slotRepo;
       if (cls === StorySchema) return storyRepo;
+      if (cls === ChannelVoiceRotationSchema) return rotationRepo;
       throw new Error('unexpected repository');
     }),
     transactional: jest.fn(async <T>(cb: (tx: unknown) => Promise<T>) => {
@@ -292,6 +329,9 @@ function buildHarness(
     segmentRepo,
     slotRepo,
     storyRepo,
+    rotationRepo,
+    rotationRows,
+    allPersisted,
     media,
     storyContract,
     slotFiller,
@@ -364,6 +404,70 @@ describe('QueueService', () => {
       expect(h.channel.loopOrder).toEqual([1, 2, 3, 4]);
       expect(h.rng).not.toHaveBeenCalled();
       expect(h.persistedInTransaction.every((inside) => inside)).toBe(true);
+    });
+
+    it('records the immutable cast and advances channel rotation in the append transaction', async () => {
+      const h = buildHarness({ stories: [heldStory()] });
+
+      expect(await h.service.appendBlock('chan-1', 'tok-1', [talkSpec()])).toBe(
+        1,
+      );
+      const casts = h.allPersisted.filter(
+        (entry): entry is SegmentVoiceCast => entry instanceof SegmentVoiceCast,
+      );
+      expect(casts.map((entry) => [entry.speaker, entry.voiceId])).toEqual([
+        ['Nina', 'host-nina'],
+        ['Sam', 'host-sam'],
+        ['Caller', 'caller-one'],
+      ]);
+      expect(
+        casts.every((entry) => entry.segmentId === h.persisted[0].id),
+      ).toBe(true);
+      expect(h.rotationRows).toHaveLength(1);
+      expect(h.rotationRows[0].speaker).toBe('Caller');
+      expect(h.rotationRows[0].lastVoiceId).toBe('caller-one');
+      expect(h.rotationRows[0].voiceCatalogVersion).toBe('test-catalog-v1');
+    });
+
+    it('rejects a stale rotation chain without writing a segment, cast or cursor', async () => {
+      const h = buildHarness({ stories: [heldStory()] });
+      h.rotationRows.push(
+        new ChannelVoiceRotation(
+          'chan-1',
+          'Caller',
+          'caller-one',
+          'test-catalog-v1',
+        ),
+      );
+
+      // The spec claims a fresh start (no hint), but the channel is already at caller-one.
+      expect(await h.service.appendBlock('chan-1', 'tok-1', [talkSpec()])).toBe(
+        0,
+      );
+      expect(h.persisted).toEqual([]);
+      expect(h.rotationRows).toHaveLength(1);
+      expect(h.rotationRows[0].lastVoiceId).toBe('caller-one');
+    });
+
+    it('rejects a second call-in talk whose cast is not the successor of the first', async () => {
+      const h = buildHarness({
+        stories: [
+          heldStory('story-1', { heldBySlotId: 'slot-1' }),
+          heldStory('story-3', { heldBySlotId: 'slot-3' }),
+        ],
+      });
+      const first = talkSpec();
+      const second = talkSpec({
+        slotId: 'slot-3',
+        slotPosition: 3,
+        storyIds: ['story-3'],
+        audioUrl: 'audio/talk-3.mp3',
+      });
+
+      expect(
+        await h.service.appendBlock('chan-1', 'tok-1', [first, second]),
+      ).toBe(0);
+      expect(h.persisted).toEqual([]);
     });
 
     it('commits two talk specs in order', async () => {
@@ -483,6 +587,19 @@ describe('QueueService', () => {
           slotPosition: 4,
           storyIds: ['story-4'],
           audioUrl: 'audio/talk-4.mp3',
+          voiceCast: {
+            ...CALL_IN_VOICE_CAST,
+            assignments: CALL_IN_VOICE_CAST.assignments.map((entry) =>
+              entry.rotating ? { ...entry, voiceId: 'caller-two' } : entry,
+            ),
+          },
+          rotationHints: [
+            {
+              speaker: 'Caller',
+              afterVoiceId: 'caller-one',
+              afterVoiceCatalogVersion: 'test-catalog-v1',
+            },
+          ],
         }),
       ]);
 

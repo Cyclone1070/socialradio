@@ -1,5 +1,7 @@
 import { EntitySchema, DeferMode } from '@mikro-orm/core';
 import { Channel } from '../../../channel/entities/channel.entity';
+import { ChannelVoiceRotation } from '../../../channel/entities/channel-voice-rotation.entity';
+import { SegmentVoiceCast } from '../../../channel/entities/segment-voice-cast.entity';
 import {
   Segment,
   MusicSegment,
@@ -306,4 +308,84 @@ export const BreakLinerSegmentSchema = new EntitySchema<
   extends: SegmentSchema,
   discriminatorValue: 'break_liner',
   properties: {},
+});
+
+export const ChannelVoiceRotationSchema =
+  new EntitySchema<ChannelVoiceRotation>({
+    class: ChannelVoiceRotation,
+    tableName: 'channel_voice_rotation',
+    properties: {
+      id: {
+        type: 'uuid',
+        primary: true,
+        defaultRaw: 'gen_random_uuid()',
+        accessor: true,
+      },
+      channelId: {
+        kind: 'm:1',
+        entity: () => Channel,
+        joinColumn: 'channel_id',
+        mapToPk: true,
+        deleteRule: 'cascade',
+      },
+      speaker: { type: 'string', accessor: true },
+      lastVoiceId: { type: 'string', accessor: true },
+      voiceCatalogVersion: { type: 'string', accessor: true },
+      updatedAt: { type: 'Date', defaultRaw: 'now()', accessor: true },
+    },
+    uniques: [{ properties: ['channelId', 'speaker'] }],
+    checks: [
+      {
+        name: 'channel_voice_rotation_speaker_not_empty',
+        expression: 'length(trim(speaker)) > 0',
+      },
+      {
+        name: 'channel_voice_rotation_last_voice_not_empty',
+        expression: 'length(trim(last_voice_id)) > 0',
+      },
+      {
+        name: 'channel_voice_rotation_catalog_version_not_empty',
+        expression: 'length(trim(voice_catalog_version)) > 0',
+      },
+    ],
+  });
+
+export const SegmentVoiceCastSchema = new EntitySchema<SegmentVoiceCast>({
+  class: SegmentVoiceCast,
+  tableName: 'segment_voice_cast',
+  properties: {
+    id: {
+      type: 'uuid',
+      primary: true,
+      defaultRaw: 'gen_random_uuid()',
+      accessor: true,
+    },
+    segmentId: {
+      kind: 'm:1',
+      entity: () => Segment,
+      joinColumn: 'segment_id',
+      mapToPk: true,
+      deleteRule: 'cascade',
+    },
+    speaker: { type: 'string', accessor: true },
+    voiceId: { type: 'string', accessor: true },
+    voiceCatalogVersion: { type: 'string', accessor: true },
+    createdAt: { type: 'Date', defaultRaw: 'now()', accessor: true },
+  },
+  uniques: [{ properties: ['segmentId', 'speaker'] }],
+  indexes: [{ properties: ['segmentId'] }],
+  checks: [
+    {
+      name: 'segment_voice_cast_speaker_not_empty',
+      expression: 'length(trim(speaker)) > 0',
+    },
+    {
+      name: 'segment_voice_cast_voice_id_not_empty',
+      expression: 'length(trim(voice_id)) > 0',
+    },
+    {
+      name: 'segment_voice_cast_catalog_version_not_empty',
+      expression: 'length(trim(voice_catalog_version)) > 0',
+    },
+  ],
 });

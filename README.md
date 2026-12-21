@@ -122,7 +122,7 @@ sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mo
 sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-`npm run gate` is green today: **127 suites / 1,249 tests** plus **CLI 7 suites / 43 tests**.
+`npm run gate` is green today: **128 suites / 1,257 tests** plus **CLI 7 suites / 43 tests**.
 It covers the content pipeline, story lifecycle, grouping, typed gate, writer/reviewer loop,
 line-up and slot filling, script validation, voice casting contract and architecture guardrails.
 

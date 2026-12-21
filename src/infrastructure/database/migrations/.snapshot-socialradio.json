@@ -1,5 +1,7 @@
 {
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "name": "public",
   "tables": [
     {
@@ -153,7 +155,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["canonical_url"],
+          "columnNames": [
+            "canonical_url"
+          ],
           "composite": false,
           "keyName": "article_canonical_url_unique",
           "constraint": true,
@@ -162,7 +166,9 @@
         },
         {
           "keyName": "article_published_at_index",
-          "columnNames": ["published_at"],
+          "columnNames": [
+            "published_at"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -170,7 +176,9 @@
         },
         {
           "keyName": "article_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -268,7 +276,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["file_path"],
+          "columnNames": [
+            "file_path"
+          ],
           "composite": false,
           "keyName": "break_liner_file_path_unique",
           "constraint": true,
@@ -277,7 +287,9 @@
         },
         {
           "keyName": "break_liner_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -381,7 +393,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["file_path"],
+          "columnNames": [
+            "file_path"
+          ],
           "composite": false,
           "keyName": "jingle_file_path_unique",
           "constraint": true,
@@ -390,7 +404,9 @@
         },
         {
           "keyName": "jingle_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -510,7 +526,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["file_path"],
+          "columnNames": [
+            "file_path"
+          ],
           "composite": false,
           "keyName": "music_track_file_path_unique",
           "constraint": true,
@@ -519,7 +537,9 @@
         },
         {
           "keyName": "music_track_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -703,7 +723,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["url"],
+          "columnNames": [
+            "url"
+          ],
           "composite": false,
           "keyName": "rss_feed_url_unique",
           "constraint": true,
@@ -712,7 +734,9 @@
         },
         {
           "keyName": "rss_feed_fetch_cooldown_until_index",
-          "columnNames": ["fetch_cooldown_until"],
+          "columnNames": [
+            "fetch_cooldown_until"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -720,7 +744,9 @@
         },
         {
           "keyName": "rss_feed_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -846,7 +872,9 @@
       "indexes": [
         {
           "keyName": "article_source_rss_feed_id_index",
-          "columnNames": ["rss_feed_id"],
+          "columnNames": [
+            "rss_feed_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -854,7 +882,10 @@
         },
         {
           "keyName": "article_source_rss_feed_id_guid_unique",
-          "columnNames": ["rss_feed_id", "guid"],
+          "columnNames": [
+            "rss_feed_id",
+            "guid"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -862,7 +893,10 @@
         },
         {
           "keyName": "article_source_article_id_rss_feed_id_unique",
-          "columnNames": ["article_id", "rss_feed_id"],
+          "columnNames": [
+            "article_id",
+            "rss_feed_id"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -870,7 +904,9 @@
         },
         {
           "keyName": "article_source_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -881,18 +917,26 @@
       "foreignKeys": {
         "article_source_article_id_foreign": {
           "constraintName": "article_source_article_id_foreign",
-          "columnNames": ["article_id"],
+          "columnNames": [
+            "article_id"
+          ],
           "localTableName": "public.article_source",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.article",
           "deleteRule": "cascade",
           "updateRule": "cascade"
         },
         "article_source_rss_feed_id_foreign": {
           "constraintName": "article_source_rss_feed_id_foreign",
-          "columnNames": ["rss_feed_id"],
+          "columnNames": [
+            "rss_feed_id"
+          ],
           "localTableName": "public.article_source",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.rss_feed",
           "deleteRule": "cascade",
           "updateRule": "cascade"
@@ -1125,7 +1169,10 @@
         },
         {
           "keyName": "scrape_job_state_run_at_index",
-          "columnNames": ["state", "run_at"],
+          "columnNames": [
+            "state",
+            "run_at"
+          ],
           "composite": true,
           "constraint": false,
           "primary": false,
@@ -1133,7 +1180,9 @@
         },
         {
           "keyName": "scrape_job_leased_until_index",
-          "columnNames": ["leased_until"],
+          "columnNames": [
+            "leased_until"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -1141,7 +1190,9 @@
         },
         {
           "keyName": "scrape_job_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1342,7 +1393,11 @@
       "indexes": [
         {
           "keyName": "story_match_pair_key_method_method_version_unique",
-          "columnNames": ["pair_key", "method", "method_version"],
+          "columnNames": [
+            "pair_key",
+            "method",
+            "method_version"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -1350,7 +1405,9 @@
         },
         {
           "keyName": "story_match_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1512,7 +1569,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["name"],
+          "columnNames": [
+            "name"
+          ],
           "composite": false,
           "keyName": "subreddit_name_unique",
           "constraint": true,
@@ -1521,7 +1580,9 @@
         },
         {
           "keyName": "subreddit_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1758,7 +1819,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["reddit_id"],
+          "columnNames": [
+            "reddit_id"
+          ],
           "composite": false,
           "keyName": "post_reddit_id_unique",
           "constraint": true,
@@ -1767,7 +1830,9 @@
         },
         {
           "keyName": "post_subreddit_id_index",
-          "columnNames": ["subreddit_id"],
+          "columnNames": [
+            "subreddit_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -1775,7 +1840,9 @@
         },
         {
           "keyName": "post_scraped_at_index",
-          "columnNames": ["scraped_at"],
+          "columnNames": [
+            "scraped_at"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -1783,7 +1850,9 @@
         },
         {
           "keyName": "post_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1800,9 +1869,13 @@
       "foreignKeys": {
         "post_subreddit_id_foreign": {
           "constraintName": "post_subreddit_id_foreign",
-          "columnNames": ["subreddit_id"],
+          "columnNames": [
+            "subreddit_id"
+          ],
           "localTableName": "public.post",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.subreddit",
           "deleteRule": "cascade",
           "updateRule": "cascade"
@@ -2042,7 +2115,9 @@
       "indexes": [
         {
           "keyName": "post_media_post_id_index",
-          "columnNames": ["post_id"],
+          "columnNames": [
+            "post_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -2050,7 +2125,10 @@
         },
         {
           "keyName": "post_media_post_id_position_unique",
-          "columnNames": ["post_id", "position"],
+          "columnNames": [
+            "post_id",
+            "position"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -2058,7 +2136,9 @@
         },
         {
           "keyName": "post_media_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -2100,9 +2180,13 @@
       "foreignKeys": {
         "post_media_post_id_foreign": {
           "constraintName": "post_media_post_id_foreign",
-          "columnNames": ["post_id"],
+          "columnNames": [
+            "post_id"
+          ],
           "localTableName": "public.post_media",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.post",
           "deleteRule": "cascade",
           "updateRule": "cascade"
@@ -2261,7 +2345,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["reddit_id"],
+          "columnNames": [
+            "reddit_id"
+          ],
           "composite": false,
           "keyName": "comment_reddit_id_unique",
           "constraint": true,
@@ -2270,7 +2356,9 @@
         },
         {
           "keyName": "comment_post_id_index",
-          "columnNames": ["post_id"],
+          "columnNames": [
+            "post_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -2278,7 +2366,9 @@
         },
         {
           "keyName": "comment_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -2289,9 +2379,13 @@
       "foreignKeys": {
         "comment_post_id_foreign": {
           "constraintName": "comment_post_id_foreign",
-          "columnNames": ["post_id"],
+          "columnNames": [
+            "post_id"
+          ],
           "localTableName": "public.comment",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.post",
           "deleteRule": "cascade",
           "updateRule": "cascade"
@@ -2386,7 +2480,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["email"],
+          "columnNames": [
+            "email"
+          ],
           "composite": false,
           "keyName": "user_email_unique",
           "constraint": true,
@@ -2395,7 +2491,9 @@
         },
         {
           "keyName": "user_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -2676,7 +2774,9 @@
       "indexes": [
         {
           "keyName": "channel_current_segment_id_index",
-          "columnNames": ["current_segment_id"],
+          "columnNames": [
+            "current_segment_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -2684,7 +2784,9 @@
         },
         {
           "keyName": "channel_owner_id_index",
-          "columnNames": ["owner_id"],
+          "columnNames": [
+            "owner_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -2692,7 +2794,9 @@
         },
         {
           "keyName": "channel_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -2729,18 +2833,26 @@
       "foreignKeys": {
         "channel_owner_id_foreign": {
           "constraintName": "channel_owner_id_foreign",
-          "columnNames": ["owner_id"],
+          "columnNames": [
+            "owner_id"
+          ],
           "localTableName": "public.channel",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.user",
           "deleteRule": "set null",
           "updateRule": "cascade"
         },
         "channel_current_segment_id_foreign": {
           "constraintName": "channel_current_segment_id_foreign",
-          "columnNames": ["current_segment_id"],
+          "columnNames": [
+            "current_segment_id"
+          ],
           "localTableName": "public.channel",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.segment",
           "deleteRule": "set null",
           "updateRule": "cascade",
@@ -2917,7 +3029,9 @@
       "indexes": [
         {
           "keyName": "slot_channel_id_index",
-          "columnNames": ["channel_id"],
+          "columnNames": [
+            "channel_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -2925,7 +3039,10 @@
         },
         {
           "keyName": "slot_channel_id_position_unique",
-          "columnNames": ["channel_id", "position"],
+          "columnNames": [
+            "channel_id",
+            "position"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -2933,7 +3050,9 @@
         },
         {
           "keyName": "slot_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -2975,9 +3094,13 @@
       "foreignKeys": {
         "slot_channel_id_foreign": {
           "constraintName": "slot_channel_id_foreign",
-          "columnNames": ["channel_id"],
+          "columnNames": [
+            "channel_id"
+          ],
           "localTableName": "public.slot",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.channel",
           "deleteRule": "cascade",
           "updateRule": "cascade"
@@ -3073,7 +3196,10 @@
       "indexes": [
         {
           "keyName": "slot_source_slot_id_reddit_source_id_unique",
-          "columnNames": ["slot_id", "reddit_source_id"],
+          "columnNames": [
+            "slot_id",
+            "reddit_source_id"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -3081,7 +3207,10 @@
         },
         {
           "keyName": "slot_source_slot_id_rss_feed_id_unique",
-          "columnNames": ["slot_id", "rss_feed_id"],
+          "columnNames": [
+            "slot_id",
+            "rss_feed_id"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -3089,7 +3218,9 @@
         },
         {
           "keyName": "slot_source_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -3116,27 +3247,39 @@
       "foreignKeys": {
         "slot_source_slot_id_foreign": {
           "constraintName": "slot_source_slot_id_foreign",
-          "columnNames": ["slot_id"],
+          "columnNames": [
+            "slot_id"
+          ],
           "localTableName": "public.slot_source",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.slot",
           "deleteRule": "cascade",
           "updateRule": "cascade"
         },
         "slot_source_reddit_source_id_foreign": {
           "constraintName": "slot_source_reddit_source_id_foreign",
-          "columnNames": ["reddit_source_id"],
+          "columnNames": [
+            "reddit_source_id"
+          ],
           "localTableName": "public.slot_source",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.subreddit",
           "deleteRule": "restrict",
           "updateRule": "cascade"
         },
         "slot_source_rss_feed_id_foreign": {
           "constraintName": "slot_source_rss_feed_id_foreign",
-          "columnNames": ["rss_feed_id"],
+          "columnNames": [
+            "rss_feed_id"
+          ],
           "localTableName": "public.slot_source",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.rss_feed",
           "deleteRule": "restrict",
           "updateRule": "cascade"
@@ -3239,7 +3382,12 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["music", "talk", "jingle", "break_liner"],
+          "enumItems": [
+            "music",
+            "talk",
+            "jingle",
+            "break_liner"
+          ],
           "mappedType": "string"
         },
         "created_at": {
@@ -3359,7 +3507,9 @@
       "schema": "public",
       "indexes": [
         {
-          "columnNames": ["type"],
+          "columnNames": [
+            "type"
+          ],
           "composite": false,
           "keyName": "segment_type_index",
           "constraint": false,
@@ -3368,7 +3518,9 @@
         },
         {
           "keyName": "segment_channel_id_index",
-          "columnNames": ["channel_id"],
+          "columnNames": [
+            "channel_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -3376,7 +3528,10 @@
         },
         {
           "keyName": "segment_channel_id_play_order_unique",
-          "columnNames": ["channel_id", "play_order"],
+          "columnNames": [
+            "channel_id",
+            "play_order"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -3384,7 +3539,9 @@
         },
         {
           "keyName": "segment_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -3426,18 +3583,26 @@
       "foreignKeys": {
         "segment_channel_id_foreign": {
           "constraintName": "segment_channel_id_foreign",
-          "columnNames": ["channel_id"],
+          "columnNames": [
+            "channel_id"
+          ],
           "localTableName": "public.segment",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.channel",
           "deleteRule": "cascade",
           "updateRule": "cascade"
         },
         "segment_slot_id_foreign": {
           "constraintName": "segment_slot_id_foreign",
-          "columnNames": ["slot_id"],
+          "columnNames": [
+            "slot_id"
+          ],
           "localTableName": "public.segment",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.slot",
           "deleteRule": "set null",
           "updateRule": "cascade"
@@ -3853,7 +4018,11 @@
       "indexes": [
         {
           "keyName": "story_channel_id_status_kind_index",
-          "columnNames": ["channel_id", "status", "kind"],
+          "columnNames": [
+            "channel_id",
+            "status",
+            "kind"
+          ],
           "composite": true,
           "constraint": false,
           "primary": false,
@@ -3861,7 +4030,9 @@
         },
         {
           "keyName": "story_use_by_at_index",
-          "columnNames": ["use_by_at"],
+          "columnNames": [
+            "use_by_at"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -3869,7 +4040,9 @@
         },
         {
           "keyName": "story_cooldown_until_index",
-          "columnNames": ["cooldown_until"],
+          "columnNames": [
+            "cooldown_until"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -3877,7 +4050,9 @@
         },
         {
           "keyName": "story_aired_segment_id_index",
-          "columnNames": ["aired_segment_id"],
+          "columnNames": [
+            "aired_segment_id"
+          ],
           "composite": false,
           "constraint": false,
           "primary": false,
@@ -3885,7 +4060,9 @@
         },
         {
           "keyName": "story_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -3952,27 +4129,39 @@
       "foreignKeys": {
         "story_channel_id_foreign": {
           "constraintName": "story_channel_id_foreign",
-          "columnNames": ["channel_id"],
+          "columnNames": [
+            "channel_id"
+          ],
           "localTableName": "public.story",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.channel",
           "deleteRule": "cascade",
           "updateRule": "cascade"
         },
         "story_held_by_slot_id_foreign": {
           "constraintName": "story_held_by_slot_id_foreign",
-          "columnNames": ["held_by_slot_id"],
+          "columnNames": [
+            "held_by_slot_id"
+          ],
           "localTableName": "public.story",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.slot",
           "deleteRule": "set null",
           "updateRule": "cascade"
         },
         "story_aired_segment_id_foreign": {
           "constraintName": "story_aired_segment_id_foreign",
-          "columnNames": ["aired_segment_id"],
+          "columnNames": [
+            "aired_segment_id"
+          ],
           "localTableName": "public.story",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.segment",
           "deleteRule": "set null",
           "updateRule": "cascade"
@@ -4260,7 +4449,10 @@
       "indexes": [
         {
           "keyName": "story_item_channel_id_suppressed_index",
-          "columnNames": ["channel_id", "suppressed"],
+          "columnNames": [
+            "channel_id",
+            "suppressed"
+          ],
           "composite": true,
           "constraint": false,
           "primary": false,
@@ -4268,7 +4460,11 @@
         },
         {
           "keyName": "story_item_channel_id_item_kind_item_id_unique",
-          "columnNames": ["channel_id", "item_kind", "item_id"],
+          "columnNames": [
+            "channel_id",
+            "item_kind",
+            "item_id"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -4276,7 +4472,11 @@
         },
         {
           "keyName": "story_item_story_id_item_kind_item_id_unique",
-          "columnNames": ["story_id", "item_kind", "item_id"],
+          "columnNames": [
+            "story_id",
+            "item_kind",
+            "item_id"
+          ],
           "composite": true,
           "constraint": true,
           "primary": false,
@@ -4284,7 +4484,9 @@
         },
         {
           "keyName": "story_item_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -4311,19 +4513,353 @@
       "foreignKeys": {
         "story_item_channel_id_foreign": {
           "constraintName": "story_item_channel_id_foreign",
-          "columnNames": ["channel_id"],
+          "columnNames": [
+            "channel_id"
+          ],
           "localTableName": "public.story_item",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.channel",
           "deleteRule": "cascade",
           "updateRule": "cascade"
         },
         "story_item_story_id_foreign": {
           "constraintName": "story_item_story_id_foreign",
-          "columnNames": ["story_id"],
+          "columnNames": [
+            "story_id"
+          ],
           "localTableName": "public.story_item",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.story",
+          "deleteRule": "cascade",
+          "updateRule": "cascade"
+        }
+      },
+      "nativeEnums": {}
+    },
+    {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "gen_random_uuid()",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "segment_id": {
+          "name": "segment_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "speaker": {
+          "name": "speaker",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "voice_id": {
+          "name": "voice_id",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "voice_catalog_version": {
+          "name": "voice_catalog_version",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": "now()",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        }
+      },
+      "name": "segment_voice_cast",
+      "schema": "public",
+      "indexes": [
+        {
+          "keyName": "segment_voice_cast_segment_id_index",
+          "columnNames": [
+            "segment_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false
+        },
+        {
+          "keyName": "segment_voice_cast_segment_id_speaker_unique",
+          "columnNames": [
+            "segment_id",
+            "speaker"
+          ],
+          "composite": true,
+          "constraint": true,
+          "primary": false,
+          "unique": true
+        },
+        {
+          "keyName": "segment_voice_cast_pkey",
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "segment_voice_cast_speaker_not_empty",
+          "expression": "length(trim(speaker)) > 0",
+          "definition": "check ((length(trim(speaker)) > 0))"
+        },
+        {
+          "name": "segment_voice_cast_voice_id_not_empty",
+          "expression": "length(trim(voice_id)) > 0",
+          "definition": "check ((length(trim(voice_id)) > 0))"
+        },
+        {
+          "name": "segment_voice_cast_catalog_version_not_empty",
+          "expression": "length(trim(voice_catalog_version)) > 0",
+          "definition": "check ((length(trim(voice_catalog_version)) > 0))"
+        }
+      ],
+      "foreignKeys": {
+        "segment_voice_cast_segment_id_foreign": {
+          "constraintName": "segment_voice_cast_segment_id_foreign",
+          "columnNames": [
+            "segment_id"
+          ],
+          "localTableName": "public.segment_voice_cast",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.segment",
+          "deleteRule": "cascade",
+          "updateRule": "cascade"
+        }
+      },
+      "nativeEnums": {}
+    },
+    {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "gen_random_uuid()",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "channel_id": {
+          "name": "channel_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "speaker": {
+          "name": "speaker",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "last_voice_id": {
+          "name": "last_voice_id",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "voice_catalog_version": {
+          "name": "voice_catalog_version",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": "now()",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        }
+      },
+      "name": "channel_voice_rotation",
+      "schema": "public",
+      "indexes": [
+        {
+          "keyName": "channel_voice_rotation_channel_id_speaker_unique",
+          "columnNames": [
+            "channel_id",
+            "speaker"
+          ],
+          "composite": true,
+          "constraint": true,
+          "primary": false,
+          "unique": true
+        },
+        {
+          "keyName": "channel_voice_rotation_pkey",
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "channel_voice_rotation_speaker_not_empty",
+          "expression": "length(trim(speaker)) > 0",
+          "definition": "check ((length(trim(speaker)) > 0))"
+        },
+        {
+          "name": "channel_voice_rotation_last_voice_not_empty",
+          "expression": "length(trim(last_voice_id)) > 0",
+          "definition": "check ((length(trim(last_voice_id)) > 0))"
+        },
+        {
+          "name": "channel_voice_rotation_catalog_version_not_empty",
+          "expression": "length(trim(voice_catalog_version)) > 0",
+          "definition": "check ((length(trim(voice_catalog_version)) > 0))"
+        }
+      ],
+      "foreignKeys": {
+        "channel_voice_rotation_channel_id_foreign": {
+          "constraintName": "channel_voice_rotation_channel_id_foreign",
+          "columnNames": [
+            "channel_id"
+          ],
+          "localTableName": "public.channel_voice_rotation",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.channel",
           "deleteRule": "cascade",
           "updateRule": "cascade"
         }

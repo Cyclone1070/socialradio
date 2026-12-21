@@ -17,6 +17,25 @@ export type BaseVoiceId = (typeof BASE_VOICE_IDS)[number];
 /** An app-visible, catalogue-owned voice identity. Never a model speaker id. */
 export type VoiceId = string;
 
+/** One actor's resolved voice in a catalogue version (domain cast report). */
+export interface VoiceCastAssignment {
+  speaker: string;
+  voiceId: VoiceId;
+  rotating: boolean;
+}
+
+export interface VoiceCast {
+  voiceCatalogVersion: string;
+  assignments: readonly VoiceCastAssignment[];
+}
+
+/** The channel's committed predecessor for a rotating speaker. */
+export interface VoiceRotationHint {
+  speaker: string;
+  afterVoiceId: VoiceId | null;
+  afterVoiceCatalogVersion: string | null;
+}
+
 /** Stable FX chains implemented by the render worker (tts/renderer/audio.py). */
 export const SPEECH_FX_CHAINS = ['telephone-band', 'guest-room'] as const;
 export type SpeechFxChain = (typeof SPEECH_FX_CHAINS)[number];
@@ -66,6 +85,8 @@ export interface SpeechRenderJob {
   voiceCatalogVersion: string;
   turns: readonly SpeechTurnPlan[];
   output: SpeechOutputFormat;
+  /** Absolute Unix-ms deadline for this render attempt, when the caller set one. */
+  deadlineAtEpochMs?: number;
 }
 
 export interface RenderedClip {
@@ -100,6 +121,8 @@ export class SpeechRenderError extends Error {
   constructor(
     message: string,
     readonly retryable: boolean,
+    /** Server-provided delay before a retryable response (e.g. Retry-After). */
+    readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'SpeechRenderError';

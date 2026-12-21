@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { Channel } from './entities/channel.entity';
+import { ChannelVoiceRotation } from './entities/channel-voice-rotation.entity';
 import { LineupService, type NextSlotResult } from './lineup.service';
 import { StoryContract } from '../story/story.contract';
 import type {
@@ -14,7 +15,7 @@ import type {
   ScriptTurn,
 } from '../script/types/script.types';
 import { encodeScript } from '../script/script-document';
-import type { TalkData } from '../voice/types/audio.types';
+import type { TalkData, VoiceCast } from '../voice/types/audio.types';
 import { ContentContract } from '../content/content.contract';
 import type { LineupSlotDto } from './dto/lineup-response.dto';
 import {
@@ -102,11 +103,21 @@ function makeScript(overrides: ScriptOverrides = {}): Script {
   };
 }
 
+const DEFAULT_VOICE_CAST: VoiceCast = {
+  voiceCatalogVersion: 'test-catalog-v1',
+  assignments: [
+    { speaker: 'Nina', voiceId: 'host-nina', rotating: false },
+    { speaker: 'Sam', voiceId: 'host-sam', rotating: false },
+    { speaker: 'Caller', voiceId: 'caller-one', rotating: true },
+  ],
+};
+
 function makeTalkData(overrides: Partial<TalkData> = {}): TalkData {
   return {
     filePath: 'audio/talk-1.mp3',
     durationSeconds: 900,
     storyIds: ['story-1'],
+    voiceCast: DEFAULT_VOICE_CAST,
     ...overrides,
   };
 }
@@ -156,6 +167,7 @@ describe('SlotFillerService', () => {
     nativeUpdate: jest.Mock;
   };
   let segmentRepo: { findOne: jest.Mock };
+  let rotationRepo: { find: jest.Mock };
   let service: SlotFillerService;
   let lease: ReturnType<typeof makeLease>;
 
@@ -182,6 +194,7 @@ describe('SlotFillerService', () => {
       nativeUpdate: jest.fn().mockResolvedValue(1),
     };
     segmentRepo = { findOne: jest.fn().mockResolvedValue(null) };
+    rotationRepo = { find: jest.fn().mockResolvedValue([]) };
 
     storyContract.pickForSlot.mockResolvedValue({
       stories: [makeStory('story-1')],
@@ -200,6 +213,7 @@ describe('SlotFillerService', () => {
       contentContract as unknown as ContentContract,
       channelRepo as never,
       segmentRepo as never,
+      rotationRepo as never,
     );
     lease = makeLease();
   });
@@ -441,6 +455,11 @@ describe('SlotFillerService', () => {
       expect(voiceContract.synthesizeScript).toHaveBeenCalledWith(
         script,
         expect.stringMatching(/^audio\/talk-[A-Za-z0-9-]+\.mp3$/),
+        expect.objectContaining({
+          channelId: 'chan-1',
+          rotationHints: [],
+          deadlineAtEpochMs: expect.any(Number) as number,
+        }) as object,
       );
       expect(result.specs).toEqual([
         {
@@ -452,6 +471,8 @@ describe('SlotFillerService', () => {
           audioUrl: 'audio/talk-custom.mp3',
           durationSeconds: 870,
           script: encodeScript(script),
+          voiceCast: DEFAULT_VOICE_CAST,
+          rotationHints: [],
         },
       ]);
       expect(storyContract.releaseHolds).not.toHaveBeenCalled();
@@ -861,6 +882,72 @@ describe('SlotFillerService', () => {
       expect(voiceContract.synthesizeScript).not.toHaveBeenCalled();
       expect(result.specs).toEqual([]);
       expect(result.stopReason).toBe('failed');
+    });
+  });
+
+  describe('voice rotation hints', () => {
+    it('reads the committed channel predecessor and chains the second slot cast', async () => {
+      const first = makeSlot({ id: 'slot-1', position: 1 });
+      const second = makeSlot({ id: 'slot-2', position: 2 });
+      lineup.nextSlot
+        .mockResolvedValueOnce(makeNextSlot(first, 2, [1, 2]))
+        .mockResolvedValueOnce(makeNextSlot(second, null, [1, 2]));
+      storyContract.pickForSlot
+        .mockResolvedValueOnce({ stories: [makeStory('story-1')] })
+        .mockResolvedValueOnce({ stories: [makeStory('story-2')] });
+      scriptContract.writeScript
+        .mockResolvedValueOnce({
+          kind: 'ready',
+          remainingIssues: [],
+          script: makeScript(),
+        })
+        .mockResolvedValueOnce({
+          kind: 'ready',
+          remainingIssues: [],
+          script: makeScript({ slotId: 'slot-2', storyIds: ['story-2'] }),
+        });
+      rotationRepo.find.mockResolvedValue([
+        new ChannelVoiceRotation(
+          'chan-1',
+          'Caller',
+          'caller-one',
+          'test-catalog-v1',
+        ),
+      ]);
+      const cast = (voiceId: string) => ({
+        voiceCatalogVersion: 'test-catalog-v1',
+        assignments: DEFAULT_VOICE_CAST.assignments.map((entry) =>
+          entry.rotating ? { ...entry, voiceId } : entry,
+        ),
+      });
+      voiceContract.synthesizeScript
+        .mockResolvedValueOnce(makeTalkData({ voiceCast: cast('caller-two') }))
+        .mockResolvedValueOnce(
+          makeTalkData({ voiceCast: cast('caller-three') }),
+        );
+
+      await service.fillBlock('chan-1', lease);
+
+      expect(voiceContract.synthesizeScript).toHaveBeenCalledTimes(2);
+      const calls = voiceContract.synthesizeScript.mock.calls as unknown as [
+        unknown,
+        unknown,
+        { rotationHints: unknown },
+      ][];
+      expect(calls[0][2].rotationHints).toEqual([
+        {
+          speaker: 'Caller',
+          afterVoiceId: 'caller-one',
+          afterVoiceCatalogVersion: 'test-catalog-v1',
+        },
+      ]);
+      expect(calls[1][2].rotationHints).toEqual([
+        {
+          speaker: 'Caller',
+          afterVoiceId: 'caller-two',
+          afterVoiceCatalogVersion: 'test-catalog-v1',
+        },
+      ]);
     });
   });
 

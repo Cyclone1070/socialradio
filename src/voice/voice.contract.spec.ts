@@ -7,6 +7,7 @@ import {
 } from '../script/types/script.schema';
 import { SCRIPT_SPEAKERS } from '../script/script-validator';
 import { createApp } from '../../voice-service/src/app';
+import type { SynthesizeRequestContext } from '../../voice-service/src/app';
 import {
   TURN_PACES as VOICE_TURN_PACES,
   TURN_STYLES as VOICE_TURN_STYLES,
@@ -47,13 +48,37 @@ describe('the app-to-voice delivery contract', () => {
     })),
   };
 
-  const appWith = (synthesize: jest.Mock): ReturnType<typeof createApp> =>
-    createApp(synthesize);
+  const context: SynthesizeRequestContext = {
+    channelId: 'channel-contract',
+    rotationHints: [],
+    deadlineAtEpochMs: 1_900_000_000_000,
+  };
+  const envelope = (innerScript: unknown = script) => ({
+    script: innerScript,
+    ...context,
+  });
+  const authorized = (call: request.Test): request.Test =>
+    call.set('authorization', 'Bearer contract-voice-token');
 
-  const synthesize = (): jest.Mock<Promise<Track>, [Script]> =>
+  const appWith = (synthesize: jest.Mock): ReturnType<typeof createApp> =>
+    createApp(synthesize, undefined, 'contract-voice-token');
+
+  const synthesize = (): jest.Mock<
+    Promise<Track>,
+    [Script, SynthesizeRequestContext]
+  > =>
     jest
-      .fn<Promise<Track>, [Script]>()
-      .mockResolvedValue({ audio, seconds: 2.5 });
+      .fn<Promise<Track>, [Script, SynthesizeRequestContext]>()
+      .mockResolvedValue({
+        audio,
+        seconds: 2.5,
+        voiceCast: {
+          voiceCatalogVersion: 'contract-catalog',
+          assignments: [
+            { speaker: 'Nina', voiceId: 'host-nina', rotating: false },
+          ],
+        },
+      });
 
   it('keeps the voice-service style, pace and vocal-tag mirrors equal to the script vocabulary', () => {
     expect(VOICE_TURN_STYLES).toEqual(TURN_STYLES);
@@ -64,9 +89,9 @@ describe('the app-to-voice delivery contract', () => {
   it('carries every turn delivery across the HTTP boundary', async () => {
     const synthesizeMock = synthesize();
 
-    const res = await request(appWith(synthesizeMock))
-      .post('/synthesize')
-      .send(script);
+    const res = await authorized(
+      request(appWith(synthesizeMock)).post('/synthesize'),
+    ).send(envelope());
 
     expect(res.status).toBe(200);
     expect(synthesizeMock).toHaveBeenCalledTimes(1);
@@ -154,9 +179,9 @@ describe('the app-to-voice delivery contract', () => {
   ])('refuses a body with %s', async (_name, body) => {
     const synthesizeMock = synthesize();
 
-    const res = await request(appWith(synthesizeMock))
-      .post('/synthesize')
-      .send(body);
+    const res = await authorized(
+      request(appWith(synthesizeMock)).post('/synthesize'),
+    ).send(envelope(body));
 
     expect(res.status).toBe(400);
     expect(synthesizeMock).not.toHaveBeenCalled();

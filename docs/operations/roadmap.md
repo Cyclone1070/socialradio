@@ -157,7 +157,7 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (127 suites / 1,249 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (128 suites / 1,257 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS and media, and
@@ -250,11 +250,13 @@ Nina/Sam/Bob hosts and the 24-id derived caller pool. The former msedge
 dependency no longer blocks operation.
 
 - **Still open:** listen to the 24 new derived voices and finish the
-  structural-v1 / echo-comb pre-screens. Caller rotation is in-process and
-  resets on a voice-service restart; there is no `last_used_episode`
-  persistence. No warm OpenVoice batch-cost measurement exists yet.
-- **Done for the engine:** `POST /synthesize` is unchanged, duration is
-  measured from the produced MP3, and caller ids are returned. See
+  structural-v1 / echo-comb pre-screens. No warm OpenVoice batch-cost
+  measurement exists yet.
+- **Done for the engine:** `/synthesize` now takes the script plus channel
+  context, rotation hint and deadline in an authenticated envelope and returns
+  a typed voice cast. Per-channel rotation and segment voice evidence are
+  durable in Postgres and committed with the talk block. Duration is
+  measured from the produced MP3. See
   [../tts/README.md](../tts/README.md), [../tts/pipeline.md](../tts/pipeline.md),
   [../tts/cast.md](../tts/cast.md) and
   [../tts/provider-boundary.md](../tts/provider-boundary.md).

@@ -9,7 +9,6 @@ import {
 import { synthesizeTrack, validateSpeechRenderResult } from './synthesizer';
 import { Script, Turn, TurnDelivery } from './types';
 import { testVoiceCatalog } from './voice-catalog.fixture';
-import { createVoiceCaster } from './voices';
 
 const turn = (
   speaker: string,
@@ -88,78 +87,84 @@ describe('synthesizeTrack', () => {
       'voice',
     ]);
     expect(measureMp3Seconds(track.audio)).toBe(track.seconds);
-    expect(track.callerVoiceIds).toBeUndefined();
+    expect(track.voiceCast).toEqual({
+      voiceCatalogVersion: 'test-catalog-v1',
+      assignments: [
+        { speaker: 'Nina', voiceId: 'host-nina', rotating: false },
+        { speaker: 'Sam', voiceId: 'host-sam', rotating: false },
+      ],
+    });
   });
 
-  it('reports the rotating caller identity and advances it after success', async () => {
+  it('resolves a caller voice from the supplied predecessor and returns the typed cast', async () => {
     const catalog = testVoiceCatalog();
-    const caster = createVoiceCaster(catalog);
     const script = scriptOf([
       turn('Nina', 'We are live.'),
       turn('Caller', 'Hi Nina.'),
       turn('Sam', 'Go ahead.'),
     ]);
-    const first = await synthesizeTrack(script, makeRenderer().renderer, {
+    const track = await synthesizeTrack(script, makeRenderer().renderer, {
       catalog,
-      caster,
+      rotationHints: [
+        {
+          speaker: 'Caller',
+          afterVoiceId: 'caller-one',
+          afterVoiceCatalogVersion: catalog.version,
+        },
+      ],
+    });
+
+    expect(track.voiceCast).toEqual({
+      voiceCatalogVersion: catalog.version,
+      assignments: [
+        { speaker: 'Nina', voiceId: 'host-nina', rotating: false },
+        { speaker: 'Caller', voiceId: 'caller-two', rotating: true },
+        { speaker: 'Sam', voiceId: 'host-sam', rotating: false },
+      ],
+    });
+  });
+
+  it('is stateless: the same hint gives the same cast across calls', async () => {
+    const script = scriptOf([turn('Caller', 'Hi.')]);
+    const first = await synthesizeTrack(script, makeRenderer().renderer, {
+      catalog: testVoiceCatalog(),
     });
     const second = await synthesizeTrack(script, makeRenderer().renderer, {
-      catalog,
-      caster,
+      catalog: testVoiceCatalog(),
     });
-
-    expect(first.callerVoiceIds).toEqual(['caller-one']);
-    expect(second.callerVoiceIds).toEqual(['caller-two']);
+    expect(first.voiceCast.assignments[0].voiceId).toBe('caller-one');
+    expect(second.voiceCast.assignments[0].voiceId).toBe('caller-one');
   });
 
-  it('gives overlapping renders different callers during a slow GPU call', async () => {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const { renderer } = makeRenderer(async (job) => {
-      await gate;
-      return resultFor(job);
-    });
-    const catalog = testVoiceCatalog();
-    const caster = createVoiceCaster(catalog);
-    const script = scriptOf([turn('Caller', 'Hi.')]);
-    const first = synthesizeTrack(script, renderer, { catalog, caster });
-    const second = synthesizeTrack(script, renderer, { catalog, caster });
-
-    release();
-    const [a, b] = await Promise.all([first, second]);
-    expect(a.callerVoiceIds).toEqual(['caller-one']);
-    expect(b.callerVoiceIds).toEqual(['caller-two']);
-  });
-
-  it('does not consume a caller voice when the render fails', async () => {
-    const catalog = testVoiceCatalog();
-    const caster = createVoiceCaster(catalog);
-    const script = scriptOf([turn('Caller', 'Hi.')]);
-    const failing: SpeechRenderer = {
-      id: 'fake-libra',
-      render: () => Promise.reject(new SpeechRenderError('worker down', false)),
-    };
-
+  it('does not call the renderer when the deadline has already passed', async () => {
+    const { renderer, render } = makeRenderer();
     await expect(
-      synthesizeTrack(script, failing, { catalog, caster }),
-    ).rejects.toThrow('worker down');
-    expect(caster.cast(script.turns).voiceFor('Caller')).toBe('caller-one');
+      synthesizeTrack(scriptOf([turn('Nina', 'Hello.')]), renderer, {
+        catalog: testVoiceCatalog(),
+        deadlineAtEpochMs: Date.now() - 1,
+      }),
+    ).rejects.toThrow(/deadline/);
+    expect(render).not.toHaveBeenCalled();
   });
 
-  it('does not consume a caller voice when the result is invalid', async () => {
-    const catalog = testVoiceCatalog();
-    const caster = createVoiceCaster(catalog);
-    const script = scriptOf([turn('Caller', 'Hi.')]);
-    const { renderer } = makeRenderer((job) => {
-      const result = resultFor(job);
-      return Promise.resolve({ ...result, clips: result.clips.slice(0, 0) });
+  it('splits a large job into deterministic turn-boundary chunks', async () => {
+    const text = 'word '.repeat(1000);
+    const script = scriptOf([turn('Nina', text), turn('Sam', text)]);
+    const { renderer, render } = makeRenderer();
+    const track = await synthesizeTrack(script, renderer, {
+      catalog: testVoiceCatalog(),
     });
-    await expect(
-      synthesizeTrack(script, renderer, { catalog, caster }),
-    ).rejects.toThrow(/omitted clips/);
-    expect(caster.cast(script.turns).voiceFor('Caller')).toBe('caller-one');
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(render.mock.calls[0][0].turns.map((t) => t.turnId)).toEqual([
+      'turn-0',
+    ]);
+    expect(render.mock.calls[1][0].turns.map((t) => t.turnId)).toEqual([
+      'turn-1',
+    ]);
+    expect(render.mock.calls[0][0].jobId).not.toBe(
+      render.mock.calls[1][0].jobId,
+    );
+    expect(track.seconds).toBeGreaterThan(0);
   });
 
   it('retries a transient failure with the same job and succeeds', async () => {

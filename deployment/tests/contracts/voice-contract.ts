@@ -13,6 +13,7 @@
  * exits 0: a third-party endpoint being down is availability, not a broken contract.
  */
 const base = process.env.VOICE_SERVICE_URL;
+const serviceToken = process.env.VOICE_SERVICE_TOKEN;
 
 let failures = 0;
 const check = (held: boolean, msg: string): void => {
@@ -99,9 +100,19 @@ const SCRIPT = {
   ],
 };
 
+const envelope = (script: unknown = SCRIPT) => ({
+  script,
+  channelId: 'probe-channel',
+  rotationHints: [],
+  deadlineAtEpochMs: Date.now() + 300_000,
+});
+
 async function main(): Promise<void> {
   if (!base) {
     skip('VOICE_SERVICE_URL is not set - point it at a running voice service');
+  }
+  if (!serviceToken) {
+    skip('VOICE_SERVICE_TOKEN is not set - point it at the voice service credential');
   }
   process.stdout.write(`=== Contract: speech service at ${base} ===\n`);
 
@@ -109,8 +120,11 @@ async function main(): Promise<void> {
   try {
     response = await fetch(`${base}/synthesize`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(SCRIPT),
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${serviceToken}`,
+      },
+      body: JSON.stringify(envelope()),
     });
   } catch (err) {
     return skip(`voice service unreachable (${(err as Error).message})`);
@@ -137,10 +151,23 @@ async function main(): Promise<void> {
     `the reported duration is a positive number (${header})`,
   );
 
-  const callerVoiceIds = response.headers.get('x-caller-voice-ids');
+  const castHeader = response.headers.get('x-voice-cast');
+  let cast: { voiceCatalogVersion?: string; assignments?: { speaker: string; voiceId: string; rotating: boolean }[] } = {};
+  try {
+    cast = JSON.parse(castHeader ?? '{}') as typeof cast;
+  } catch {
+    check(false, 'the voice cast header is valid JSON');
+  }
   check(
-    callerVoiceIds !== null && callerVoiceIds.trim().length > 0,
-    `a Caller turn comes back with caller voice ids (${callerVoiceIds ?? 'missing'})`,
+    typeof cast.voiceCatalogVersion === 'string' &&
+      cast.voiceCatalogVersion.length > 0,
+    `the voice cast carries a catalogue version (${cast.voiceCatalogVersion ?? 'missing'})`,
+  );
+  check(
+    (cast.assignments ?? []).some(
+      (entry) => entry.speaker === 'Caller' && entry.rotating === true && entry.voiceId.length > 0,
+    ),
+    'a Caller turn comes back with a rotating voice in the typed cast',
   );
 
   let measured = 0;
@@ -165,11 +192,16 @@ async function main(): Promise<void> {
 
   const withoutDelivery = await fetch(`${base}/synthesize`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      ...SCRIPT,
-      turns: SCRIPT.turns.map(({ delivery: _delivery, ...turn }) => turn),
-    }),
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${serviceToken}`,
+    },
+    body: JSON.stringify(
+      envelope({
+        ...SCRIPT,
+        turns: SCRIPT.turns.map(({ delivery: _delivery, ...turn }) => turn),
+      }),
+    ),
   });
   check(
     withoutDelivery.status === 400,
@@ -179,8 +211,11 @@ async function main(): Promise<void> {
 
   const refused = await fetch(`${base}/synthesize`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...SCRIPT, turns: [] }),
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${serviceToken}`,
+    },
+    body: JSON.stringify(envelope({ ...SCRIPT, turns: [] })),
   });
   check(
     refused.status === 400,
