@@ -262,13 +262,14 @@ A turn's `delivery` flows unchanged into `VoiceContract.synthesizeScript(script,
 outputPath)`; there is no reporter cast argument. `voice-service` keeps its own
 zod-3 strict wire schema and a mirror of the turn enums/tags; the contract test
 loads both lists and posts accepted and rejected samples. Inside the voice
-service each spoken turn becomes `LibraSpeechRequest`
-(`voice-service/src/types.ts`): its validated text (retaining tags), cast voice,
-literal language `en`, style and optional pace, and a deterministic seed derived
-from the accepted script content and original turn position. The msedge
-placeholder strips only exact validated tag spans before speaking, never
-arbitrary angle text. The real Libra/OpenVoice engine remains the separate open
-TTS item.
+service each spoken turn becomes a `SpeechTurnPlan` in one
+`SpeechRenderJob` (`voice-service/src/speech-renderer.ts`, built by
+`buildSpeechJob` in `voice-service/src/speech-plan.ts`): its validated text
+(retaining tags), fully resolved `RenderVoice`, literal language `en`, style and
+optional pace, and a deterministic `seedForTurn` from the accepted script content
+and original turn position. The turn id is `turn-<original index>`. The job has no
+speaker name, channel, story or script document. See
+[tts/provider-boundary.md](tts/provider-boundary.md).
 
 ## Related
 

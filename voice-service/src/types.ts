@@ -63,21 +63,6 @@ export type Script = {
   outline?: string | null;
 };
 
-/**
- * The complete request for one spoken turn. The voice, language and seed are
- * chosen by this service after casting and never appear on the wire from the
- * app. `text` still contains validated inline vocal tags; the placeholder
- * synthesizer removes them only after this request is built.
- */
-export interface LibraSpeechRequest {
-  text: string;
-  voice: string;
-  language: 'en';
-  style: TurnStyle;
-  pace?: TurnPace;
-  seed: number;
-}
-
 /** What the service answers: the finished audio and how long it really is. */
 export type Track = {
   audio: Buffer;

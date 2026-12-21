@@ -1,389 +1,221 @@
 # TTS provider and worker boundary
 
-Last designed: **2026-12-21**. Status: **proposed; no code has changed.**
+Last verified: **2026-12-21**. Status: **implemented and deployed on Modal L4**. The
+transport smoke passed; the listening gate for the new derived pool is still
+pending.
 
-This is the design for putting the locked TTS pipeline behind a replaceable
-computation provider. It does not change the locked voice pipeline or quality
-gates; see [pipeline.md](pipeline.md), [cast.md](cast.md) and
-[quality-gates.md](quality-gates.md).
+This is the as-built boundary between `voice-service` and the GPU render
+worker. It does not change the locked pipeline or the approval rules in
+[pipeline.md](pipeline.md), [cast.md](cast.md) and [quality-gates.md](quality-gates.md).
 
 ## Decision
 
-Keep the app-facing boundary where it is. `src/voice` continues to call
-`voice-service` over HTTP with an accepted `Script`, and receives audio, its
-measured length and the caller voice ids. The app, the script and the database
-never see a provider, a model, a seed, a sample rate or a GPU URL.
+The app-facing boundary stays where it is: `src/voice` calls `voice-service`
+with an accepted `Script`, and gets audio, measured duration and optional
+`callerVoiceIds`. The app never sees a model, seed, sample rate, voice recipe
+or GPU URL.
 
-Put the new seam inside `voice-service`:
+`voice-service` owns **voice direction**:
 
-- `voice-service` owns **voice direction**: casting, caller rotation, seed
-  choice, the voice catalogue, and turning an accepted script into a planned
-  batch.
-- A new **render worker** owns **computation**: model loading, Libra synthesis,
-  terminal-frame repair, OpenVoice conversion, guest/caller FX and output
-  normalization. It does not know about channels, stories, speakers, rotation,
-  the app database or the script slice.
-- A `SpeechRenderer` port separates them. `voice-service` calls only that
-  interface. The Modal deployment, a later AWS or Google Cloud deployment of the
-  same worker, and the development `msedge` placeholder are adapters behind it.
+- load the immutable catalogue and bind every script-owned speaker to a voice;
+- maintain caller rotation, choose the deterministic seed and build one job;
+- send that job through the `SpeechRenderer` port;
+- validate every returned clip, reorder by `turnId`, concatenate, encode the
+  app MP3 and measure its duration.
 
-No new app slice and no shared domain package.
-
-## Ownership
-
-| Context | Owns | Must not know |
-|---|---|---|
-| `src/script` | spoken text, speaker identities, the allowed and required cast, and `delivery` | voice ids, voice assignments, models, providers |
-| `src/voice` (`VoiceContract`, `AudioService`) | `synthesizeScript`, HTTP to `voice-service`, audio storage and measured length | casting, provider details |
-| `voice-service` | bind each script speaker to a voice assignment; rotate caller voices; choose seeds; build the plan; call the renderer; order the returned clips; assemble and measure the final track | cloud/vendor SDKs and raw model shapes |
-| render worker | produce exactly the clips for one plan: Libra render, terminal repair, derived conversion, FX and resampling | channel, story, script, DB, casting, rotation |
-| `tts/quality` | offline gates and listening evidence | the online request flow |
-
-`SpeechRenderer` is an **outbound** port. The app cannot call it and no public
-`voice-service` route names a provider.
+The worker owns **computation only**: Libra-TTS synthesis, terminal repair,
+OpenVoice V2 conversion for derived voices, the stable FX chain, resampling and
+canonical per-turn WAV output. It receives a fully resolved job: no speaker
+name, channel, story, script or app credential crosses the boundary.
 
 ```text
-channel -> VoiceContract (src/voice) -> POST /synthesize -> voice-service
-                                                              |
-                                                cast + plan + order turns
-                                                              |
-                                                      SpeechRenderer (port)
-                                                        /             \
-                                           msedge (dev/test)     render worker
-                                                                  |
-                                                            Libra -> terminal repair
-                                                            -> OpenVoice -> FX
-                                                            -> canonical WAV
+channel -> VoiceContract -> POST /synthesize -> voice-service
+                                                |
+                                      cast + build SpeechRenderJob + log
+                                                |
+                                         SpeechRenderer port
+                                        /                     \
+                          msedge-placeholder           http-libra-openvoice-v2
+                          (explicit dev/test)                    |
+                                                       Modal L4 render worker
+                                                       Libra -> terminal repair
+                                                       -> OpenVoice -> FX
+                                                       -> canonical 24 kHz WAV
+                                                |
+                                  validate -> concat -> MP3 -> measure -> commit
 ```
 
-The worker will be deployed on Modal first and can later run on AWS or Google
-Cloud. `voice-service` sees only a configured endpoint and the port contract.
+## Contracts
 
-## The contracts
+The TypeScript port is `voice-service/src/speech-renderer.ts`: `RenderVoice`,
+`SpeechTurnPlan`, `SpeechRenderJob`, `SpeechRenderResult`, `SpeechRenderer`,
+`SpeechRenderError` and `SpeechRendererRegistry`. The job/output shape has
+`protocolVersion: 1`; output is always 24 kHz, mono, PCM16 WAV. `fxChain` is
+one of the two supported ids in `SPEECH_FX_CHAINS`. A derived voice crosses
+base voices and pins OpenVoice `tau: 0.3`, the reference id plus SHA-256 and
+the FX chain.
 
-These types are owned by the party that enforces them. They import no vendor SDK,
-no app script type and no Modal type.
+`voice-service/src/speech-plan.ts` (`buildSpeechJob`) turns an accepted script
+into one immutable job:
 
-### App -> voice-service: unchanged
+- stage-direction-only turns are removed by the existing `cleanSpokenText`;
+  every remaining turn keeps its original text and inline vocal tags;
+- `turnId` is `turn-<original index>`; `seedForTurn` is the deterministic
+  seed existing before this change;
+- the job id is a SHA-256 over the catalogue version and the resolved turns;
+  a retry resends the same object;
+- only the fully resolved `RenderVoice`, delivery, seed and text travel to the
+  worker. No role, story, channel or script document is in the job.
 
-`POST /synthesize` still takes an accepted `Script` (v2): each turn has
-`speaker`, `text` and `delivery` (`style`, optional `pace`).
-`VoiceContract.synthesizeScript` still returns stored audio, `durationSeconds`,
-`storyIds` and optional `callerVoiceIds`. No field is added. `voice-service`
-directly serves only this endpoint plus health.
+`voice-service/src/synthesizer.ts` (`synthesizeTrack`) logs the complete job
+once, then calls the selected renderer. `validateSpeechRenderResult` checks
+the returned `jobId` and `rendererId`, requires exactly one clip per turn with
+no extra or duplicate ids, validates every WAV as canonical 24 kHz mono PCM16
+and requires positive total samples. Clips are reordered by job order and their
+PCM is concatenated before the MP3 encode.
 
-### voice-service -> renderer: the new port
+The Python mirror is `tts/renderer/contract.py` (Pydantic, camelCase aliases,
+`extra="forbid"`, the same enums and constraints). The shared
+`tts/renderer/fixtures/speech-render-job.golden.json` is produced by the real
+TypeScript planner and is asserted by both the TypeScript and Python contract
+tests.
 
-```ts
-type VoiceId = string;                  // app-visible stable voice identity
-type BaseVoiceId =
-  | "nina" | "sam" | "bob" | "sofia" | "aliya" | "maya" | "omar" | "jon";
+## Voice catalogue and casting
 
-interface VoiceReference {
-  id: string;                           // catalog entry for an acted reference clip
-  sha256: string;                       // exact reference bytes used
-}
+`voice-service/catalog/voice-catalog.json` is the immutable snapshot loaded by
+`voice-service/src/voice-catalog.ts` at startup. Its Zod schema rejects unknown
+fields, unknown voice ids, duplicate ids/pool entries, unused voices, unsafe
+reference ids, unknown FX chains, a performer equal to the target, a tau other
+than 0.3 and malformed hashes. Its `version` is a content hash.
 
-type RenderVoice =
-  | { kind: "direct"; performer: BaseVoiceId }
-  | {
-      kind: "derived";
-      performer: BaseVoiceId;           // source host, different from target
-      target: BaseVoiceId;
-      reference: VoiceReference;
-      fxChain: string;                  // locked stable FX profile id
-      tau: 0.3;
-    };
+The snapshot has four script-owned speaker assignments and 27 voice profiles:
 
-interface SpeechTurnPlan {
-  turnId: string;                       // unique in the job; from the original turn index
-  text: string;                         // tags preserved for the engine
-  language: "en";
-  delivery: TurnDelivery;               // style and optional pace
-  seed: number;                         // the existing deterministic seedForTurn value
-  voice: RenderVoice;                   // fully resolved recipe, no lookup needed by the worker
-}
+- Nina -> `nina`, Sam -> `sam`, Bob -> `bob`; each is a direct Libra voice;
+- Caller -> a 24-entry pool: 8 base-8 targets times 3 crossing families, with
+  ids `caller-<target>-<family>`. The families are `phone-a`, `phone-b` and
+  `room`; their complete performer and FX rules are data in
+  `tts/derived/manifest.json` and the resulting recipe in the catalogue.
+  All 15 non-host-target combinations come first in the pool; host-target
+  combinations come last.
 
-interface SpeechRenderJob {
-  protocolVersion: 1;
-  jobId: string;                        // deterministic for this plan; a retry reuses it
-  voiceCatalogVersion: string;
-  turns: readonly SpeechTurnPlan[];
-  output: {
-    encoding: "wav";
-    sampleRate: 24000;
-    channels: 1;
-    sampleFormat: "pcm_s16le";
-  };
-}
+`src/script/script-validator.ts` exports `SCRIPT_SPEAKERS` as the script-owned
+cardinality. `src/voice/voice.contract.spec.ts` requires the catalogue's
+assignment keys to equal that list, requires every allowed speaker to cast and
+requires unknown/retired speakers to throw. There is no `DEFAULT_VOICE` or
+string fallback.
 
-interface RenderedClip {
-  turnId: string;
-  audio: Uint8Array;                    // the canonical WAV declared by job.output
-  sampleRate: 24000;
-  channels: 1;
-}
+`voice-service/src/voices.ts` (`createVoiceCaster`) resolves casting before the
+job is sent but advances its in-process pool cursor only through
+`casting.commit()` after validation, MP3 encode and measurement succeed. A
+failure leaves the caller pointer untouched. This is a round-robin cursor
+(least-recently-used for this one rotating pool); it is not persisted across a
+`voice-service` restart, and no `last_used_episode` column exists.
 
-interface SpeechRenderResult {
-  jobId: string;
-  rendererId: string;                   // logged, never a branch in voice-service
-  clips: readonly RenderedClip[];
-}
+The reference provenance and hashes are in `tts/derived/manifest.json` and
+`tts/derived/reference-generation.json`. The eight target clips in
+`tts/derived/references/` were generated by the live worker with Libra style
+`dramatic` and pace `slow`, same seed, 10.00-16.64 s each. The approved
+terminal-frame check on them passed and is recorded in
+`tts/derived/reference-terminal-gate.json`. The manifest is the input;
+`tts/renderer/build_voice_catalog.py` verifies clip hashes and lengths and
+writes the catalogue.
 
-interface SpeechRenderer {
-  readonly id: string;                  // selected by VOICE_RENDERER
-  render(job: SpeechRenderJob): Promise<SpeechRenderResult>;
-}
-```
+## HTTP transport and worker
 
-`voiceCatalogVersion` names the immutable voice-manifest snapshot in use. Its
-shape is:
+`voice-service/src/providers/http-libra-openvoice.renderer.ts`
+(`HttpLibraOpenVoiceRenderer`, id `libra-openvoice-v2`) owns the transport. It
+posts the JSON job to `<VOICE_RENDERER_URL>/v1/render` with
+`Authorization: Bearer <VOICE_RENDERER_TOKEN>` and an
+`AbortSignal.timeout(VOICE_RENDERER_TIMEOUT_MS)` (default 180000 ms).
+Network/timeout failures and 429/5xx responses are retryable
+`SpeechRenderError`s; 4xx and malformed responses are not. The orchestrator
+makes at most two attempts (one retry, no sleep) with the identical job.
 
-```ts
-interface VoiceProfile {
-  id: VoiceId;
-  recipe: RenderVoice;
-  defaultDelivery: TurnDelivery;        // pinned baseline from cast.md
-}
+The response is `multipart/form-data`: a `manifest` JSON part
+`{protocolVersion: 1, jobId, rendererId, clips: [{turnId, part: "clip-0"}, ...]}`
+plus one WAV part per clip. The adapter parses exactly that shape and exposes
+canonical `Uint8Array` clips; it does not branch on the renderer id.
 
-// SpeakerId is defined by the script slice, not by voice-service.
-// e.g. "Nina" | "Sam" | "Bob" | "Caller"
+`tts/renderer/api.py` is a FastAPI app with one authenticated render route and
+an unauthenticated `/health` (`{"status":"ok","rendererId":"libra-openvoice-v2"}`).
+`/v1/render` compares the bearer token with `hmac.compare_digest`; missing,
+invalid JSON/schema and invalid job values are 400 while auth failure is 401.
+`tts/renderer/engine.py` runs a whole job in the thread pool. Direct turns use
+Libra, terminal repair/fade and canonical WAV. Derived turns additionally load
+the hash-checked reference from `tts/derived/references/<reference.id>.wav`,
+convert with OpenVoice V2 (tau 0.3, watermark disabled), resample the 22.05 kHz
+converter output to 24 kHz, apply the stable FX chain, then normalize and write
+the canonical WAV. The worker reuses only the approved
+`tts/quality/libra_post.py` terminal repair helpers; gate scripts remain
+offline.
 
-type VoiceAssignment =
-  | { kind: "fixed"; voiceId: VoiceId }
-  | { kind: "rotating"; pool: readonly VoiceId[] };
+`tts/renderer/modal_app.py` deploys app `late-line-tts-renderer` on a Modal
+L4 with a 900 s timeout, 60 s scaledown, one max container and the
+`late-line-tts-renderer-hf-cache` volume mounted at the Hugging Face cache.
+It reads the Modal secret `voice-renderer-token` (`VOICE_RENDERER_TOKEN`)
+only. The image pins Libra-TTS 0.1.1 from commit
+`2642632179db91866041ba1a90d0988705217a09`, OpenVoice V2 from commit
+`74a1d147b17a8c3092dd5430504bd83ef6c7eb23` and `tokenizers==0.20.3` (the
+1.0 API removed `Tokenizer.encode`, which Libra 0.1.1 calls).
 
-interface VoiceCatalogSnapshot {
-  version: string;                      // hash of this snapshot
-  assignments: Readonly<Record<SpeakerId, VoiceAssignment>>;
-  voices: readonly VoiceProfile[];
-}
-```
+Deploy with `modal deploy tts/renderer/modal_app.py`. The local `.env` carries
+`VOICE_RENDERER=libra-openvoice-v2`, its URL, the matching bearer token, and
+`VOICE_RENDERER_TIMEOUT_MS`; compose passes only those values into
+`voice-service`. `.env.example` documents the same required settings. The
+token is never committed.
 
-The snapshot contains one voice assignment per script speaker — a fixed voice
-for a host, or a rotating pool for a caller — and the approved render recipes
-behind the voice IDs. `VoiceId` is the stable, app-visible identity (for example
-a derived caller ID); it is not the model speaker ID. The worker receives the
-resolved `RenderVoice`, not the catalogue, and never chooses a voice.
+## Configuration and failure
 
-The plan carries only what the worker needs: text, delivery, seed and the voice
-recipe. No speaker name, story id, channel id or script document crosses this
-boundary. `voice-service` does the casting and keeps the existing `VoiceCaster`
-behaviour; only the chosen voice and its recipe travel onward.
+`voice-service/src/speech-renderer-config.ts` (`createSpeechRendererFromEnv`)
+selects exactly one adapter at boot:
 
-## Where the cast mapping is decided
+- `VOICE_RENDERER=libra-openvoice-v2` requires the URL and token; the timeout is
+  optional.
+- `VOICE_RENDERER=msedge-placeholder` is the explicit development/test adapter
+  and lives only in `voice-service/src/providers/msedge-placeholder.renderer.ts`.
+- A missing or unknown `VOICE_RENDERER` is a startup error. There is no
+  fallback, per-request provider field, load balancing or cost router.
 
-The speaker vocabulary itself is owned by the **script slice**. The authority for
-who may speak is `CALL_IN_CAST`, `NEWS_BASE_CAST` and `NEWS_CAST`, checked through
-`allowedSpeakersForRequest` and `requiredSpeakersForRequest` in
-`src/script/script-validator.ts`. The accepted `Script` carries `speaker`; the
-voice service does not get a second speaker enum and does not decide which
-speakers are allowed. That belongs here because these names are the dialogue
-roles and they vary by `slot.kind`.
+The old per-turn request type and `SPEAKER_VOICE_MAP`/`CALLER_VOICE_POOL` are
+gone. `voice-service/src/server.ts` creates the single configured renderer and
+one shared `VoiceCaster` at boot. `src/architecture.spec.ts` keeps model SDK
+imports inside `voice-service/src/providers/` (the placeholder alone imports
+`msedge-tts`; production code cannot).
 
-The **voice assignment** for an allowed speaker is data owned by `voice-service`,
-not by a provider adapter or the app. [cast.md](cast.md) sets the policy: fixed
-host voices, host lines directly from Libra, derived voices from a source
-performance plus another base voice as the target reference, and the rotating
-caller pool.
+A failed render never returns a partial track and never commits a caller. The
+worker holds no database, storage, app or script credentials. Its only inputs
+are the authenticated job, its deployed voice assets, the shared HF cache and
+the token.
 
-This boundary is enforced, not left to memory. The script slice is the one
-source for speaker IDs and cast rules. The proposed contract arrangement is:
+## Verification (2026-12-21)
 
-1. Put the speaker vocabulary and its slot-kind cast membership behind one
-   script-owned contract export, and have the validator and prompts read it.
-2. Generate a small voice-service contract file from that export in
-   `npm run gate`. The catalogue's `assignments` are typed
-   `Record<SpeakerId, VoiceAssignment>`; the generator check and the catalogue
-   loader require exact equality — every speaker has exactly one assignment,
-   no unknown assignment. Missing is a startup/compile error, not a fallback.
-3. Extend `src/voice/voice.contract.spec.ts` (which already compares the delivery
-   and tag vocabularies) to post every allowed cast shape and an unknown speaker.
-   The mapping must be total and an unknown speaker must be refused; there is no
-   `DEFAULT_VOICE` fallback.
-
-A new or renamed speaker therefore changes the script-owned contract first, and
-`npm run gate` fails until the voice mapping catches up. If the check is absent,
-current `voice-service/src/voices.ts` shows the risk: it contains `Station`,
-special-cases `Caller`, and sends an unknown speaker to Sam. The contract is a
-binding, not a second list of allowed speakers, and drift is not accepted as a
-limitation.
-
-The concrete mapping is an immutable voice catalogue, proposed at
-`voice-service/catalog/voice-catalog.json` and loaded by
-`voice-service/src/voice-catalog.ts`. The offline derived-manifest build will
-generate and commit it. It has two different things:
-
-- `assignments` binds each script speaker to either a fixed `VoiceId` or an
-  ordered `VoiceId[]` that rotates;
-- `voices[].recipe` says **how that voice sounds**: the `RenderVoice` above.
-  For a derived voice that is the full combination — `performer` (the base
-  voice acting the line), `target` and the hashed `reference` clip OpenVoice
-  copies, `fxChain`, and `tau`. For a host it is just `{ kind: "direct",
-  performer }`.
-
-Each approved combination gets its own `VoiceId` (for example a caller voice
-id), and only that id is returned to the app. It is an opaque name there. Change
-a combination by changing the catalogue entry for that id, re-running the
-gates and listening; do not change a renderer. A model/provider switch reads the
-same catalogue, but a new engine needs its own approved recipes for those ids.
-
-This catalogue does not exist yet. Today `voice-service/src/voices.ts` hard-codes
-the placeholder `SPEAKER_VOICE_MAP` and four-entry `CALLER_VOICE_POOL`, special-
-cases `Caller`, and falls back to Sam for unknown speakers; all of that goes.
-The locked 24-id derived manifest is the next build; it is not the placeholder
-pool. `Station` is not a script speaker and stays out of this vocabulary.
-
-## One batch, one job
-
-One script is one `SpeechRenderJob`, not one job per turn. That keeps model load
-and repeated source work inside one worker invocation; OpenVoice source-embedding
-work is the measured cost driver. The port must return exactly one clip for every
-`turnId`, with no missing or extra turns. Order in the result does not matter:
-`voice-service` reorders by `turnId`, rejects an invalid result, and concatenates
-only after every clip is present.
-
-Over HTTP the adapter sends the JSON job to a versioned worker endpoint:
-
-```text
-POST <VOICE_RENDERER_URL>/v1/render
-Authorization: Bearer <VOICE_RENDERER_TOKEN>
-Content-Type: application/json
-```
-
-The response is a multipart body with one JSON result manifest and one WAV part
-per clip. The adapter owns that encoding; the `SpeechRenderer` port exposes only
-typed data. A new transport does not change the port.
-
-The worker returns per-turn WAV at the single canonical format in the job:
-24 kHz, mono, PCM16. It owns every model-specific format change, including
-OpenVoice 22.05 kHz to the canonical format, and applies the locked guest/caller
-FX after conversion. Hosts come back direct. `voice-service` does not know these
-steps; it validates the format, concatenates in turn order, then produces the
-app-facing MP3 and the measured duration it already returns.
-
-## Switching providers
-
-`VOICE_RENDERER` (proposed setting) selects exactly one registered
-`SpeechRenderer` for the whole process. It is chosen at boot. Unknown or missing
-means a clear startup error while the real path is being wired, not a silent
-fallback to the placeholder; `msedge` is an explicit development/test adapter.
-There is one active provider for all voices. There is no per-request provider
-field, automatic fallback, load balancing or cost router.
-
-Provider-specific settings belong only to its adapter. The shared settings are:
-
-- `VOICE_RENDERER` — the selected adapter id;
-- `VOICE_RENDERER_URL` — its worker endpoint;
-- `VOICE_RENDERER_TOKEN` — an internal secret;
-- `VOICE_RENDERER_TIMEOUT_MS` — the per-job deadline.
-
-**Change cloud without touching the domain.** The locked engine can run in the
-same worker contract on another host. Deploy the same worker behind HTTP on AWS
-or Google Cloud, change `VOICE_RENDERER_URL` and its token, and call it done. If
-a host has an incompatible invocation API, add a small transport adapter behind
-the same `SpeechRenderer` interface.
-
-**Change the model or pipeline.** Add a new `SpeechRenderer` implementation with
-a new id, register it at the composition root, and point the voice catalog at the
-new approved voices. `VoiceContract`, script prompts and schema, app types,
-storage and story rules do not change. The old adapter can be deleted after the
-switch; nothing in the domain branches on its name.
-
-**What is not automatic.** A new engine still has to accept the semantics the
-writer chooses (`style`, the optional `pace` and a seed) or its adapter must
-faithfully map them. A voice identity and its reference clips must be approved
-for that engine through the existing gates and listening. "Swappable" does not
-mean a different model will sound the same. Provider SDKs and cloud SDKs are
-compiled and registered in code, not loaded by name at runtime.
-
-## State and failure
-
-- The voice catalogue is read-only data loaded at startup and checked against its
-  version. Rotation and caller assignment stay in `voice-service`; the worker
-  never sees them.
-- A rotation slot is committed only after the complete render succeeds. A failed
-  render releases its reservation, so a retry does not consume a voice and the
-  same job can be retried without ambiguity.
-- Retries use the same `jobId` and the same plan. Only transient transport or
-  provider failures are retried. Invalid plans and invalid results are bugs or
-  contract failures, not retryable.
-- A failed render produces no partial track. `voice-service` accepts a result only
-  after checking the turn set, the WAV format, the sample count and a positive
-  measured duration.
-- The worker gets no database, storage, app or script credentials. Its only
-  inputs are the job and its deployed voice assets. Its endpoint is internal and
-  bearer-authenticated; the app never has its URL.
-
-## Where the pieces live
-
-Inside `voice-service/src/` (names are a plan, not an implementation claim):
-
-- `speech-renderer.ts` — `SpeechRenderer`, job and result types, the small
-  registry selected by configuration;
-- `speech-plan.ts` — pure turn planning: cast a speaker, strip only what this
-  layer already strips, assign `turnId` and seed, attach `RenderVoice`;
-- `voice-catalog.ts` — load and validate the immutable catalogue;
-- `voices.ts` — casting and rotation only, with no `msedge` voice map;
-- `synthesizer.ts` — the orchestrator: one job, validate returned clips, order,
-  concatenate, encode the app MP3 and measure it;
-- `providers/msedge-placeholder.renderer.ts` — the current placeholder as an
-  explicit dev/test adapter;
-- `providers/http-libra-openvoice.renderer.ts` — the first locked-engine adapter,
-  including the HTTP envelope and response validation.
-
-The Python worker is a separate deployable under `tts/renderer/`. It holds only
-the HTTP boundary, the mirrored
-job/result schema, model execution, the existing terminal repair and FX. It does
-not import `voice-service`, the app or `tts/quality` at run time. The approved
-quality tools stay offline; an approved catalogue entry records their evidence
-before a voice enters rotation.
-
-`src/voice`, `src/script`, the script prompts, the schema and the database do
-not change. `src/architecture.spec.ts` keeps the slice graph; a small
-`voice-service` import test ensures only `providers/` may import a cloud or model
-SDK. The current HTTP surface and `VoiceContract` stay untouched.
-
-## The test route
-
-1. **Domain tests without a provider**: cast and rotation, stable `turnId` and
-   seed, catalogue validation, no blind defaults.
-2. **Port contract with a fake renderer**: one batch per script; reorder by
-   `turnId`; reject missing, duplicate, extra or wrongly formatted clips; do not
-   commit rotation or a partial track on failure.
-3. **Every adapter runs the same contract**: a fake HTTP endpoint tests request
-   encoding, response decoding, auth, timeout and error mapping. A test must fail
-   if a vendor SDK appears outside `providers/` or a provider name reaches app
-   types.
-4. **Language-boundary fixture**: one golden request and result are parsed by both
-   the TypeScript adapter and the Python worker schema; a change to either side
-   that breaks the other fails without a GPU.
-5. **Optional live probe**: the existing Tier 2 voice contract style, pointed at
-   the Modal endpoint, checks a tiny batch and the returned WAV. It skips when not
-   configured; the ordinary unit gate and Tier 1 stay deterministic and use the
-   existing voice mock.
-
-## Build order
-
-1. Put the port around the current placeholder engine in `voice-service`. No app
-   change, no model. Keep the current gate green. This proves the seam.
-2. Build the immutable voice catalogue and derived manifest with acted base-8
-   reference clips; validate hashes and approved gates.
-3. Build the worker protocol plus Python worker with both models and the guest
-   FX chain; contract-test it without a GPU first.
-4. Deploy the worker to Modal L4 behind the authenticated endpoint and measure
-   real latency and cost.
-5. Switch `voice-service` to the locked adapter, retire the placeholder as a
-   production path, and make a live Tier 2 probe. Record the result.
+- Root `npm run gate`: 127 suites / 1,249 tests plus CLI 7 suites / 43 tests.
+- `cd voice-service && npm run gate`: 11 suites / 85 tests including lint and
+  `tsc --noEmit`. Python renderer tests (CPU fakes only): 19 passed.
+- Tier 1 Docker: all 9 suites passed after the compose and voice-service image
+  changes. It still replays the deterministic voice mock, not the live worker.
+- Deployed `/health` returned 200; an unauthenticated render returned 401; an
+  authenticated schema-invalid job returned 400 before model execution.
+- Eight live reference clips rendered through the deployed worker, 10.00-16.64 s
+  each, and passed the approved terminal-frame check.
+- One live end-to-end script with two hosts, one derived caller and Bob produced a
+  13.728 s MP3 in 74.093 s, returned `callerVoiceIds: ["caller-sofia-phone-a"]`,
+  and exercised direct Libra, derived OpenVoice, FX, MP3 encode and measurement.
+  This included the first cold start after deployment and is not a throughput
+  measurement.
+- The listening gate has not been signed off for the 24 new derived voices, and
+  the structural-v1 / echo-comb gates have not been re-run on the new clips.
+  These are pre-screens, not a substitute for listening; see
+  [quality-gates.md](quality-gates.md).
 
 ## Deliberate limits
 
-- One active provider at a time; no failover, routing, AB mixing or per-voice
-  provider mixing.
-- No streaming speech and no per-turn HTTP job. The unit is a whole script so
-  model loads and source embeddings are not paid per line.
-- No cloud-provider abstraction beyond the `SpeechRenderer` port. The first
-  implementation talks to one HTTP worker; an SDK-shaped host gets an adapter.
-- Voice IDs, references, FX chains and the locked quality gates are data or
-  approval rules, not provider settings.
-- This document is a design, not an implementation record.
+- One active renderer for all voices; no failover, routing, AB mixing or
+  per-voice provider mixing.
+- No streaming and no per-turn HTTP job. One script is one render job.
+- Caller rotation is in-process; a process restart resets the cursor.
+- The worker is single-container with model calls serialized by the GPU
+  container; it is not a high-concurrency service.
+- Voice ids, reference clips, FX chains and the locked gates are data or
+  approval rules, not provider configuration. New voices still require their
+  own gates and listening before entering production rotation.

@@ -14,8 +14,8 @@ Last verified against the repository: **2026-12-21**.
 | Script format | v2 strict turn schema with delivery; AI SDK writer/reviewer loop with independent structured calls; call-in cast Nina/Sam/Caller; news cast Bob only; 5-turn minimum and duration word budget; version-2 stored document | [script-format.md](script-format.md) |
 | Reddit ingestion | Rendered browser DOM by default; per-source Top/Controversial comment order; experimental embed behind a flag | [reddit.md](reddit.md) |
 | Content pipeline decisions | Locked: exact identity → MinHash/LSH + SimHash → image matching; no embeddings, rerankers or LLM close-call judge in v1 (deferred research recorded); AI SDK writer/reviewer; media and video policy | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
-| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate, AI SDK writer/reviewer loop and `story_match` evidence cache implemented (slices 0–3); Tier 1 suites and mocks migrated to those contracts; exact, perceptual-hash, local OCR-text and local-feature (ORB/OpenCV.js WASM) image matching implemented (OCR needs `tesseract` runtime); locked TTS remains open | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
-| Production TTS | `voice-service` uses an `msedge-tts` placeholder mapping for Nina/Sam/Bob/Caller/Station and per-turn delivery; the locked Libra/OpenVoice engine is not integrated | [tts/README.md](tts/README.md) |
+| Content pipeline implementation | Story slice, line-up, RSS/media/link capture, typed gate, AI SDK writer/reviewer loop and `story_match` evidence cache implemented (slices 0–3); Tier 1 suites and mocks migrated to those contracts; exact, perceptual-hash, local OCR-text and local-feature (ORB/OpenCV.js WASM) image matching implemented (OCR needs `tesseract` runtime); locked TTS renderer boundary implemented and live-smoke tested (listening pending) | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
+| Production TTS | `voice-service` loads the immutable 27-voice catalogue and calls the locked `libra-openvoice-v2` HTTP worker; 3 hosts direct, 24-id rotating derived caller pool; no implicit msedge fallback | [tts/README.md](tts/README.md) |
 | TTS pipeline | **Locked:** Libra-TTS base voices + OpenVoice V2 derived voices | [tts/pipeline.md](tts/pipeline.md) |
 | TTS cast | Hosts **Nina + Sam** (talk show), **Bob** (news); derived guest/caller pool from the 8 Libra base voices | [tts/cast.md](tts/cast.md) |
 | TTS quality gates | Approved structural-v1 gate, Libra terminal-frame gate, echo/comb gate, listening | [tts/quality-gates.md](tts/quality-gates.md) |
@@ -56,17 +56,17 @@ Last verified against the repository: **2026-12-21**.
 | [script-format.md](script-format.md) | `src/script/types/script.schema.ts`, `src/script/script-validator.ts`, `src/script/script-writing.orchestrator.ts`, `src/script/script-review-policy.ts`, `src/script/script-document.ts`, `src/script/writers/writer-prompts.ts`, `src/script/reviewer/*`, `src/infrastructure/llm/script-model.ts`, `src/story/types/story.types.ts` |
 | [reddit.md](reddit.md) | `reddit-fetcher/src/*`, `reddit-fetcher/README.md`, `src/content/content.controller.ts`, compose env |
 | [content-pipeline-decisions.md](content-pipeline-decisions.md) | Locked design record, with implementation status and gaps noted against `src/story/*`, `src/script/*`, `src/channel/*` |
-| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`, `deployment/mocks/*`; implemented in code (exact/perceptual/OCR/local-feature image matching implemented; TTS open; OCR/OpenCV.js runtime and local-feature limits noted) |
-| [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md) | `tts/base-voices/manifest.json`; `voice-service/src/voices.ts` (placeholder role mapping to Libra base ids, msedge adapter); `src/voice/types/audio.types.ts` (accepted `Script` and `TalkData`, per-turn delivery); no reporter role or voice field |
-| [tts/pipeline.md](tts/pipeline.md) | `tts/pipeline/libra_base_voices.py`, `tts/pipeline/openvoice_runner.py`; measured run 2026-12-15 |
-| [tts/provider-boundary.md](tts/provider-boundary.md) | Proposed design, no code yet: interface shapes, ownership and provider-switch rules |
+| [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/content/*`, `src/story/*`, `src/script/*`, `src/infrastructure/*`, `src/infrastructure/database/*`, `deployment/mocks/*`; implemented in code (exact/perceptual/OCR/local-feature image matching implemented; TTS renderer boundary implemented; OCR/OpenCV.js runtime and local-feature limits noted) |
+| [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md) | `tts/base-voices/manifest.json`, `tts/derived/manifest.json`, `voice-service/catalog/voice-catalog.json`; `voice-service/src/voice-catalog.ts`, `voices.ts`, `speech-plan.ts`; `src/voice/voice.contract.spec.ts`; `src/voice/types/audio.types.ts` (accepted `Script` and `TalkData`, per-turn delivery); no reporter role or voice field |
+| [tts/pipeline.md](tts/pipeline.md) | `tts/renderer/*`, `tts/derived/*`, `tts/pipeline/libra_base_voices.py`, `voice-service/src/synthesizer.ts`; live transport smoke 2026-12-21; earlier measured run 2026-12-15 |
+| [tts/provider-boundary.md](tts/provider-boundary.md) | Implemented boundary: `voice-service/src/speech-renderer.ts`, `speech-renderer-config.ts`, providers and `tts/renderer/*`; live health/auth/render smoke 2026-12-21 |
 | [tts/quality-gates.md](tts/quality-gates.md) | `tts/quality/check_clip.py`, `tts/quality/gate/config.json`, `tts/quality/gate/validation.json`, `tts/quality/libra_terminal_gate.py`, `tts/base-voices/terminal-gate.json` |
 | [operations/scaling.md](operations/scaling.md) | `src/infrastructure/lease/claim-lease.ts`, `src/channel/pipeline-worker.service.ts`, `src/channel/queue.service.ts`, `src/channel/slot-filler.service.ts`, `src/story/story-cleanup.service.ts`, `src/story/story.constants.ts`, `src/content/rss-collector.service.ts`, `src/content/link-snapshot.service.ts` |
 | [operations/roadmap.md](operations/roadmap.md) | Controllers, `src/main.ts`, `voice-service`, `.env.example`, `deployment/`, CI |
 
 **Known validation gaps (2026-12-21):**
 
-- `npm run gate` is green (127 suites / 1,246 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (127 suites / 1,249 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate and writer/reviewer models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
@@ -78,10 +78,13 @@ Last verified against the repository: **2026-12-21**.
   `deployment/tests/contracts/llm-contract.ts` and
   `deployment/tests/tools/record-llm-fixtures.ts` no longer exist. `run-contract-tests.sh` runs
   only `reddit-contract.ts` and `voice-contract.ts`.
-- The locked Libra-TTS + OpenVoice V2 engine is still not integrated into `voice-service`; its
-  `msedge-tts` role mapping (Nina/Sam/Bob/Caller/Station) is a placeholder. Tier 1's
-  `voice-server.mts` replays the placeholder msedge recording in `voice-service/fixtures/` and
-  does not run either the locked engine or a production synthesizer.
+- The locked Libra-TTS + OpenVoice V2 renderer is wired into `voice-service` through
+  `VOICE_RENDERER=libra-openvoice-v2` and the authenticated Modal worker. The voice-service
+  gate is green (11 suites / 85 tests) and Python renderer unit tests pass (19); a live
+  four-turn smoke produced a 13.728 s MP3 and returned a caller voice id. Tier 1 still mocks
+  the speech endpoint with `deployment/mocks/voice-server.mts` and its recordings, so it does
+  not verify model quality. Human listening and the structural-v1/echo-comb gates for the new
+  derived pool are not done.
 - Grouping code implements exact identity, MinHash/SimHash near-duplicate text, exact stored
   image/gallery overlap, perceptual-hash image matching (`src/content/perceptual-hash.ts`,
   `src/story/grouping/perceptual-evidence.ts`) and local OCR-text matching
@@ -112,7 +115,8 @@ Last verified against the repository: **2026-12-21**.
   (0.6). Limitations: orientation-preserving similarity only (no reflection or perspective),
   texture-poor/very small image regions may have too few keypoints, extraction is synchronous and
   bounded by pixel/feature caps rather than preemptible, and rows stored before this field stay
-  null (no backfill). TTS remains open.
+  null (no backfill). The TTS renderer boundary is implemented; see
+  [tts/provider-boundary.md](tts/provider-boundary.md).
 - OCR production runtime prerequisites: the runner image installs `tesseract-ocr` and
   `tesseract-ocr-data-eng` at build time (Alpine, no request-time network); host/unit tests need a
   local `tesseract` binary on `PATH` or `OCR_TESSERACT_PATH`, with bundled English traineddata in

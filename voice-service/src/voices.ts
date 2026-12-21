@@ -1,106 +1,93 @@
+import type { VoiceCatalogSnapshot } from './voice-catalog';
+import type { VoiceId } from './speech-renderer';
 import { Turn, VOCAL_TAGS } from './types';
 
-/**
- * Who sounds like what, and what the voice should not read out loud.
- *
- * This lives here rather than in the app because it is a property of the speech
- * engine: the app sends speaker names and lines, and casting them is this
- * service's job. The pools hold Libra base voice ids for the locked cast; the
- * placeholder engine translates them to msedge voice names until the locked
- * Libra/OpenVoice wiring lands.
- */
-
-/** The eight Libra base voice ids from tts/base-voices/manifest.json. */
-export const LIBRA_BASE_VOICE_IDS = [
-  'nina',
-  'sofia',
-  'aliya',
-  'maya',
-  'omar',
-  'jon',
-  'bob',
-  'sam',
-] as const;
-
-/** Caller targets from the non-host base voices; one is rotated per request. */
-export const CALLER_VOICE_POOL = ['sofia', 'aliya', 'omar', 'jon'] as const;
-
-export const SPEAKER_VOICE_MAP: Record<string, string> = {
-  Nina: 'nina',
-  Sam: 'sam',
-  Bob: 'bob',
-  Caller: CALLER_VOICE_POOL[0],
-  // The station has no locked role voice yet. 'maya' is an unused base id, not
-  // a host, so a break announcement still has a voice of its own.
-  Station: 'maya',
-};
-
-export const DEFAULT_VOICE = 'sam';
-
-/**
- * The placeholder msedge engine needs its own voice names; the app/voice layer
- * speaks in the normalized Libra base ids. This adapter is placeholder-only and
- * is not a production cast decision.
- */
-export const MSEDGE_PLACEHOLDER_VOICES: Record<string, string> = {
-  nina: 'en-US-JennyNeural',
-  sam: 'en-US-GuyNeural',
-  bob: 'en-US-ChristopherNeural',
-  sofia: 'en-AU-NatashaNeural',
-  aliya: 'en-GB-MaisieNeural',
-  omar: 'en-US-MichelleNeural',
-  jon: 'en-US-MichelleNeural',
-  maya: 'en-GB-SoniaNeural',
-};
-
-export const msedgeVoiceFor = (voice: string): string =>
-  MSEDGE_PLACEHOLDER_VOICES[voice] ?? voice;
-
-export const voiceForSpeaker = (speaker: string): string =>
-  SPEAKER_VOICE_MAP[speaker] || DEFAULT_VOICE;
-
-/** The cast one request will use and the identities to return to the app. */
+/** One request's resolved speaker -> voice assignment. */
 export interface VoiceCasting {
-  voiceFor: (speaker: string) => string;
-  callerVoiceIds: string[];
+  voiceFor: (speaker: string) => VoiceId;
+  /** The rotating identit(ies) picked for this request, in speaking order. */
+  callerVoiceIds: VoiceId[];
+  /**
+   * Advance rotation. The orchestrator calls this only after the render and its
+   * validation succeed, so a failed request does not consume a caller voice.
+   */
+  commit: () => void;
 }
 
 /**
- * Per-channel casting state: rotates callers across requests. One caster is
- * reused for the life of the service so rotation is deterministic.
+ * Casting is a property of voice-service, not of an app caller or a model
+ * adapter. It reads the immutable voice catalogue, and has no default voice for
+ * an unknown speaker.
  */
 export class VoiceCaster {
-  private nextCallerIndex: number;
+  private readonly nextCallerIndexes = new Map<string, number>();
 
-  constructor(startCallerIndex = 0) {
-    const size = CALLER_VOICE_POOL.length;
-    this.nextCallerIndex = ((startCallerIndex % size) + size) % size;
+  constructor(
+    private readonly catalog: VoiceCatalogSnapshot,
+    startCallerIndex = 0,
+  ) {
+    for (const [speaker, assignment] of Object.entries(catalog.assignments)) {
+      if (assignment.kind !== 'rotating') continue;
+      this.nextCallerIndexes.set(
+        speaker,
+        normalizeIndex(startCallerIndex, assignment.pool.length),
+      );
+    }
   }
 
-  cast(turns: Turn[]): VoiceCasting {
-    const speakers = new Set(turns.map((turn) => turn.speaker));
+  cast(turns: readonly Turn[]): VoiceCasting {
+    const bySpeaker = new Map<string, VoiceId>();
+    const pendingIndexes = new Map<string, number>();
+    const callerVoiceIds: VoiceId[] = [];
 
-    let callerVoice: string | undefined;
-    const callerVoiceIds: string[] = [];
-    if (speakers.has('Caller')) {
-      callerVoice = CALLER_VOICE_POOL[this.nextCallerIndex];
-      this.nextCallerIndex =
-        (this.nextCallerIndex + 1) % CALLER_VOICE_POOL.length;
-      callerVoiceIds.push(callerVoice);
+    for (const turn of turns) {
+      if (bySpeaker.has(turn.speaker)) continue;
+      const assignment = this.catalog.assignments[turn.speaker];
+      if (!assignment) {
+        throw new Error(
+          `Speaker "${turn.speaker}" has no voice assignment in the catalogue`,
+        );
+      }
+      if (assignment.kind === 'fixed') {
+        bySpeaker.set(turn.speaker, assignment.voiceId);
+        continue;
+      }
+      const index = this.nextCallerIndexes.get(turn.speaker) ?? 0;
+      const voiceId = assignment.pool[index];
+      bySpeaker.set(turn.speaker, voiceId);
+      callerVoiceIds.push(voiceId);
+      pendingIndexes.set(
+        turn.speaker,
+        normalizeIndex(index + 1, assignment.pool.length),
+      );
     }
 
-    const overrides: Record<string, string> = {};
-    if (callerVoice) overrides.Caller = callerVoice;
-
     return {
-      voiceFor: (speaker) => overrides[speaker] ?? voiceForSpeaker(speaker),
+      voiceFor: (speaker) => {
+        const voiceId = bySpeaker.get(speaker);
+        if (!voiceId) {
+          throw new Error(`Speaker "${speaker}" was not cast in this request`);
+        }
+        return voiceId;
+      },
       callerVoiceIds,
+      commit: () => {
+        for (const [speaker, index] of pendingIndexes) {
+          this.nextCallerIndexes.set(speaker, index);
+        }
+      },
     };
   }
 }
 
-export const createVoiceCaster = (startCallerIndex = 0): VoiceCaster =>
-  new VoiceCaster(startCallerIndex);
+function normalizeIndex(index: number, size: number): number {
+  return ((index % size) + size) % size;
+}
+
+export const createVoiceCaster = (
+  catalog: VoiceCatalogSnapshot,
+  startCallerIndex = 0,
+): VoiceCaster => new VoiceCaster(catalog, startCallerIndex);
 
 const VOCAL_TAG_SET: ReadonlySet<string> = new Set(VOCAL_TAGS);
 const ANGLE_RUN = /<[^<>\r\n]*>/g;

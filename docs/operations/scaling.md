@@ -135,7 +135,7 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-21): 127 suites / 1,246 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-21): 127 suites / 1,249 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
   reuse and negative persistence, stored image extraction/loading, writer/reviewer
@@ -154,8 +154,8 @@ doubles the rate the pacer exists to hold down.
   `GATE_LLM_IMAGE_INPUT=true` and the explicit allowlisted `GATE_LLM_VISION_MODEL`
   cover the gate; the writer and reviewer each require an explicit role vision
   model (`WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL`). Acceptance is against deterministic mocks only:
-  voice replays a placeholder recording; the locked TTS wiring remains
-  unimplemented. Exact, perceptual-hash, local OCR text and local-feature
+  voice replays a fixed test recording, not the live engine. Exact,
+  perceptual-hash, local OCR text and local-feature
   (OpenCV.js ORB WASM, nullable `post_media.local_features`, 0.75 both-direction
   ratio test, deterministic similarity verification, 12-inlier floor) matching
   are implemented and unit-tested; null/malformed/legacy feature payloads safely
@@ -222,9 +222,10 @@ doubles the rate the pacer exists to hold down.
   SHA-256 under `reddit/images/`; video-kind posts store metadata only. The link
   snapshot cache is in-process and bounded (above).
 - **Speech client:** still has **no explicit timeout** in
-  `src/voice/audio.service.ts`; `voice-service` is still the `msedge-tts`
-  placeholder, not the locked engine. Add a deadline when the engine is replaced
-  with a slower GPU service.
+  `src/voice/audio.service.ts`. The voice-service render job now has a
+  `VOICE_RENDERER_TIMEOUT_MS` per HTTP attempt (default 180000 ms) plus one
+  retry, but the app's fetch is not bounded by that. Add a deadline for the
+  slower GPU service.
 - **Not done:** cancelling an in-flight model call the moment a claim is lost. For
   the buffer lease the cap stops renewals and the next checkpoint stops the next
   paid step, but one call can still finish. The story-preparation claim has the

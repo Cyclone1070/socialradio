@@ -829,3 +829,23 @@ describe('One spec file per implementation file', () => {
     expect(orphans).toEqual([]);
   });
 });
+
+describe('Speech renderer provider boundary', () => {
+  it('keeps vendor speech SDKs inside voice-service/src/providers', () => {
+    const voiceServiceSrc = path.join(repoRoot, 'voice-service', 'src');
+    const providersDir = path.join(voiceServiceSrc, 'providers') + path.sep;
+    const vendorSpeechSdks = ['msedge-tts'];
+    const offenders: string[] = [];
+
+    for (const file of productionFiles(voiceServiceSrc)) {
+      if (file.startsWith(providersDir)) continue;
+      for (const specifier of importsOf(file)) {
+        if (vendorSpeechSdks.includes(specifier)) {
+          offenders.push(`${path.relative(repoRoot, file)}: ${specifier}`);
+        }
+      }
+    }
+
+    expect(offenders).toEqual([]);
+  });
+});

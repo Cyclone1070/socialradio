@@ -14,6 +14,8 @@ import { describeOpeningProblem, readContinuityDirective } from './opening';
 export const CALL_IN_CAST = ['Nina', 'Sam', 'Caller'] as const;
 export const NEWS_BASE_CAST = ['Bob'] as const;
 export const NEWS_CAST = NEWS_BASE_CAST;
+/** Every speaker any accepted script may contain. The script gate owns this. */
+export const SCRIPT_SPEAKERS = [...CALL_IN_CAST, ...NEWS_CAST] as const;
 export const SPOKEN_WORDS_PER_MINUTE = 150;
 export const WORD_BUDGET_MIN_RATIO = 0.5;
 export const WORD_BUDGET_MAX_RATIO = 1.5;

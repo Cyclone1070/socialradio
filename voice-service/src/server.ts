@@ -1,6 +1,8 @@
 import pino from 'pino';
 import { createApp } from './app';
+import { createSpeechRendererFromEnv } from './speech-renderer-config';
 import { synthesizeTrack } from './synthesizer';
+import { loadVoiceCatalog } from './voice-catalog';
 import { createVoiceCaster } from './voices';
 
 const port = Number(process.env.PORT ?? 3002);
@@ -14,12 +16,14 @@ const logger = pino({
     : {}),
 });
 
+const catalog = loadVoiceCatalog();
+const renderer = createSpeechRendererFromEnv(process.env);
 // One caster for the process so caller voices rotate across requests.
-const caster = createVoiceCaster();
+const caster = createVoiceCaster(catalog);
 
 createApp(
-  (script) => synthesizeTrack(script, undefined, { caster, logger }),
+  (script) => synthesizeTrack(script, renderer, { catalog, caster, logger }),
   logger,
 ).listen(port, () => {
-  logger.info({ port }, 'voice-service listening');
+  logger.info({ port, renderer: renderer.id }, 'voice-service listening');
 });

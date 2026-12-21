@@ -1,14 +1,15 @@
 # Cast and derived voices
 
-Last verified: **2026-12-21**. Status: **locked** (engine and cast rules); the
-current `voice-service` role mapping uses Libra base voice ids but is still
-synthesized by the `msedge` placeholder engine.
+Last verified: **2026-12-21**. Status: **locked and wired** to the locked
+Libra-TTS 0.1.1 + OpenVoice V2 renderer. The derived reference clips and
+runtime smoke have checks; human listening is still pending.
 
 **MVP scope — 2026-12-20: the field reporter was removed from the MVP code in the script contract v2 rework.** There is no reporter speaker, voice map, pool or voice-continuity path in the current code; the derived pool is guest/caller only.
 
 ## Base voices
 
-Libra-TTS exposes eight fixed speaker IDs. All are English-capable; accent mapping is not documented by the model, so verify each voice before release.
+Libra-TTS exposes eight fixed speaker IDs. All are English-capable; accent
+mapping is not documented by the model, so verify each voice before release.
 
 | Voice | Gender | Role |
 |---|---|---|
@@ -21,11 +22,16 @@ Libra-TTS exposes eight fixed speaker IDs. All are English-capable; accent mappi
 | `omar` | male | Derived-pool target |
 | `jon` | male | Derived-pool target |
 
-Samples and metadata: `tts/base-voices/`.
+Samples and metadata: `tts/base-voices/`. The base ids are also the
+`BASE_VOICE_IDS` tuple in `voice-service/src/speech-renderer.ts`.
 
 ## Hosts
 
-The host pair is fixed: **Nina + Sam** on the call-in talk show, **Bob** on news. Host lines are rendered directly by Libra and are never converted. Keeping the hosts recognisable is the point; the derived pool absorbs guest and caller variety. The field-reporter voice is deferred to v2.
+The host pair is fixed: **Nina + Sam** on the call-in talk show, **Bob** on
+news. Host lines are rendered directly by Libra and are never converted. The
+catalogue assigns `Nina -> nina`, `Sam -> sam` and `Bob -> bob` as fixed
+voices. Keeping the hosts recognisable is the point; the derived pool absorbs
+guest and caller variety. The field-reporter voice is deferred to v2.
 
 ## Derived guest/caller pool
 
@@ -38,35 +44,65 @@ Rules:
 - **Pinned identity.** Each derived ID stores: target base voice, reference clip hash, source host for the performance, default style/pace, and FX chain.
 - **Cross the bases.** Use a source host different from the target base; otherwise conversion is redundant. A caller line can be performed by Nina or Sam and rendered with a different target timbre.
 - **Prefer non-host targets for regular guests.** Sofia, Aliya, Maya, Omar, and Jon are the safe default; using a host base as a guest target risks blurring the fixed Nina/Sam/Bob identities.
-- **Stable FX.** Mic/FX is part of the character, not a per-line random choice. Examples: telephone band for callers, slight room/EQ for guests, compression for a remote line. Do not process hosts.
-- **Rotation.** Track `last_used_episode` per derived ID and rotate least-recently-used. Planning target: **24 distinct guest/caller IDs before the first repeat** (8 target voices × 3 source/FX families); expand if a repeat is audible inside the rotation window. Guests talk little, so pool width plus FX is sufficient.
+- **Stable FX.** Mic/FX is part of the character, not a per-line random choice. The implemented chains are `telephone-band` and `guest-room` (`SPEECH_FX_CHAINS` in `voice-service/src/speech-renderer.ts`). Hosts are never processed.
+- **Rotation.** The pool has 24 distinct caller IDs before the first repeat (8 targets × 3 source/FX families). `VoiceCaster` advances an in-process cursor only when the complete track has rendered, validated, encoded and measured; a failed render does not consume a caller voice. A process restart resets the cursor; no `last_used_episode` is persisted.
 - **Field reporter — removed from the MVP code on 2026-12-20.** No reporter voice ID, pool, channel column or continuity path exists. Caller voices rotate per request and the used caller voice ids are returned to the app.
 - **Host-adjacent roles** (newsreader stand-in, announcer) can also come from the pool, but never replace Nina, Sam, or Bob on their fixed roles.
 
-The locked derived manifest does not exist yet; building it is the next step in [pipeline.md](pipeline.md). Its proposed shape, ID-to-recipe mapping and owner are in [provider-boundary.md](provider-boundary.md#where-the-cast-mapping-is-decided). The current placeholder pools below are not that manifest.
+## Current cast implementation
 
-## Current placeholder mapping (Libra base ids, msedge engine)
+The immutable catalogue is `voice-service/catalog/voice-catalog.json`, loaded
+by `voice-service/src/voice-catalog.ts`. Its `version` is a hash of its
+assignments and profiles. It has the three fixed host profiles above and a
+`Caller` rotating pool of the 24 derived IDs. The pool rows are, in order:
 
-Until the Libra/OpenVoice wiring lands, `voice-service/src/voices.ts` holds the
-cast as the eight Libra base voice ids and synthesizes with an `msedge`
-placeholder engine:
+- 15 **non-host-target** combinations first (Sofia, Aliya, Maya, Omar, Jon);
+- 9 host-target combinations last (Bob, Nina, Sam).
 
-- `SPEAKER_VOICE_MAP` maps Nina → `nina`, Sam → `sam`, Bob → `bob` and
-  **Station → `maya`** (provisional, not a locked role). `CALLER_VOICE_POOL` is
-  `sofia`, `aliya`, `omar`, `jon` and rotates one non-host base id per
-  request. Together the roles use all eight ids. `VoiceCaster.cast` returns the
-  used caller voice ids to the app.
-- `synthesizeTurnWithLibrary` translates a base id to an msedge voice name
-  only at the placeholder engine boundary (`MSEDGE_PLACEHOLDER_VOICES`); the
-  `LibraSpeechRequest` and app side always carry the base id.
-- The app-side contract is the accepted `Script` plus `TalkData`
-  (`storyIds`, optional `callerVoiceIds`): every turn carries `delivery`
-  (`style` and optional `pace`), and there is no reporter voice field.
-  `src/voice/audio.service.ts` reads back `x-caller-voice-ids`.
-- The placeholder tests are `voice-service/src/voices.spec.ts` and
-  `voice-service/src/synthesizer.spec.ts`. These placeholder voices are not
-  production cast and do not satisfy the locked requirements above.
+Every target gets three families, yielding IDs of the form
+`caller-<target>-<family>`:
+
+| Family | Performer rule | FX |
+|---|---|---|
+| `phone-a` | Nina, except target Nina uses Bob | `telephone-band` |
+| `phone-b` | Sam, except target Sam uses Bob | `telephone-band` |
+| `room` | Nina, except target Nina uses Sam | `guest-room` |
+
+The exact source, target, reference id/hash, FX and `tau: 0.3` are stored per
+profile in the catalogue; the generator input is `tts/derived/manifest.json`.
+`voice-service/src/speech-plan.ts` resolves the profile to the job recipe.
+The caller-facing `callerVoiceIds` returned by `synthesizeTrack` are these
+opaque voice ids, not performer or target ids.
+
+The eight target references are in `tts/derived/references/`. They were
+generated through the live worker from all eight base voices with the same
+text, style `dramatic`, pace `slow` and seed; durations are 10.00–16.64 s.
+`tts/derived/reference-generation.json` records the generation inputs and
+hashes, and `tts/derived/reference-terminal-gate.json` records the passing
+approved terminal-frame check. The structural-v1 / echo-comb gates and the
+listening gate have not yet been run on the new derived pool.
+
+`src/script/script-validator.ts` exports `SCRIPT_SPEAKERS`. The app-side
+contract test in `src/voice/voice.contract.spec.ts` asserts that the catalog's
+assignment keys equal that list, that every allowed speaker casts, and that
+unknown/retired speakers throw. There is no default voice or silent fallback.
+`voice-service/src/voices.ts` now owns casting and text cleaning (`VoiceCaster`,
+`createVoiceCaster`, `cleanSpokenText`, `stripVocalTags`); the old
+`SPEAKER_VOICE_MAP`, `CALLER_VOICE_POOL` and
+`voiceForSpeaker` are gone.
+
+## Development placeholder
+
+`voice-service/src/providers/msedge-placeholder.renderer.ts` is an explicit
+`msedge-placeholder` adapter for development and tests only. It is selected
+only by setting `VOICE_RENDERER=msedge-placeholder`; there is no production
+fallback to it. Its eight voice-name mappings live in that provider file, not
+in cast data. The locked production setting is
+`VOICE_RENDERER=libra-openvoice-v2`; see
+[provider-boundary.md](provider-boundary.md).
 
 ## Retired
 
 The old Edge target cast (Ava, Andrew, Sonia, Ryan, Thomas, William) is gone. The external wide-range audition (Jett, Neufeld, Greenman) proved the reference-range effect but is not cast material.
+The old four-entry caller pool (Sofia, Aliya, Omar, Jon), `Station` and the old
+per-turn `LibraSpeechRequest` path are gone.

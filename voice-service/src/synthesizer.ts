@@ -1,150 +1,144 @@
-import { createHash } from 'node:crypto';
 import type { Logger } from 'pino';
-import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { measureMp3Seconds } from './mp3';
 import {
-  LibraSpeechRequest,
-  NothingToSpeakError,
-  Script,
-  ScriptKind,
-  Track,
-  TurnDelivery,
-} from './types';
+  concatSpeechClips,
+  encodeSpeechMp3,
+  parseSpeechWav,
+} from './speech-audio';
+import { buildSpeechJob } from './speech-plan';
 import {
-  cleanSpokenText,
-  createVoiceCaster,
-  msedgeVoiceFor,
-  VoiceCaster,
-} from './voices';
-
-export type TurnToAudio = (request: LibraSpeechRequest) => Promise<Buffer>;
+  SpeechRenderError,
+  type RenderedClip,
+  type SpeechRenderJob,
+  type SpeechRenderResult,
+  type SpeechRenderer,
+} from './speech-renderer';
+import { loadVoiceCatalog, type VoiceCatalogSnapshot } from './voice-catalog';
+import { cleanSpokenText, createVoiceCaster, type VoiceCaster } from './voices';
+import type { Script, Track } from './types';
 
 export interface SynthesizeOptions {
+  catalog?: VoiceCatalogSnapshot;
   /** Reuse one caster across requests so caller rotation advances. */
   caster?: VoiceCaster;
-  /** The complete per-turn request (including its seed) is logged here. */
+  /** The complete immutable job is logged before rendering. */
   logger?: Pick<Logger, 'info'>;
+  /** Attempts for one immutable job; only transient renderer failures retry. */
+  renderAttempts?: number;
 }
 
 /**
- * One turn through the placeholder engine. Retried because the endpoint drops
- * connections, which is a transport hiccup and not a reason to lose a whole
- * segment. The request is the complete Libra request; msedge may ignore its
- * style, pace and seed, and can only read text, so validated vocal tags are
- * removed here rather than in the request.
+ * Validate the whole result before touching audio or rotation state: exact
+ * turn-id set, no duplicates/extras, canonical 24 kHz mono PCM16 WAV, and
+ * enough samples for a positive duration. Returned clips follow job order.
  */
-export async function synthesizeTurnWithLibrary(
-  request: LibraSpeechRequest,
-  retries = 2,
-): Promise<Buffer> {
-  const text = cleanSpokenText(request.text);
-  for (let attempt = 1; attempt <= retries + 1; attempt++) {
-    try {
-      const tts = new MsEdgeTTS();
-      await tts.setMetadata(
-        msedgeVoiceFor(request.voice),
-        OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
+export function validateSpeechRenderResult(
+  job: SpeechRenderJob,
+  rendererId: string,
+  result: SpeechRenderResult,
+): RenderedClip[] {
+  if (result.jobId !== job.jobId) {
+    throw new SpeechRenderError(
+      `Renderer returned job "${result.jobId}" for "${job.jobId}"`,
+      false,
+    );
+  }
+  if (result.rendererId !== rendererId) {
+    throw new SpeechRenderError(
+      `Renderer "${rendererId}" reported "${result.rendererId}"`,
+      false,
+    );
+  }
+
+  const expected = new Set(job.turns.map((turn) => turn.turnId));
+  const byTurn = new Map<string, RenderedClip>();
+  let totalSamples = 0;
+  for (const clip of result.clips) {
+    if (!expected.has(clip.turnId)) {
+      throw new SpeechRenderError(
+        `Renderer returned extra clip "${clip.turnId}"`,
+        false,
       );
-      const { audioStream } = tts.toStream(text);
-      const chunks: Buffer[] = [];
-      await new Promise<void>((resolve, reject) => {
-        audioStream.on('data', (chunk: Buffer) => chunks.push(chunk));
-        audioStream.on('end', () => resolve());
-        audioStream.on('error', (err: Error) => reject(err));
-      });
-      return Buffer.concat(chunks);
-    } catch (err) {
-      if (attempt > retries) throw err;
-      await new Promise((res) => setTimeout(res, 500 * attempt));
+    }
+    if (byTurn.has(clip.turnId)) {
+      throw new SpeechRenderError(
+        `Renderer returned duplicate clip "${clip.turnId}"`,
+        false,
+      );
+    }
+    if (clip.sampleRate !== 24000 || clip.channels !== 1) {
+      throw new SpeechRenderError(
+        `Clip "${clip.turnId}" is not canonical 24 kHz mono`,
+        false,
+      );
+    }
+    const parsed = parseSpeechWav(clip.audio);
+    totalSamples += parsed.sampleCount;
+    byTurn.set(clip.turnId, clip);
+  }
+  if (byTurn.size !== expected.size) {
+    const missing = [...expected].filter((turnId) => !byTurn.has(turnId));
+    throw new SpeechRenderError(
+      `Renderer omitted clips: ${missing.join(', ')}`,
+      false,
+    );
+  }
+  if (totalSamples === 0) {
+    throw new SpeechRenderError('Renderer returned no speech samples', false);
+  }
+  return job.turns.map((turn) => byTurn.get(turn.turnId) as RenderedClip);
+}
+
+async function renderWithRetry(
+  renderer: SpeechRenderer,
+  job: SpeechRenderJob,
+  attempts: number,
+): Promise<SpeechRenderResult> {
+  let attempt = 0;
+  while (true) {
+    attempt += 1;
+    try {
+      return await renderer.render(job);
+    } catch (error) {
+      const retryable = error instanceof SpeechRenderError && error.retryable;
+      if (!retryable || attempt >= attempts) throw error;
     }
   }
-  throw new Error('TTS turn synthesis failed');
-}
-
-export interface TurnSeedInput {
-  kind: ScriptKind;
-  slotId: string;
-  turnIndex: number;
-  speaker: string;
-  text: string;
-  delivery: TurnDelivery;
 }
 
 /**
- * Deterministic 31-bit seed for one turn: SHA-256 over the accepted script
- * content (kind, slot, speaker, delivery, text) and the turn's original
- * position. A retry of the same script reads the same; different positions
- * do not. The voice service owns the seed; no writer field feeds it.
- */
-export function seedForTurn(input: TurnSeedInput): number {
-  const material = JSON.stringify([
-    input.kind,
-    input.slotId,
-    input.turnIndex,
-    input.speaker,
-    input.delivery.style,
-    input.delivery.pace ?? null,
-    input.text,
-  ]);
-  return (
-    createHash('sha256').update(material).digest().readUInt32BE(0) & 0x7fffffff
-  );
-}
-
-/**
- * A whole script into one track: cast each speaker, build the complete per-turn
- * Libra request, speak the turns in order, then measure the audio that came out.
- * The request's text still carries validated vocal tags; the placeholder
- * synthesizer removes only those spans before it calls msedge.
+ * One script -> one fully-resolved render job -> one MP3 track. Casting is
+ * chosen before the call, but caller rotation is committed only after the
+ * complete result has been validated, encoded and measured.
  */
 export async function synthesizeTrack(
   script: Script,
-  turnToAudio: TurnToAudio = synthesizeTurnWithLibrary,
+  renderer: SpeechRenderer,
   options: SynthesizeOptions = {},
 ): Promise<Track> {
-  const spoken = script.turns
-    .map((turn, turnIndex) => ({
-      turn,
-      turnIndex,
-      speakable: cleanSpokenText(turn.text).length > 0,
-    }))
-    .filter((entry) => entry.speakable);
+  const catalog = options.catalog ?? loadVoiceCatalog();
+  const caster = options.caster ?? createVoiceCaster(catalog);
+  const spokenTurns = script.turns.filter(
+    (turn) => cleanSpokenText(turn.text).length > 0,
+  );
+  const casting = caster.cast(spokenTurns);
+  const job = buildSpeechJob(script, catalog, casting);
+  options.logger?.info({ job }, 'Speech render job');
 
-  // Nothing to speak - no turns at all, or every turn was only a stage
-  // direction. Answering with silence would put a zero-length segment in the
-  // stream.
-  if (spoken.length === 0) {
-    throw new NothingToSpeakError('script has no turns to speak');
-  }
+  const result = await renderWithRetry(
+    renderer,
+    job,
+    options.renderAttempts ?? 2,
+  );
+  const clips = validateSpeechRenderResult(job, renderer.id, result);
+  const pcm = concatSpeechClips(clips.map((clip) => clip.audio));
+  const audio = await encodeSpeechMp3(pcm);
+  const seconds = measureMp3Seconds(audio);
 
-  const caster = options.caster ?? createVoiceCaster();
-  const casting = caster.cast(spoken.map((entry) => entry.turn));
-
-  const chunks: Buffer[] = [];
-  for (const { turn, turnIndex } of spoken) {
-    const request: LibraSpeechRequest = {
-      text: turn.text,
-      voice: casting.voiceFor(turn.speaker),
-      language: 'en',
-      style: turn.delivery.style,
-      ...(turn.delivery.pace !== undefined ? { pace: turn.delivery.pace } : {}),
-      seed: seedForTurn({
-        kind: script.kind,
-        slotId: script.slotId,
-        turnIndex,
-        speaker: turn.speaker,
-        text: turn.text,
-        delivery: turn.delivery,
-      }),
-    };
-    options.logger?.info({ request }, 'Libra speech request');
-    chunks.push(await turnToAudio(request));
-  }
-
-  const audio = Buffer.concat(chunks);
+  casting.commit();
   return {
     audio,
-    seconds: measureMp3Seconds(audio),
+    seconds,
     ...(casting.callerVoiceIds.length > 0
       ? { callerVoiceIds: casting.callerVoiceIds }
       : {}),

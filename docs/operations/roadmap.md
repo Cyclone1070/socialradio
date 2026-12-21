@@ -157,7 +157,7 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (127 suites / 1,246 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (127 suites / 1,249 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS and media, and
@@ -187,7 +187,7 @@ The legacy Tier 2 script-generation probes
   recording and model vision is the deterministic mock; a green run is not
   evidence for those gaps.
 - **Done means (remaining):** real-provider Tier 2 contract coverage where it is
-  worth the cost, and closing the locked TTS engine gap tracked in 2.9 and §3.
+  worth the cost, and closing the TTS listening/cost items in §3.1.
 
 ### 2.9 OCR and local-feature image matching (perceptual-hash, OCR and local-feature stages implemented)
 
@@ -229,9 +229,10 @@ bounded by caps rather than preemptible, and there is no backfill. Stored image
 bytes are passed to gate/writer/reviewer models that accept image input (see
 2.8).
 
-- **Blocks:** the locked Libra/OpenVoice TTS engine remains open; image matching
-  is now implemented through all four stages; the regenerated v4 baseline and
-  runner OCR packages are accepted by the green Tier 1 stack.
+- **Blocks:** image matching is now implemented through all four stages; the
+  regenerated v4 baseline and runner OCR packages are accepted by the green
+  Tier 1 stack. The TTS boundary is implemented separately; its listening gate
+  is still pending.
 - **Done means:** image matching is complete with calibrated fixtures and
   updated tests. OCR and local-feature behaviour is covered by real-fixture
   unit tests while the full Tier 1 stack verifies runtime and integration. No
@@ -240,26 +241,23 @@ bytes are passed to gate/writer/reviewer models that accept image input (see
 
 ## 3. External dependencies with lead time
 
-### 3.1 The speech engine
+### 3.1 The speech engine — implemented, listening gate pending
 
-`voice-service` synthesizes with `msedge-tts` — Microsoft's consumer Edge endpoint.
-Its current placeholder role map in `voice-service/src/voices.ts` covers
-Nina/Sam/Bob/Caller/Station with a placeholder caller pool. No reporter voice
-map or continuity exists. The app receives rotating caller voice ids from the
-response; reporter continuity remains a v2 idea only.
+The locked **Libra-TTS 0.1.1 + OpenVoice V2** engine is now wired through
+`voice-service` and the authenticated `libra-openvoice-v2` Modal worker;
+there is no production `msedge` fallback. The immutable catalogue has fixed
+Nina/Sam/Bob hosts and the 24-id derived caller pool. The former msedge
+dependency no longer blocks operation.
 
-- **Blocks:** commercial use. The msedge mapping is unofficial, carries no licence
-  and no SLA, and can change or disappear.
-- **Done means:** the locked self-hosted engine behind the same
-  `POST /synthesize` contract, with duration measured from the audio and the
-  role/continuity behaviour preserved.
-- **Current work:** pipeline locked to **Libra-TTS + OpenVoice V2**; see
-  [../tts/README.md](../tts/README.md) and [../tts/pipeline.md](../tts/pipeline.md).
-  Hosts are Nina + Sam (call-in talk show) and Bob (news); callers use a derived
-  pool built from the eight Libra base voices. The field reporter is deferred to
-  v2 and is not part of the MVP code.
-  ([../tts/cast.md](../tts/cast.md)). Base samples and approved quality gates
-  exist; the derived manifest, batch runner, and `voice-service` wiring are next.
+- **Still open:** listen to the 24 new derived voices and finish the
+  structural-v1 / echo-comb pre-screens. Caller rotation is in-process and
+  resets on a voice-service restart; there is no `last_used_episode`
+  persistence. No warm OpenVoice batch-cost measurement exists yet.
+- **Done for the engine:** `POST /synthesize` is unchanged, duration is
+  measured from the produced MP3, and caller ids are returned. See
+  [../tts/README.md](../tts/README.md), [../tts/pipeline.md](../tts/pipeline.md),
+  [../tts/cast.md](../tts/cast.md) and
+  [../tts/provider-boundary.md](../tts/provider-boundary.md).
 
 ### 3.2 Reddit access
 

@@ -190,6 +190,10 @@ services:
       - "3002:3002"
     environment:
       LOG_LEVEL: info
+      VOICE_RENDERER: ${VOICE_RENDERER}
+      VOICE_RENDERER_URL: ${VOICE_RENDERER_URL}
+      VOICE_RENDERER_TOKEN: ${VOICE_RENDERER_TOKEN}
+      VOICE_RENDERER_TIMEOUT_MS: ${VOICE_RENDERER_TIMEOUT_MS:-180000}
   fetcher:
     build:
       context: ../../reddit-fetcher

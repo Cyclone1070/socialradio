@@ -1,0 +1,66 @@
+{
+  "model": "Libra-TTS 0.1.1 via worker libra-openvoice-v2",
+  "generatedAt": "2026-12-21T04:28:59.975998+00:00",
+  "text": "The city doesn’t really go quiet at night. It just changes hands. The people who keep it running come out, and the people who own it go to bed.",
+  "style": "dramatic",
+  "pace": "slow",
+  "seed": 20261221,
+  "clips": [
+    {
+      "id": "nina",
+      "target": "nina",
+      "path": "tts/derived/references/nina.wav",
+      "sha256": "e2d2abcc0efe7dd5ae42b8a6d92d9d0b254cc3461a733946265101a1cb2261b3",
+      "durationSeconds": 13.84
+    },
+    {
+      "id": "sofia",
+      "target": "sofia",
+      "path": "tts/derived/references/sofia.wav",
+      "sha256": "b843b2057b8645a384e7fc3b99db9b6f7e7cd32a74998e56211d0fb472fd1042",
+      "durationSeconds": 15.92
+    },
+    {
+      "id": "aliya",
+      "target": "aliya",
+      "path": "tts/derived/references/aliya.wav",
+      "sha256": "59ac11a1fd06890b9f23cd2a1ea63b60fd156a4dc41b7d1127675348e37013cd",
+      "durationSeconds": 14.56
+    },
+    {
+      "id": "maya",
+      "target": "maya",
+      "path": "tts/derived/references/maya.wav",
+      "sha256": "6b303400b6b9d1f0a4ec719e4482840617f33f92ef32a91fd5c33d134b064811",
+      "durationSeconds": 12.0
+    },
+    {
+      "id": "omar",
+      "target": "omar",
+      "path": "tts/derived/references/omar.wav",
+      "sha256": "68c823c8aa3366f0386f547f92cd0c15ed55aaed91ea5415c40cdd32a2e66e5b",
+      "durationSeconds": 16.4
+    },
+    {
+      "id": "jon",
+      "target": "jon",
+      "path": "tts/derived/references/jon.wav",
+      "sha256": "b737deb3ed2735c6675593c9870ecade8abff9bdba996662d74c0e38097835fc",
+      "durationSeconds": 14.64
+    },
+    {
+      "id": "bob",
+      "target": "bob",
+      "path": "tts/derived/references/bob.wav",
+      "sha256": "21c2e821d52bbcd939a995b1205394b8738f0c952081aa1b48f5ee7bdaa12f6f",
+      "durationSeconds": 16.64
+    },
+    {
+      "id": "sam",
+      "target": "sam",
+      "path": "tts/derived/references/sam.wav",
+      "sha256": "91aedc995e0f986972797d68e730438317a9a65ab56465b22a7eeeea7a0891b7",
+      "durationSeconds": 10.0
+    }
+  ]
+}

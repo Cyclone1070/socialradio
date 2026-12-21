@@ -1,20 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { Readable } from 'node:stream';
-import { MsEdgeTTS } from 'msedge-tts';
-import { seedForTurn, synthesizeTrack, TurnSeedInput } from './synthesizer';
+import { measureMp3Seconds } from './mp3';
+import { canonicalSpeechWav } from './speech-audio';
 import {
-  CALLER_VOICE_POOL,
-  createVoiceCaster,
-  voiceForSpeaker,
-} from './voices';
-import { LibraSpeechRequest, Script, Turn, TurnDelivery } from './types';
-
-const FIXTURES = join(__dirname, '..', 'fixtures');
-const guy = (): Buffer =>
-  readFileSync(join(FIXTURES, 'turn-en-US-GuyNeural.mp3'));
-const jenny = (): Buffer =>
-  readFileSync(join(FIXTURES, 'turn-en-US-JennyNeural.mp3'));
+  SpeechRenderError,
+  type SpeechRenderJob,
+  type SpeechRenderResult,
+  type SpeechRenderer,
+} from './speech-renderer';
+import { synthesizeTrack, validateSpeechRenderResult } from './synthesizer';
+import { Script, Turn, TurnDelivery } from './types';
+import { testVoiceCatalog } from './voice-catalog.fixture';
+import { createVoiceCaster } from './voices';
 
 const turn = (
   speaker: string,
@@ -31,287 +26,288 @@ const scriptOf = (turns: Turn[], overrides: Partial<Script> = {}): Script => ({
   ...overrides,
 });
 
-afterEach(() => {
-  jest.restoreAllMocks();
-});
+function tone(samples = 2400): Buffer {
+  const pcm = Buffer.alloc(samples * 2);
+  for (let i = 0; i < samples; i++) {
+    pcm.writeInt16LE(
+      Math.round(Math.sin((2 * Math.PI * 440 * i) / 24000) * 3000),
+      i * 2,
+    );
+  }
+  return canonicalSpeechWav(pcm);
+}
+
+function resultFor(job: SpeechRenderJob): SpeechRenderResult {
+  return {
+    jobId: job.jobId,
+    rendererId: 'fake-libra',
+    clips: job.turns.map((entry) => ({
+      turnId: entry.turnId,
+      audio: tone(),
+      sampleRate: 24000 as const,
+      channels: 1 as const,
+    })),
+  };
+}
+
+function makeRenderer(
+  render: (job: SpeechRenderJob) => Promise<SpeechRenderResult> = (job) =>
+    Promise.resolve(resultFor(job)),
+): {
+  renderer: SpeechRenderer;
+  render: jest.Mock<Promise<SpeechRenderResult>, [SpeechRenderJob]>;
+} {
+  const mock = jest.fn<Promise<SpeechRenderResult>, [SpeechRenderJob]>(render);
+  return { renderer: { id: 'fake-libra', render: mock }, render: mock };
+}
 
 describe('synthesizeTrack', () => {
-  it('speaks every turn in order with the complete per-turn Libra request', async () => {
-    const requests: LibraSpeechRequest[] = [];
+  it('sends one job for the whole script and returns measured MP3 audio', async () => {
     const script = scriptOf([
       turn('Nina', '<laugh> Welcome back.', { style: 'wry', pace: 'slow' }),
-      turn('Sam', 'Glad to be here.', { style: 'warm' }),
+      turn('Sam', 'Glad to be here.'),
     ]);
-    const track = await synthesizeTrack(script, (request) => {
-      requests.push(request);
-      return Promise.resolve(requests.length === 1 ? jenny() : guy());
+    const { renderer, render } = makeRenderer();
+
+    const track = await synthesizeTrack(script, renderer, {
+      catalog: testVoiceCatalog(),
     });
 
-    expect(requests).toHaveLength(2);
-    expect(Object.keys(requests[0]).sort()).toEqual([
-      'language',
-      'pace',
-      'seed',
-      'style',
-      'text',
-      'voice',
+    expect(render).toHaveBeenCalledTimes(1);
+    const job = render.mock.calls[0][0];
+    expect(job.turns.map((entry) => entry.text)).toEqual([
+      '<laugh> Welcome back.',
+      'Glad to be here.',
     ]);
-    expect(requests[0]).toMatchObject({
-      text: '<laugh> Welcome back.',
-      voice: voiceForSpeaker('Nina'),
-      language: 'en',
-      style: 'wry',
-      pace: 'slow',
-    });
-    expect(requests[0].seed).toBe(
-      seedForTurn({
-        kind: 'call_in',
-        slotId: 'slot-1',
-        turnIndex: 0,
-        speaker: 'Nina',
-        text: '<laugh> Welcome back.',
-        delivery: { style: 'wry', pace: 'slow' },
-      }),
-    );
-    expect(Object.keys(requests[1]).sort()).toEqual([
+    expect(Object.keys(job.turns[0]).sort()).toEqual([
+      'delivery',
       'language',
       'seed',
-      'style',
       'text',
+      'turnId',
       'voice',
     ]);
-    expect(requests[1]).toMatchObject({
-      text: 'Glad to be here.',
-      voice: voiceForSpeaker('Sam'),
-      language: 'en',
-      style: 'warm',
-    });
-
-    expect(track.audio.length).toBe(jenny().length + guy().length);
-    // The fixtures are real audio that ffprobe measured at 4.632s together.
-    expect(track.seconds).toBeCloseTo(4.632, 3);
+    expect(measureMp3Seconds(track.audio)).toBe(track.seconds);
     expect(track.callerVoiceIds).toBeUndefined();
   });
 
-  it('drops a turn that is nothing but a vocal tag and keeps the original turn position for the seed', async () => {
-    const requests: LibraSpeechRequest[] = [];
-    await synthesizeTrack(
-      scriptOf([turn('Nina', '<long pause>'), turn('Sam', 'Still here.')]),
-      (request) => {
-        requests.push(request);
-        return Promise.resolve(guy());
-      },
-    );
-
-    expect(requests.map((request) => request.text)).toEqual(['Still here.']);
-    expect(requests[0].seed).toBe(
-      seedForTurn({
-        kind: 'call_in',
-        slotId: 'slot-1',
-        turnIndex: 1,
-        speaker: 'Sam',
-        text: 'Still here.',
-        delivery: { style: 'warm' },
-      }),
-    );
-  });
-
-  it('drops a turn that is nothing but stage direction', async () => {
-    const spoken: string[] = [];
-    await synthesizeTrack(
-      scriptOf([turn('Nina', '(long pause)'), turn('Sam', 'Still here.')]),
-      (request) => {
-        spoken.push(request.text);
-        return Promise.resolve(guy());
-      },
-    );
-
-    expect(spoken).toEqual(['Still here.']);
-  });
-
-  it('refuses a script with nothing to speak instead of returning silence', async () => {
-    await expect(
-      synthesizeTrack(scriptOf([turn('Nina', '[sighs]')]), () =>
-        Promise.resolve(guy()),
-      ),
-    ).rejects.toThrow(/no turns/i);
-  });
-
-  it('routes Caller through the caster and reports the caller identity', async () => {
-    const requests: LibraSpeechRequest[] = [];
-    const caster = createVoiceCaster();
-    const track = await synthesizeTrack(
-      scriptOf([turn('Nina', 'We are live.'), turn('Caller', 'Hi Nina.')]),
-      (request) => {
-        requests.push(request);
-        return Promise.resolve(jenny());
-      },
-      { caster },
-    );
-
-    expect(requests.map((request) => request.voice)).toEqual([
-      voiceForSpeaker('Nina'),
-      CALLER_VOICE_POOL[0],
-    ]);
-    expect(track.callerVoiceIds).toEqual([CALLER_VOICE_POOL[0]]);
-  });
-
-  it('rotates callers when a caster is reused across requests', async () => {
-    const caster = createVoiceCaster();
-    const firstSpoken: string[] = [];
-    const first = await synthesizeTrack(
-      scriptOf([turn('Caller', 'First caller.'), turn('Nina', 'Thanks.')]),
-      (request) => {
-        firstSpoken.push(request.voice);
-        return Promise.resolve(guy());
-      },
-      { caster },
-    );
-    const secondSpoken: string[] = [];
-    const second = await synthesizeTrack(
-      scriptOf([turn('Caller', 'Second caller.'), turn('Nina', 'Thanks.')]),
-      (request) => {
-        secondSpoken.push(request.voice);
-        return Promise.resolve(jenny());
-      },
-      { caster },
-    );
-
-    expect(firstSpoken).toEqual([
-      CALLER_VOICE_POOL[0],
-      voiceForSpeaker('Nina'),
-    ]);
-    expect(first.callerVoiceIds).toEqual([CALLER_VOICE_POOL[0]]);
-    expect(secondSpoken).toEqual([
-      CALLER_VOICE_POOL[1],
-      voiceForSpeaker('Nina'),
-    ]);
-    expect(second.callerVoiceIds).toEqual([CALLER_VOICE_POOL[1]]);
-  });
-
-  it('produces the same seeds when the same script is synthesized twice', async () => {
+  it('reports the rotating caller identity and advances it after success', async () => {
+    const catalog = testVoiceCatalog();
+    const caster = createVoiceCaster(catalog);
     const script = scriptOf([
-      turn('Nina', 'Welcome back.', { style: 'wry', pace: 'slow' }),
-      turn('Sam', 'Good to be here.'),
+      turn('Nina', 'We are live.'),
+      turn('Caller', 'Hi Nina.'),
+      turn('Sam', 'Go ahead.'),
     ]);
-    const seedsFor = async (): Promise<number[]> => {
-      const seeds: number[] = [];
-      await synthesizeTrack(script, (request) => {
-        seeds.push(request.seed);
-        return Promise.resolve(guy());
-      });
-      return seeds;
+    const first = await synthesizeTrack(script, makeRenderer().renderer, {
+      catalog,
+      caster,
+    });
+    const second = await synthesizeTrack(script, makeRenderer().renderer, {
+      catalog,
+      caster,
+    });
+
+    expect(first.callerVoiceIds).toEqual(['caller-one']);
+    expect(second.callerVoiceIds).toEqual(['caller-two']);
+  });
+
+  it('does not consume a caller voice when the render fails', async () => {
+    const catalog = testVoiceCatalog();
+    const caster = createVoiceCaster(catalog);
+    const script = scriptOf([turn('Caller', 'Hi.')]);
+    const failing: SpeechRenderer = {
+      id: 'fake-libra',
+      render: () => Promise.reject(new SpeechRenderError('worker down', false)),
     };
 
-    expect(await seedsFor()).toEqual(await seedsFor());
+    await expect(
+      synthesizeTrack(script, failing, { catalog, caster }),
+    ).rejects.toThrow('worker down');
+    expect(caster.cast(script.turns).voiceFor('Caller')).toBe('caller-one');
   });
 
-  it('logs the complete request, including its seed, before speaking', async () => {
-    const info = jest.fn<void, unknown[]>();
-    await synthesizeTrack(
-      scriptOf([turn('Nina', 'Hello.')]),
-      () => Promise.resolve(guy()),
-      { logger: { info } },
+  it('does not consume a caller voice when the result is invalid', async () => {
+    const catalog = testVoiceCatalog();
+    const caster = createVoiceCaster(catalog);
+    const script = scriptOf([turn('Caller', 'Hi.')]);
+    const { renderer } = makeRenderer((job) => {
+      const result = resultFor(job);
+      return Promise.resolve({ ...result, clips: result.clips.slice(0, 0) });
+    });
+    await expect(
+      synthesizeTrack(script, renderer, { catalog, caster }),
+    ).rejects.toThrow(/omitted clips/);
+    expect(caster.cast(script.turns).voiceFor('Caller')).toBe('caller-one');
+  });
+
+  it('retries a transient failure with the same job and succeeds', async () => {
+    const script = scriptOf([turn('Nina', 'Hello.')]);
+    const render = jest
+      .fn<Promise<SpeechRenderResult>, [SpeechRenderJob]>()
+      .mockRejectedValueOnce(new SpeechRenderError('timeout', true))
+      .mockImplementation((job) => Promise.resolve(resultFor(job)));
+    const { renderer } = makeRenderer();
+
+    const track = await synthesizeTrack(
+      script,
+      { ...renderer, render },
+      {
+        catalog: testVoiceCatalog(),
+      },
     );
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(render.mock.calls[0][0].jobId).toBe(render.mock.calls[1][0].jobId);
+    expect(render.mock.calls[0][0]).toBe(render.mock.calls[1][0]);
+    expect(track.seconds).toBeGreaterThan(0);
+  });
+
+  it('does not retry a non-transient failure', async () => {
+    const { renderer, render } = makeRenderer(() =>
+      Promise.reject(new SpeechRenderError('bad job', false)),
+    );
+    await expect(
+      synthesizeTrack(scriptOf([turn('Nina', 'Hello.')]), renderer, {
+        catalog: testVoiceCatalog(),
+      }),
+    ).rejects.toThrow('bad job');
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a script with nothing to speak before calling a renderer', async () => {
+    const { renderer, render } = makeRenderer();
+    await expect(
+      synthesizeTrack(scriptOf([turn('Nina', '[sighs]')]), renderer, {
+        catalog: testVoiceCatalog(),
+      }),
+    ).rejects.toThrow(/no turns/i);
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it('logs the complete immutable job once before rendering', async () => {
+    const info = jest.fn<void, [unknown, string?, ...unknown[]]>();
+    const { renderer, render } = makeRenderer();
+    await synthesizeTrack(scriptOf([turn('Nina', 'Hello.')]), renderer, {
+      catalog: testVoiceCatalog(),
+      logger: { info },
+    });
 
     expect(info).toHaveBeenCalledTimes(1);
-    const logged = info.mock.calls[0][0] as { request: LibraSpeechRequest };
-    const message = info.mock.calls[0][1] as string;
-    expect(message).toBe('Libra speech request');
-    expect(logged.request).toMatchObject({
-      text: 'Hello.',
-      voice: voiceForSpeaker('Nina'),
-      language: 'en',
-      style: 'warm',
-    });
-    expect(Number.isInteger(logged.request.seed)).toBe(true);
+    expect(info.mock.calls[0][1]).toBe('Speech render job');
+    const logged = info.mock.calls[0][0] as { job: SpeechRenderJob };
+    expect(logged.job.jobId).toBe(render.mock.calls[0][0].jobId);
+    expect(Number.isInteger(logged.job.turns[0].seed)).toBe(true);
   });
 });
 
-describe('seedForTurn', () => {
-  const input: TurnSeedInput = {
-    kind: 'call_in',
-    slotId: 'slot-1',
-    turnIndex: 0,
-    speaker: 'Nina',
-    text: 'Welcome back.',
-    delivery: { style: 'warm', pace: 'slow' },
+describe('validateSpeechRenderResult', () => {
+  const job = {
+    protocolVersion: 1 as const,
+    jobId: 'job-1',
+    voiceCatalogVersion: 'test',
+    turns: [
+      {
+        turnId: 'turn-0',
+        text: 'Hello.',
+        language: 'en' as const,
+        delivery: { style: 'warm' as const },
+        seed: 1,
+        voice: { kind: 'direct' as const, performer: 'nina' as const },
+      },
+      {
+        turnId: 'turn-1',
+        text: 'Hi.',
+        language: 'en' as const,
+        delivery: { style: 'warm' as const },
+        seed: 2,
+        voice: { kind: 'direct' as const, performer: 'sam' as const },
+      },
+    ],
+    output: {
+      encoding: 'wav' as const,
+      sampleRate: 24000 as const,
+      channels: 1 as const,
+      sampleFormat: 'pcm_s16le' as const,
+    },
   };
-
-  it('is deterministic from the same script content and turn position', () => {
-    expect(seedForTurn({ ...input })).toBe(seedForTurn({ ...input }));
-    expect(seedForTurn(input)).toBe(1444326141);
+  const clip = (
+    turnId: string,
+    audio = tone(),
+  ): SpeechRenderResult['clips'][number] => ({
+    turnId,
+    audio,
+    sampleRate: 24000,
+    channels: 1,
+  });
+  const result = (clips: SpeechRenderResult['clips']): SpeechRenderResult => ({
+    jobId: 'job-1',
+    rendererId: 'fake-libra',
+    clips,
   });
 
-  it('is a non-negative 31-bit integer', () => {
-    const seed = seedForTurn(input);
-    expect(Number.isInteger(seed)).toBe(true);
-    expect(seed).toBeGreaterThanOrEqual(0);
-    expect(seed).toBeLessThanOrEqual(0x7fffffff);
-  });
-
-  it('changes with turn position and with content', () => {
-    const seed = seedForTurn(input);
-    expect(seedForTurn({ ...input, turnIndex: 1 })).not.toBe(seed);
-    expect(seedForTurn({ ...input, text: 'Welcome back!' })).not.toBe(seed);
-    expect(seedForTurn({ ...input, kind: 'news_roundup' })).not.toBe(seed);
-    expect(seedForTurn({ ...input, slotId: 'slot-2' })).not.toBe(seed);
-    expect(seedForTurn({ ...input, speaker: 'Sam' })).not.toBe(seed);
-    expect(
-      seedForTurn({ ...input, delivery: { style: 'cheerful', pace: 'slow' } }),
-    ).not.toBe(seed);
-    expect(seedForTurn({ ...input, delivery: { style: 'warm' } })).not.toBe(
-      seed,
+  it('returns clips in job order even when the renderer returns them out of order', () => {
+    const validated = validateSpeechRenderResult(
+      job,
+      'fake-libra',
+      result([clip('turn-1'), clip('turn-0')]),
     );
+    expect(validated.map((entry) => entry.turnId)).toEqual([
+      'turn-0',
+      'turn-1',
+    ]);
   });
-});
 
-describe('LibraSpeechRequest', () => {
-  it('requires style by construction, so pace cannot exist without it', () => {
-    // @ts-expect-error style is required on every Libra speech request
-    const request: LibraSpeechRequest = {
-      text: 'Hello.',
-      voice: 'nina',
-      language: 'en',
-      pace: 'slow',
-      seed: 1,
-    };
-
-    expect(request.pace).toBe('slow');
+  it.each([
+    ['missing', [clip('turn-0')], /omitted clips/],
+    [
+      'duplicate',
+      [clip('turn-0'), clip('turn-0'), clip('turn-1')],
+      /duplicate clip/,
+    ],
+    ['extra', [clip('turn-0'), clip('turn-1'), clip('turn-9')], /extra clip/],
+  ])('rejects a %s clip set', (_label, clips, message) => {
+    expect(() =>
+      validateSpeechRenderResult(job, 'fake-libra', result(clips)),
+    ).toThrow(message);
   });
-});
 
-describe('the placeholder msedge synthesizer', () => {
-  it('accepts the complete request and removes only validated tag spans before speaking', async () => {
-    const seenText: string[] = [];
-    const seenVoices: string[] = [];
-    const setMetadata = jest
-      .spyOn(MsEdgeTTS.prototype, 'setMetadata')
-      .mockImplementation((voiceName) => {
-        seenVoices.push(voiceName);
-        return Promise.resolve();
-      });
-    jest.spyOn(MsEdgeTTS.prototype, 'toStream').mockImplementation((text) => {
-      seenText.push(text);
-      return {
-        audioStream: Readable.from([seenText.length === 1 ? jenny() : guy()]),
-        metadataStream: null,
-      };
-    });
+  it('rejects wrong job id, wrong renderer id and non-canonical WAV', () => {
+    const clips = [clip('turn-0'), clip('turn-1')];
+    expect(() =>
+      validateSpeechRenderResult(job, 'fake-libra', {
+        ...result(clips),
+        jobId: 'other',
+      }),
+    ).toThrow(/other/);
+    expect(() =>
+      validateSpeechRenderResult(job, 'fake-libra', {
+        ...result(clips),
+        rendererId: 'other',
+      }),
+    ).toThrow(/reported/);
 
-    const track = await synthesizeTrack(
-      scriptOf([
-        turn('Nina', '<laugh> Hello <unknown> there.', {
-          style: 'wry',
-          pace: 'slow',
-        }),
-        turn('Sam', 'Plain <note> line.'),
-      ]),
-    );
+    const stereo = clip('turn-0');
+    const wrongRate = Buffer.from(stereo.audio);
+    wrongRate.writeUInt32LE(16000, 24);
+    expect(() =>
+      validateSpeechRenderResult(
+        job,
+        'fake-libra',
+        result([stereo, { ...stereo, turnId: 'turn-1', audio: wrongRate }]),
+      ),
+    ).toThrow(/24000 Hz/);
+  });
 
-    expect(seenText).toEqual(['Hello <unknown> there.', 'Plain <note> line.']);
-    expect(seenVoices).toEqual(['en-US-JennyNeural', 'en-US-GuyNeural']);
-    expect(setMetadata).toHaveBeenCalledTimes(2);
-    expect(track.seconds).toBeCloseTo(4.632, 3);
+  it('rejects a clip that is not WAV or a bare metadata label', () => {
+    expect(() =>
+      validateSpeechRenderResult(
+        job,
+        'fake-libra',
+        result([
+          { ...clip('turn-0'), audio: Buffer.from('not wav') },
+          clip('turn-1'),
+        ]),
+      ),
+    ).toThrow(/WAV/);
   });
 });

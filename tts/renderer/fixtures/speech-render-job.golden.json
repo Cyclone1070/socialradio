@@ -1,0 +1,47 @@
+{
+  "protocolVersion": 1,
+  "jobId": "e4af60b14ab183ec8a34349d801716a68de69d02dda489235ff6de0ff483e843",
+  "voiceCatalogVersion": "golden-catalog-v1",
+  "turns": [
+    {
+      "turnId": "turn-0",
+      "text": "<laugh> Welcome back.",
+      "language": "en",
+      "delivery": {
+        "style": "wry",
+        "pace": "slow"
+      },
+      "seed": 1733635310,
+      "voice": {
+        "kind": "direct",
+        "performer": "nina"
+      }
+    },
+    {
+      "turnId": "turn-1",
+      "text": "Hi Nina.",
+      "language": "en",
+      "delivery": {
+        "style": "warm"
+      },
+      "seed": 1658068601,
+      "voice": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "sofia",
+        "reference": {
+          "id": "reference-sofia",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      }
+    }
+  ],
+  "output": {
+    "encoding": "wav",
+    "sampleRate": 24000,
+    "channels": 1,
+    "sampleFormat": "pcm_s16le"
+  }
+}

@@ -1,0 +1,501 @@
+{
+  "version": "sha256:04d441f4899950b39cb680b985ec2c2c9e2ef94cdfd76c1c3d701302104b763f",
+  "assignments": {
+    "Nina": {
+      "kind": "fixed",
+      "voiceId": "nina"
+    },
+    "Sam": {
+      "kind": "fixed",
+      "voiceId": "sam"
+    },
+    "Bob": {
+      "kind": "fixed",
+      "voiceId": "bob"
+    },
+    "Caller": {
+      "kind": "rotating",
+      "pool": [
+        "caller-sofia-phone-a",
+        "caller-aliya-phone-a",
+        "caller-maya-phone-a",
+        "caller-omar-phone-a",
+        "caller-jon-phone-a",
+        "caller-sofia-phone-b",
+        "caller-aliya-phone-b",
+        "caller-maya-phone-b",
+        "caller-omar-phone-b",
+        "caller-jon-phone-b",
+        "caller-sofia-room",
+        "caller-aliya-room",
+        "caller-maya-room",
+        "caller-omar-room",
+        "caller-jon-room",
+        "caller-bob-phone-a",
+        "caller-nina-phone-a",
+        "caller-sam-phone-a",
+        "caller-bob-phone-b",
+        "caller-nina-phone-b",
+        "caller-sam-phone-b",
+        "caller-bob-room",
+        "caller-nina-room",
+        "caller-sam-room"
+      ]
+    }
+  },
+  "voices": [
+    {
+      "id": "nina",
+      "recipe": {
+        "kind": "direct",
+        "performer": "nina"
+      }
+    },
+    {
+      "id": "sam",
+      "recipe": {
+        "kind": "direct",
+        "performer": "sam"
+      }
+    },
+    {
+      "id": "bob",
+      "recipe": {
+        "kind": "direct",
+        "performer": "bob"
+      }
+    },
+    {
+      "id": "caller-sofia-phone-a",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "sofia",
+        "reference": {
+          "id": "sofia",
+          "sha256": "b843b2057b8645a384e7fc3b99db9b6f7e7cd32a74998e56211d0fb472fd1042"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-aliya-phone-a",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "aliya",
+        "reference": {
+          "id": "aliya",
+          "sha256": "59ac11a1fd06890b9f23cd2a1ea63b60fd156a4dc41b7d1127675348e37013cd"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-maya-phone-a",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "maya",
+        "reference": {
+          "id": "maya",
+          "sha256": "6b303400b6b9d1f0a4ec719e4482840617f33f92ef32a91fd5c33d134b064811"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-omar-phone-a",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "omar",
+        "reference": {
+          "id": "omar",
+          "sha256": "68c823c8aa3366f0386f547f92cd0c15ed55aaed91ea5415c40cdd32a2e66e5b"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-jon-phone-a",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "jon",
+        "reference": {
+          "id": "jon",
+          "sha256": "b737deb3ed2735c6675593c9870ecade8abff9bdba996662d74c0e38097835fc"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sofia-phone-b",
+      "recipe": {
+        "kind": "derived",
+        "performer": "sam",
+        "target": "sofia",
+        "reference": {
+          "id": "sofia",
+          "sha256": "b843b2057b8645a384e7fc3b99db9b6f7e7cd32a74998e56211d0fb472fd1042"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-aliya-phone-b",
+      "recipe": {
+        "kind": "derived",
+        "performer": "sam",
+        "target": "aliya",
+        "reference": {
+          "id": "aliya",
+          "sha256": "59ac11a1fd06890b9f23cd2a1ea63b60fd156a4dc41b7d1127675348e37013cd"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-maya-phone-b",
+      "recipe": {
+        "kind": "derived",
+        "performer": "sam",
+        "target": "maya",
+        "reference": {
+          "id": "maya",
+          "sha256": "6b303400b6b9d1f0a4ec719e4482840617f33f92ef32a91fd5c33d134b064811"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-omar-phone-b",
+      "recipe": {
+        "kind": "derived",
+        "performer": "sam",
+        "target": "omar",
+        "reference": {
+          "id": "omar",
+          "sha256": "68c823c8aa3366f0386f547f92cd0c15ed55aaed91ea5415c40cdd32a2e66e5b"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-jon-phone-b",
+      "recipe": {
+        "kind": "derived",
+        "performer": "sam",
+        "target": "jon",
+        "reference": {
+          "id": "jon",
+          "sha256": "b737deb3ed2735c6675593c9870ecade8abff9bdba996662d74c0e38097835fc"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sofia-room",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "sofia",
+        "reference": {
+          "id": "sofia",
+          "sha256": "b843b2057b8645a384e7fc3b99db9b6f7e7cd32a74998e56211d0fb472fd1042"
+        },
+        "fxChain": "guest-room",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-aliya-room",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "aliya",
+        "reference": {
+          "id": "aliya",
+          "sha256": "59ac11a1fd06890b9f23cd2a1ea63b60fd156a4dc41b7d1127675348e37013cd"
+        },
+        "fxChain": "guest-room",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-maya-room",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "maya",
+        "reference": {
+          "id": "maya",
+          "sha256": "6b303400b6b9d1f0a4ec719e4482840617f33f92ef32a91fd5c33d134b064811"
+        },
+        "fxChain": "guest-room",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-omar-room",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "omar",
+        "reference": {
+          "id": "omar",
+          "sha256": "68c823c8aa3366f0386f547f92cd0c15ed55aaed91ea5415c40cdd32a2e66e5b"
+        },
+        "fxChain": "guest-room",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-jon-room",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "jon",
+        "reference": {
+          "id": "jon",
+          "sha256": "b737deb3ed2735c6675593c9870ecade8abff9bdba996662d74c0e38097835fc"
+        },
+        "fxChain": "guest-room",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-bob-phone-a",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "bob",
+        "reference": {
+          "id": "bob",
+          "sha256": "21c2e821d52bbcd939a995b1205394b8738f0c952081aa1b48f5ee7bdaa12f6f"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-nina-phone-a",
+      "recipe": {
+        "kind": "derived",
+        "performer": "bob",
+        "target": "nina",
+        "reference": {
+          "id": "nina",
+          "sha256": "e2d2abcc0efe7dd5ae42b8a6d92d9d0b254cc3461a733946265101a1cb2261b3"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sam-phone-a",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "sam",
+        "reference": {
+          "id": "sam",
+          "sha256": "91aedc995e0f986972797d68e730438317a9a65ab56465b22a7eeeea7a0891b7"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-bob-phone-b",
+      "recipe": {
+        "kind": "derived",
+        "performer": "sam",
+        "target": "bob",
+        "reference": {
+          "id": "bob",
+          "sha256": "21c2e821d52bbcd939a995b1205394b8738f0c952081aa1b48f5ee7bdaa12f6f"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-nina-phone-b",
+      "recipe": {
+        "kind": "derived",
+        "performer": "sam",
+        "target": "nina",
+        "reference": {
+          "id": "nina",
+          "sha256": "e2d2abcc0efe7dd5ae42b8a6d92d9d0b254cc3461a733946265101a1cb2261b3"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sam-phone-b",
+      "recipe": {
+        "kind": "derived",
+        "performer": "bob",
+        "target": "sam",
+        "reference": {
+          "id": "sam",
+          "sha256": "91aedc995e0f986972797d68e730438317a9a65ab56465b22a7eeeea7a0891b7"
+        },
+        "fxChain": "telephone-band",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-bob-room",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "bob",
+        "reference": {
+          "id": "bob",
+          "sha256": "21c2e821d52bbcd939a995b1205394b8738f0c952081aa1b48f5ee7bdaa12f6f"
+        },
+        "fxChain": "guest-room",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-nina-room",
+      "recipe": {
+        "kind": "derived",
+        "performer": "sam",
+        "target": "nina",
+        "reference": {
+          "id": "nina",
+          "sha256": "e2d2abcc0efe7dd5ae42b8a6d92d9d0b254cc3461a733946265101a1cb2261b3"
+        },
+        "fxChain": "guest-room",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sam-room",
+      "recipe": {
+        "kind": "derived",
+        "performer": "nina",
+        "target": "sam",
+        "reference": {
+          "id": "sam",
+          "sha256": "91aedc995e0f986972797d68e730438317a9a65ab56465b22a7eeeea7a0891b7"
+        },
+        "fxChain": "guest-room",
+        "tau": 0.3
+      },
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    }
+  ]
+}

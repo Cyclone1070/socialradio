@@ -1,0 +1,481 @@
+{
+  "schemaVersion": 1,
+  "description": "Locked derived caller pool: each voice crosses one Libra base performance through OpenVoice V2 onto an acted base-8 target reference.",
+  "engine": {
+    "libra": "0.1.1",
+    "libraCommit": "2642632179db91866041ba1a90d0988705217a09",
+    "openVoice": "V2",
+    "openVoiceCommit": "74a1d147b17a8c3092dd5430504bd83ef6c7eb23",
+    "tau": 0.3,
+    "watermark": false
+  },
+  "baseVoices": [
+    "nina",
+    "sofia",
+    "aliya",
+    "maya",
+    "omar",
+    "jon",
+    "bob",
+    "sam"
+  ],
+  "hosts": {
+    "Nina": "nina",
+    "Sam": "sam",
+    "Bob": "bob"
+  },
+  "referenceGeneration": {
+    "model": "Libra-TTS 0.1.1 via worker libra-openvoice-v2",
+    "generatedAt": "2026-12-21T04:28:59.975998+00:00",
+    "text": "The city doesn’t really go quiet at night. It just changes hands. The people who keep it running come out, and the people who own it go to bed.",
+    "style": "dramatic",
+    "pace": "slow",
+    "seed": 20261221,
+    "clips": [
+      {
+        "id": "nina",
+        "target": "nina",
+        "path": "tts/derived/references/nina.wav",
+        "sha256": "e2d2abcc0efe7dd5ae42b8a6d92d9d0b254cc3461a733946265101a1cb2261b3",
+        "durationSeconds": 13.84
+      },
+      {
+        "id": "sofia",
+        "target": "sofia",
+        "path": "tts/derived/references/sofia.wav",
+        "sha256": "b843b2057b8645a384e7fc3b99db9b6f7e7cd32a74998e56211d0fb472fd1042",
+        "durationSeconds": 15.92
+      },
+      {
+        "id": "aliya",
+        "target": "aliya",
+        "path": "tts/derived/references/aliya.wav",
+        "sha256": "59ac11a1fd06890b9f23cd2a1ea63b60fd156a4dc41b7d1127675348e37013cd",
+        "durationSeconds": 14.56
+      },
+      {
+        "id": "maya",
+        "target": "maya",
+        "path": "tts/derived/references/maya.wav",
+        "sha256": "6b303400b6b9d1f0a4ec719e4482840617f33f92ef32a91fd5c33d134b064811",
+        "durationSeconds": 12.0
+      },
+      {
+        "id": "omar",
+        "target": "omar",
+        "path": "tts/derived/references/omar.wav",
+        "sha256": "68c823c8aa3366f0386f547f92cd0c15ed55aaed91ea5415c40cdd32a2e66e5b",
+        "durationSeconds": 16.4
+      },
+      {
+        "id": "jon",
+        "target": "jon",
+        "path": "tts/derived/references/jon.wav",
+        "sha256": "b737deb3ed2735c6675593c9870ecade8abff9bdba996662d74c0e38097835fc",
+        "durationSeconds": 14.64
+      },
+      {
+        "id": "bob",
+        "target": "bob",
+        "path": "tts/derived/references/bob.wav",
+        "sha256": "21c2e821d52bbcd939a995b1205394b8738f0c952081aa1b48f5ee7bdaa12f6f",
+        "durationSeconds": 16.64
+      },
+      {
+        "id": "sam",
+        "target": "sam",
+        "path": "tts/derived/references/sam.wav",
+        "sha256": "91aedc995e0f986972797d68e730438317a9a65ab56465b22a7eeeea7a0891b7",
+        "durationSeconds": 10.0
+      }
+    ]
+  },
+  "references": [
+    {
+      "id": "nina",
+      "target": "nina",
+      "path": "tts/derived/references/nina.wav",
+      "sha256": "e2d2abcc0efe7dd5ae42b8a6d92d9d0b254cc3461a733946265101a1cb2261b3",
+      "durationSeconds": 13.84
+    },
+    {
+      "id": "sofia",
+      "target": "sofia",
+      "path": "tts/derived/references/sofia.wav",
+      "sha256": "b843b2057b8645a384e7fc3b99db9b6f7e7cd32a74998e56211d0fb472fd1042",
+      "durationSeconds": 15.92
+    },
+    {
+      "id": "aliya",
+      "target": "aliya",
+      "path": "tts/derived/references/aliya.wav",
+      "sha256": "59ac11a1fd06890b9f23cd2a1ea63b60fd156a4dc41b7d1127675348e37013cd",
+      "durationSeconds": 14.56
+    },
+    {
+      "id": "maya",
+      "target": "maya",
+      "path": "tts/derived/references/maya.wav",
+      "sha256": "6b303400b6b9d1f0a4ec719e4482840617f33f92ef32a91fd5c33d134b064811",
+      "durationSeconds": 12.0
+    },
+    {
+      "id": "omar",
+      "target": "omar",
+      "path": "tts/derived/references/omar.wav",
+      "sha256": "68c823c8aa3366f0386f547f92cd0c15ed55aaed91ea5415c40cdd32a2e66e5b",
+      "durationSeconds": 16.4
+    },
+    {
+      "id": "jon",
+      "target": "jon",
+      "path": "tts/derived/references/jon.wav",
+      "sha256": "b737deb3ed2735c6675593c9870ecade8abff9bdba996662d74c0e38097835fc",
+      "durationSeconds": 14.64
+    },
+    {
+      "id": "bob",
+      "target": "bob",
+      "path": "tts/derived/references/bob.wav",
+      "sha256": "21c2e821d52bbcd939a995b1205394b8738f0c952081aa1b48f5ee7bdaa12f6f",
+      "durationSeconds": 16.64
+    },
+    {
+      "id": "sam",
+      "target": "sam",
+      "path": "tts/derived/references/sam.wav",
+      "sha256": "91aedc995e0f986972797d68e730438317a9a65ab56465b22a7eeeea7a0891b7",
+      "durationSeconds": 10.0
+    }
+  ],
+  "families": {
+    "phone-a": {
+      "fxChain": "telephone-band",
+      "performerRule": "nina, except target nina uses bob"
+    },
+    "phone-b": {
+      "fxChain": "telephone-band",
+      "performerRule": "sam, except target sam uses bob"
+    },
+    "room": {
+      "fxChain": "guest-room",
+      "performerRule": "nina, except target nina uses sam"
+    }
+  },
+  "rotationOrder": [
+    "caller-sofia-phone-a",
+    "caller-aliya-phone-a",
+    "caller-maya-phone-a",
+    "caller-omar-phone-a",
+    "caller-jon-phone-a",
+    "caller-sofia-phone-b",
+    "caller-aliya-phone-b",
+    "caller-maya-phone-b",
+    "caller-omar-phone-b",
+    "caller-jon-phone-b",
+    "caller-sofia-room",
+    "caller-aliya-room",
+    "caller-maya-room",
+    "caller-omar-room",
+    "caller-jon-room",
+    "caller-bob-phone-a",
+    "caller-nina-phone-a",
+    "caller-sam-phone-a",
+    "caller-bob-phone-b",
+    "caller-nina-phone-b",
+    "caller-sam-phone-b",
+    "caller-bob-room",
+    "caller-nina-room",
+    "caller-sam-room"
+  ],
+  "voices": [
+    {
+      "id": "caller-sofia-phone-a",
+      "target": "sofia",
+      "referenceId": "sofia",
+      "family": "phone-a",
+      "performer": "nina",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-aliya-phone-a",
+      "target": "aliya",
+      "referenceId": "aliya",
+      "family": "phone-a",
+      "performer": "nina",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-maya-phone-a",
+      "target": "maya",
+      "referenceId": "maya",
+      "family": "phone-a",
+      "performer": "nina",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-omar-phone-a",
+      "target": "omar",
+      "referenceId": "omar",
+      "family": "phone-a",
+      "performer": "nina",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-jon-phone-a",
+      "target": "jon",
+      "referenceId": "jon",
+      "family": "phone-a",
+      "performer": "nina",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sofia-phone-b",
+      "target": "sofia",
+      "referenceId": "sofia",
+      "family": "phone-b",
+      "performer": "sam",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-aliya-phone-b",
+      "target": "aliya",
+      "referenceId": "aliya",
+      "family": "phone-b",
+      "performer": "sam",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-maya-phone-b",
+      "target": "maya",
+      "referenceId": "maya",
+      "family": "phone-b",
+      "performer": "sam",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-omar-phone-b",
+      "target": "omar",
+      "referenceId": "omar",
+      "family": "phone-b",
+      "performer": "sam",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-jon-phone-b",
+      "target": "jon",
+      "referenceId": "jon",
+      "family": "phone-b",
+      "performer": "sam",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sofia-room",
+      "target": "sofia",
+      "referenceId": "sofia",
+      "family": "room",
+      "performer": "nina",
+      "fxChain": "guest-room",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-aliya-room",
+      "target": "aliya",
+      "referenceId": "aliya",
+      "family": "room",
+      "performer": "nina",
+      "fxChain": "guest-room",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-maya-room",
+      "target": "maya",
+      "referenceId": "maya",
+      "family": "room",
+      "performer": "nina",
+      "fxChain": "guest-room",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-omar-room",
+      "target": "omar",
+      "referenceId": "omar",
+      "family": "room",
+      "performer": "nina",
+      "fxChain": "guest-room",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-jon-room",
+      "target": "jon",
+      "referenceId": "jon",
+      "family": "room",
+      "performer": "nina",
+      "fxChain": "guest-room",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-bob-phone-a",
+      "target": "bob",
+      "referenceId": "bob",
+      "family": "phone-a",
+      "performer": "nina",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-nina-phone-a",
+      "target": "nina",
+      "referenceId": "nina",
+      "family": "phone-a",
+      "performer": "bob",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sam-phone-a",
+      "target": "sam",
+      "referenceId": "sam",
+      "family": "phone-a",
+      "performer": "nina",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-bob-phone-b",
+      "target": "bob",
+      "referenceId": "bob",
+      "family": "phone-b",
+      "performer": "sam",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-nina-phone-b",
+      "target": "nina",
+      "referenceId": "nina",
+      "family": "phone-b",
+      "performer": "sam",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sam-phone-b",
+      "target": "sam",
+      "referenceId": "sam",
+      "family": "phone-b",
+      "performer": "bob",
+      "fxChain": "telephone-band",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-bob-room",
+      "target": "bob",
+      "referenceId": "bob",
+      "family": "room",
+      "performer": "nina",
+      "fxChain": "guest-room",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-nina-room",
+      "target": "nina",
+      "referenceId": "nina",
+      "family": "room",
+      "performer": "sam",
+      "fxChain": "guest-room",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    },
+    {
+      "id": "caller-sam-room",
+      "target": "sam",
+      "referenceId": "sam",
+      "family": "room",
+      "performer": "nina",
+      "fxChain": "guest-room",
+      "defaultDelivery": {
+        "style": "dramatic",
+        "pace": "slow"
+      }
+    }
+  ]
+}

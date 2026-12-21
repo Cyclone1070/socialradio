@@ -1,13 +1,6 @@
 import { Turn, VOCAL_TAGS } from './types';
-import {
-  CALLER_VOICE_POOL,
-  cleanSpokenText,
-  createVoiceCaster,
-  stripVocalTags,
-  voiceForSpeaker,
-  DEFAULT_VOICE,
-  LIBRA_BASE_VOICE_IDS,
-} from './voices';
+import { testVoiceCatalog } from './voice-catalog.fixture';
+import { cleanSpokenText, createVoiceCaster, stripVocalTags } from './voices';
 
 const turn = (speaker: string, text: string): Turn => ({
   speaker,
@@ -15,74 +8,89 @@ const turn = (speaker: string, text: string): Turn => ({
   delivery: { style: 'warm' },
 });
 
-describe('voice casting', () => {
-  it('maps the locked cast roles to Libra base voice ids', () => {
-    expect(voiceForSpeaker('Nina')).toBe('nina');
-    expect(voiceForSpeaker('Sam')).toBe('sam');
-    expect(voiceForSpeaker('Bob')).toBe('bob');
-    expect(voiceForSpeaker('Caller')).toBe(CALLER_VOICE_POOL[0]);
-    expect(voiceForSpeaker('Station')).toBe('maya');
-    for (const speaker of ['Nina', 'Sam', 'Bob', 'Caller', 'Station']) {
-      expect(LIBRA_BASE_VOICE_IDS).toContain(voiceForSpeaker(speaker));
-    }
+describe('catalogue-driven voice casting', () => {
+  it('gives each script speaker the voice assigned by its fixed slot', () => {
+    const casting = createVoiceCaster(testVoiceCatalog()).cast([
+      turn('Nina', 'Welcome.'),
+      turn('Sam', 'Hi.'),
+      turn('Bob', 'News.'),
+    ]);
+    expect(casting.voiceFor('Nina')).toBe('host-nina');
+    expect(casting.voiceFor('Sam')).toBe('host-sam');
+    expect(casting.voiceFor('Bob')).toBe('host-bob');
+    expect(casting.callerVoiceIds).toEqual([]);
   });
 
-  it('keeps the caller pool in the Libra base ids and wide enough to rotate', () => {
-    for (const voice of CALLER_VOICE_POOL) {
-      expect(LIBRA_BASE_VOICE_IDS).toContain(voice);
-      expect(voice).not.toBe('nina');
-      expect(voice).not.toBe('sam');
-      expect(voice).not.toBe('bob');
-    }
-    expect(CALLER_VOICE_POOL.length).toBeGreaterThan(1);
-    expect(new Set(CALLER_VOICE_POOL).size).toBe(CALLER_VOICE_POOL.length);
-  });
-
-  it('no longer casts the retired Dave and Sarah hosts', () => {
-    expect(voiceForSpeaker('Dave')).toBe(DEFAULT_VOICE);
-    expect(voiceForSpeaker('Sarah')).toBe(DEFAULT_VOICE);
-  });
-
-  it('falls back to the host voice for a speaker nobody cast', () => {
-    expect(voiceForSpeaker('UnknownSpeaker')).toBe(DEFAULT_VOICE);
+  it('has no default voice: an unassigned or retired speaker is an error', () => {
+    const caster = createVoiceCaster(testVoiceCatalog());
+    expect(() => caster.cast([turn('Station', 'Hi.')])).toThrow(
+      /no voice assignment/,
+    );
+    expect(() => caster.cast([turn('Dave', 'Hi.')])).toThrow(
+      /no voice assignment/,
+    );
   });
 });
 
-describe('VoiceCaster', () => {
-  it('rotates caller voices across requests from the approved pool', () => {
-    const caster = createVoiceCaster();
-    const picked = CALLER_VOICE_POOL.map(() =>
-      caster.cast([turn('Caller', 'Hi.')]),
-    );
+describe('VoiceCaster rotation', () => {
+  it('leaves the caller rotation unchanged until the request commits', () => {
+    const caster = createVoiceCaster(testVoiceCatalog());
+    const first = caster.cast([turn('Caller', 'Hi.')]);
+    expect(first.voiceFor('Caller')).toBe('caller-one');
 
-    expect(picked.map((casting) => casting.callerVoiceIds)).toEqual(
-      CALLER_VOICE_POOL.map((voice) => [voice]),
-    );
-    expect(picked.map((casting) => casting.voiceFor('Caller'))).toEqual([
-      ...CALLER_VOICE_POOL,
+    const retried = caster.cast([turn('Caller', 'Hi again.')]);
+    expect(retried.voiceFor('Caller')).toBe('caller-one');
+    retried.commit();
+
+    const second = caster.cast([turn('Caller', 'Next.')]);
+    expect(second.voiceFor('Caller')).toBe('caller-two');
+    expect(second.callerVoiceIds).toEqual(['caller-two']);
+  });
+
+  it('uses one caller voice within a request and wraps after the whole pool', () => {
+    const caster = createVoiceCaster(testVoiceCatalog());
+    const picked: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const casting = caster.cast([
+        turn('Caller', 'One.'),
+        turn('Caller', 'Two.'),
+      ]);
+      picked.push(casting.voiceFor('Caller'));
+      expect(casting.callerVoiceIds).toEqual([casting.voiceFor('Caller')]);
+      casting.commit();
+    }
+    expect(picked).toEqual([
+      'caller-one',
+      'caller-two',
+      'caller-three',
+      'caller-one',
     ]);
-    const wrapped = caster.cast([turn('Caller', 'Again.')]);
-    expect(wrapped.callerVoiceIds).toEqual([CALLER_VOICE_POOL[0]]);
   });
 
-  it('starts the caller rotation at an injectable index', () => {
-    const caster = createVoiceCaster(1);
-    const casting = caster.cast([turn('Caller', 'Hi.')]);
-
-    expect(casting.callerVoiceIds).toEqual([CALLER_VOICE_POOL[1]]);
-  });
-
-  it('keeps one caller voice within a request and does not advance for requests without a Caller', () => {
-    const caster = createVoiceCaster();
-    const first = caster.cast([turn('Caller', 'One.'), turn('Caller', 'Two.')]);
+  it('does not advance the caller rotation for a request with no Caller', () => {
+    const caster = createVoiceCaster(testVoiceCatalog());
+    const first = caster.cast([turn('Caller', 'One.')]);
+    first.commit();
     const hostsOnly = caster.cast([turn('Nina', 'Welcome.')]);
-    const second = caster.cast([turn('Caller', 'Three.')]);
+    hostsOnly.commit();
+    const second = caster.cast([turn('Caller', 'Two.')]);
+    expect(second.voiceFor('Caller')).toBe('caller-two');
+  });
 
-    expect(first.voiceFor('Caller')).toBe(CALLER_VOICE_POOL[0]);
-    expect(first.callerVoiceIds).toEqual([CALLER_VOICE_POOL[0]]);
-    expect(hostsOnly.voiceFor('Nina')).toBe('nina');
-    expect(hostsOnly.callerVoiceIds).toEqual([]);
-    expect(second.voiceFor('Caller')).toBe(CALLER_VOICE_POOL[1]);
+  it('starts at an injectable rotation index', () => {
+    const caster = createVoiceCaster(testVoiceCatalog(), 1);
+    expect(caster.cast([turn('Caller', 'Hi.')]).voiceFor('Caller')).toBe(
+      'caller-two',
+    );
+  });
+
+  it('refuses to cast a speaker that was not part of this request', () => {
+    const casting = createVoiceCaster(testVoiceCatalog()).cast([
+      turn('Nina', 'Welcome.'),
+    ]);
+    expect(() => casting.voiceFor('Caller')).toThrow(
+      /not cast in this request/,
+    );
   });
 });
 

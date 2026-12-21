@@ -5,6 +5,7 @@ import {
   VOCAL_TAGS,
   type Script,
 } from '../script/types/script.schema';
+import { SCRIPT_SPEAKERS } from '../script/script-validator';
 import { createApp } from '../../voice-service/src/app';
 import {
   TURN_PACES as VOICE_TURN_PACES,
@@ -12,6 +13,8 @@ import {
   VOCAL_TAGS as VOICE_VOCAL_TAGS,
   type Track,
 } from '../../voice-service/src/types';
+import { loadVoiceCatalog } from '../../voice-service/src/voice-catalog';
+import { createVoiceCaster } from '../../voice-service/src/voices';
 
 /**
  * The app and the voice service are separate npm packages, so production
@@ -157,5 +160,30 @@ describe('the app-to-voice delivery contract', () => {
 
     expect(res.status).toBe(400);
     expect(synthesizeMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('the script-owner-to-catalogue speaker contract', () => {
+  it('assigns exactly the script-owned speakers and no other', () => {
+    const catalog = loadVoiceCatalog();
+    expect(Object.keys(catalog.assignments).sort()).toEqual(
+      [...SCRIPT_SPEAKERS].sort(),
+    );
+  });
+
+  it('casts every allowed speaker and throws for every unowned speaker name', () => {
+    const caster = createVoiceCaster(loadVoiceCatalog());
+    for (const speaker of SCRIPT_SPEAKERS) {
+      const casting = caster.cast([
+        { speaker, text: 'Hello.', delivery: { style: 'warm' } },
+      ]);
+      expect(casting.voiceFor(speaker)).not.toBe('');
+    }
+
+    for (const speaker of ['Station', 'Dave', 'Sarah', 'nina', 'caller']) {
+      expect(() =>
+        caster.cast([{ speaker, text: 'Hello.', delivery: { style: 'warm' } }]),
+      ).toThrow(/no voice assignment/);
+    }
   });
 });

@@ -1,0 +1,69 @@
+{
+  "rows": [
+    {
+      "file": "tts/derived/references/aliya.wav",
+      "duration_s": 14.56,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "tts/derived/references/bob.wav",
+      "duration_s": 16.64,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "tts/derived/references/jon.wav",
+      "duration_s": 14.64,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "tts/derived/references/maya.wav",
+      "duration_s": 12.0,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "tts/derived/references/nina.wav",
+      "duration_s": 13.84,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "tts/derived/references/omar.wav",
+      "duration_s": 16.4,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "tts/derived/references/sam.wav",
+      "duration_s": 10.0,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    },
+    {
+      "file": "tts/derived/references/sofia.wav",
+      "duration_s": 15.92,
+      "terminal_burst": null,
+      "end_sample": 0.0,
+      "end_step": 0.0,
+      "pass": true
+    }
+  ],
+  "pass": true
+}
