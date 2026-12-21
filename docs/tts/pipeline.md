@@ -139,6 +139,22 @@ jobs sharing that deadline; the worker checks it before each turn and returns
 504 `render_deadline_exceeded` before the transport guard fires. The worker's
 own 900 s cap remains, so one exceptionally long single turn can still
 overrun. All production requests carry a deadline.
+
+## Turn-batching measurement (2026-12-22)
+
+On the deployed L4, 32 turns (127.36 s of audio) through the pinned Libra 0.1.1
+model gave: per-turn baseline 18.36 s (RTF 0.144); 8-prompt batches 7.71 s
+(2.38x), 16 batches 7.75 s, 32/64 batches 7.34-7.35 s (2.50x). Peak VRAM rose
+from 1.45 GiB to 2.77 GiB. The exact warm measurements and comparison are in
+`tts/renderer/benchmarks/2026-12-22-l4-batching.json`.
+
+Batching is **not enabled in production**. The generated samples are not
+bit-identical: only 3 of 32 turns had the same sample count, and equal-length
+turns diverged (minimum correlation 0.02). That can be harmless stochastic
+drift, but the approved quality gates have not cleared it; enabling it would
+change the audio without listening sign-off. The measurement validates the
+speed potential, not the release decision.
+
 ## Known limits
 
 - Libra terminal thump is intermittent. The online worker always applies the
@@ -169,5 +185,6 @@ overrun. All production requests carry a deadline.
 
 1. Listen to the new derived voices and complete the structural-v1 / echo-comb
    pre-screens.
-2. Benchmark GPU memory snapshots, all-turn batching and T4 vs L4 with
-   cost-per-audio-hour, after getting production inter-arrival data.
+2. Benchmark GPU memory snapshots and T4 vs L4 after production inter-arrival
+   data; run the quality gates on turn batching before deciding whether to
+   enable it (speed already measured at 2.5x).

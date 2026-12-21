@@ -1,0 +1,188 @@
+{
+  "model": "LibraTTS 0.1.1, cuda, constructor batch_size=16",
+  "gpu": "L4",
+  "turns": 32,
+  "audioSecondsBaseline": 127.36,
+  "loadSeconds": 14.06,
+  "baseline": {
+    "secondsTimed": [
+      19.148,
+      18.358
+    ],
+    "medianSeconds": 18.358,
+    "peakVramGiB": 1.45,
+    "rtf": 0.1441
+  },
+  "batched": {
+    "8": {
+      "secondsTimed": [
+        7.71,
+        7.78
+      ],
+      "medianSeconds": 7.71,
+      "peakVramGiB": 1.76,
+      "rtf": 0.0605,
+      "speedupVsBaseline": 2.38,
+      "comparison": {
+        "name": "batch-8",
+        "turnsSameShape": 2,
+        "turnsLengthMismatch": [
+          {
+            "turn": 0,
+            "baselineSamples": 72960,
+            "batchedSamples": 80640
+          },
+          {
+            "turn": 1,
+            "baselineSamples": 101760,
+            "batchedSamples": 103680
+          },
+          {
+            "turn": 2,
+            "baselineSamples": 126720,
+            "batchedSamples": 107520
+          },
+          {
+            "turn": 3,
+            "baselineSamples": 74880,
+            "batchedSamples": 88320
+          },
+          {
+            "turn": 4,
+            "baselineSamples": 113280,
+            "batchedSamples": 117120
+          }
+        ],
+        "sampleCorrelationMin": 0.10010807957364845
+      }
+    },
+    "16": {
+      "secondsTimed": [
+        7.746,
+        7.761
+      ],
+      "medianSeconds": 7.746,
+      "peakVramGiB": 1.98,
+      "rtf": 0.0608,
+      "speedupVsBaseline": 2.37,
+      "comparison": {
+        "name": "batch-16",
+        "turnsSameShape": 3,
+        "turnsLengthMismatch": [
+          {
+            "turn": 0,
+            "baselineSamples": 72960,
+            "batchedSamples": 74880
+          },
+          {
+            "turn": 1,
+            "baselineSamples": 101760,
+            "batchedSamples": 97920
+          },
+          {
+            "turn": 2,
+            "baselineSamples": 126720,
+            "batchedSamples": 113280
+          },
+          {
+            "turn": 3,
+            "baselineSamples": 74880,
+            "batchedSamples": 67200
+          },
+          {
+            "turn": 4,
+            "baselineSamples": 113280,
+            "batchedSamples": 124800
+          }
+        ],
+        "sampleCorrelationMin": 0.022403154807313027
+      }
+    },
+    "32": {
+      "secondsTimed": [
+        7.344,
+        7.381
+      ],
+      "medianSeconds": 7.344,
+      "peakVramGiB": 2.77,
+      "rtf": 0.0577,
+      "speedupVsBaseline": 2.5,
+      "comparison": {
+        "name": "batch-32",
+        "turnsSameShape": 3,
+        "turnsLengthMismatch": [
+          {
+            "turn": 0,
+            "baselineSamples": 72960,
+            "batchedSamples": 80640
+          },
+          {
+            "turn": 2,
+            "baselineSamples": 126720,
+            "batchedSamples": 109440
+          },
+          {
+            "turn": 3,
+            "baselineSamples": 74880,
+            "batchedSamples": 72960
+          },
+          {
+            "turn": 4,
+            "baselineSamples": 113280,
+            "batchedSamples": 115200
+          },
+          {
+            "turn": 5,
+            "baselineSamples": 113280,
+            "batchedSamples": 130560
+          }
+        ],
+        "sampleCorrelationMin": 0.028138142600802652
+      }
+    },
+    "64": {
+      "secondsTimed": [
+        7.37,
+        7.353
+      ],
+      "medianSeconds": 7.353,
+      "peakVramGiB": 2.77,
+      "rtf": 0.0577,
+      "speedupVsBaseline": 2.5,
+      "comparison": {
+        "name": "batch-64",
+        "turnsSameShape": 3,
+        "turnsLengthMismatch": [
+          {
+            "turn": 0,
+            "baselineSamples": 72960,
+            "batchedSamples": 80640
+          },
+          {
+            "turn": 2,
+            "baselineSamples": 126720,
+            "batchedSamples": 109440
+          },
+          {
+            "turn": 3,
+            "baselineSamples": 74880,
+            "batchedSamples": 72960
+          },
+          {
+            "turn": 4,
+            "baselineSamples": 113280,
+            "batchedSamples": 115200
+          },
+          {
+            "turn": 5,
+            "baselineSamples": 113280,
+            "batchedSamples": 130560
+          }
+        ],
+        "sampleCorrelationMin": 0.028138142600802652
+      }
+    }
+  },
+  "recordedAt": "2026-12-22T00:22:00+11:00",
+  "command": "modal run tts/renderer/batching_benchmark.py"
+}
