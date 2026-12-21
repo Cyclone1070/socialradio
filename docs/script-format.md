@@ -138,9 +138,10 @@ Each prompt is an independent call through the injected `ScriptModel` interface
 (`src/infrastructure/llm/script-model.ts`), implemented by
 `AiSdkScriptModel` (`src/infrastructure/llm/ai-sdk-script-model.ts`) with the
 Vercel AI SDK. There is no hidden writer transcript carried between prompts.
-The writer model is configured by `WRITER_LLM_MODEL` (or `LLM_MODEL`), with
-`WRITER_LLM_API_KEY` and `WRITER_LLM_BASE_URL` falling back to the matching
-`LLM_*` settings. The adapter sends the Zod schema through `Output.object` and
+The writer's provider, model, API key and base URL are read from `WRITER_LLM_*`,
+falling back per setting to the matching `LLM_*` value. `LLM_PROVIDER` selects
+the registered `LlmProvider` adapter (default `deepseek`; see
+[architecture.md](architecture.md#model-provider-boundary)). The adapter sends the Zod schema through `Output.object` and
 returns its parsed value and token usage. A schema-invalid answer is a
 `ScriptModelFormatError`; it ends that model request and is handled by the
 existing validation-repair path (no automatic model retry).
@@ -148,7 +149,7 @@ existing validation-repair path (no automatic model retry).
 ## Reviewer and the code-owned loop
 
 Reviewer calls use the same `ScriptModel` interface with role `reviewer` and
-separate `REVIEWER_LLM_MODEL` (plus optional key/base URL) settings. Each review
+separate `REVIEWER_LLM_*` settings (including its provider override). Each review
 prompt is an independent structured call. It sees the slot brief, the same
 complete picked material, the current script and prior reviews rendered by
 `formatReviewHistory`; it never sees hidden writer reasoning, gate scores or a
@@ -245,13 +246,15 @@ discriminated by `good`/`bad` with score and per-verdict reason codes;
 `parseGateDecision` owns the cross-field checks. Its prompt is the gate-specific
 v2 prompt, not the script prompt.
 
-LLM calls use the official `@ai-sdk/deepseek` provider. Image input is never
-assumed from the text model: gate images require `GATE_LLM_IMAGE_INPUT=true` and
-an explicit vision-model setting (`GATE_LLM_VISION_MODEL`, falling back to
-`LLM_VISION_MODEL`) from DeepSeek's vision capability list. Without a supported
-vision model the gate call fails rather than attaching images to a text-only
-model. The writer and reviewer use the same DeepSeek vision allowlist through
-their `WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL` settings.
+LLM calls go through the `LlmProvider` adapter selected by `LLM_PROVIDER`; the
+built-in adapter is the official `@ai-sdk/deepseek` provider. Image input is
+never assumed from the text model: gate images require
+`GATE_LLM_IMAGE_INPUT=true` and an explicit vision-model setting
+(`GATE_LLM_VISION_MODEL`, falling back to `LLM_VISION_MODEL`) that the selected
+adapter declares vision-capable. Without a supported vision model the gate call
+fails rather than attaching images to a text-only model. The writer and reviewer
+use their own `WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL` against the
+same adapter-owned allowlist.
 
 ## Voice delivery boundary
 

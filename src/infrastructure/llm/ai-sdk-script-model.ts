@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { LlmProviderRegistry } from './llm-provider';
 import { LlmService, StructuredGenerationError } from './llm.service';
 import {
   ScriptModel,
@@ -18,11 +19,24 @@ import {
 export class AiSdkScriptModel extends ScriptModel {
   private readonly services: Record<ScriptModelRole, LlmService>;
 
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    providerRegistry: LlmProviderRegistry,
+  ) {
     super();
     this.services = {
-      writer: new LlmService(configService, 'WRITER_LLM', 'LLM'),
-      reviewer: new LlmService(configService, 'REVIEWER_LLM', 'LLM'),
+      writer: new LlmService(
+        configService,
+        providerRegistry,
+        'WRITER_LLM',
+        'LLM',
+      ),
+      reviewer: new LlmService(
+        configService,
+        providerRegistry,
+        'REVIEWER_LLM',
+        'LLM',
+      ),
     };
   }
 

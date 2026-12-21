@@ -485,7 +485,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>How it works</h3>
   <ul class="how-list">
     <li>Quick, deterministic checks come first: a usable link, fresh enough, substantial enough and the right item kinds. Only stories that pass reach the decision model.</li>
-    <li>The gate receives the full stored post or article text, every collected comment and stored images when it is explicitly configured with an allowed DeepSeek vision model — never an excerpt, a top-comments subset or an AI-written digest. It returns a typed good/bad verdict, score, the verdict’s reason codes and a short reason. There is no reporter suitability field.</li>
+    <li>The gate receives the full stored post or article text, every collected comment and stored images when it is explicitly configured with a vision model allowed by its provider adapter — never an excerpt, a top-comments subset or an AI-written digest. It returns a typed good/bad verdict, score, the verdict’s reason codes and a short reason. There is no reporter suitability field.</li>
     <li>One answer is stored per material version. A story that grows is judged again only when it changes meaningfully or its answer is missing. A failed story is set aside with its reason; a provider or format outage backs off and retries without guessing.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>

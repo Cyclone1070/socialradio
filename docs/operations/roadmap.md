@@ -157,7 +157,7 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (125 suites / 1,237 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (127 suites / 1,246 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS and media, and
@@ -273,16 +273,19 @@ no Reddit credentials anywhere.
 
 ### 3.3 The language model
 
-Model calls are split by role. The quality gate uses `LlmService` with the
-official `@ai-sdk/deepseek` provider. It reads `GATE_LLM_API_KEY`,
-`GATE_LLM_BASE_URL`, `GATE_LLM_MODEL` and, for image-bearing calls,
-`GATE_LLM_VISION_MODEL`, each falling back to the matching `LLM_*` setting.
-`.env.example` uses DeepSeek's API URL and `deepseek-chat`; image input stays
-off until both `GATE_LLM_IMAGE_INPUT=true` and the allowlisted vision model
-are set. Writer and reviewer calls use the same official DeepSeek AI SDK provider behind
-the injected `ScriptModel` interface. `WRITER_LLM_MODEL` and
-`REVIEWER_LLM_MODEL` are set per role; their key and base URL fall back to the
-matching `LLM_*` setting. Optional role vision settings follow the same pattern.
+Model calls are split by role and share the `LlmProvider` adapter registry in
+`src/infrastructure/llm/llm-provider.ts`. The built-in adapter uses the official
+`@ai-sdk/deepseek` provider. `LLM_PROVIDER` selects the adapter (default
+`deepseek`); gate, writer and reviewer can each override it. They read
+`GATE_LLM_API_KEY`, `GATE_LLM_BASE_URL`, `GATE_LLM_MODEL` and, for image-bearing
+calls, `GATE_LLM_VISION_MODEL`, each falling back to the matching `LLM_*`
+setting. `.env.example` uses DeepSeek's API URL and `deepseek-chat`; image input
+stays off until both `GATE_LLM_IMAGE_INPUT=true` and a vision model allowed by
+the selected adapter are set. Writer and reviewer calls use the same provider
+registry behind the injected `ScriptModel` interface; their `WRITER_LLM_*` and
+`REVIEWER_LLM_*` settings include the provider, model, key and base URL.
+The adapter contract, add-provider steps and limits are in
+[architecture.md](../architecture.md#model-provider-boundary).
 
 - **Blocks:** predictable cost and availability. There is no live-provider
   contract test; a gate outage leaves the story open and retries later, and a

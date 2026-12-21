@@ -86,6 +86,47 @@ pipeline-worker (same app image, no HTTP port, poll-only)
 The pipeline-worker process lives in `src/channel/` and orchestrates across the
 slice contracts; it does not own collection, grouping or gating logic.
 
+## Model provider boundary
+
+All model calls go through `LlmService` (`src/infrastructure/llm/llm.service.ts`),
+which owns structured and text generation, timeouts and error mapping. Provider
+construction is behind `LlmProvider` and `LlmProviderRegistry`
+(`src/infrastructure/llm/llm-provider.ts`). `DeepSeekLlmProvider`
+(`src/infrastructure/llm/deepseek-llm-provider.ts`) is the only built-in adapter;
+it owns the `@ai-sdk/deepseek` connection and the vision-model allowlist. The
+gate reaches this layer through `LlmGateDecisionClient`; writer and reviewer
+reach it through `AiSdkScriptModel` and the script-owned `ScriptModel` boundary.
+
+`LLM_PROVIDER` selects a registered adapter. `GATE_LLM_PROVIDER`,
+`WRITER_LLM_PROVIDER` and `REVIEWER_LLM_PROVIDER` override it per role; otherwise
+`LLM_PROVIDER` is the fallback. Each role's `*_API_KEY`, `*_BASE_URL`, `*_MODEL`
+and `*_VISION_MODEL` follow the existing fallback to the matching `LLM_*`
+settings. `deepseek` is the default.
+
+Adding a provider is a code change in one adapter:
+
+1. Depend on that vendor's official Vercel AI SDK provider package and implement
+   `LlmProvider`: `id`, `createLanguageModel({ apiKey, baseURL, model })` and
+   `supportsVision(model)`.
+2. Add its instance to the `LLM_PROVIDERS` factory in `LlmModule`
+   (`src/infrastructure/llm/llm.module.ts`).
+3. Set `LLM_PROVIDER` (or a role-specific provider setting), credentials, base
+   URL and model in the environment.
+
+No story rule, prompt, decision schema, stored field or `ScriptModel` caller
+changes. `llm.service.spec.ts` exercises this route with a second in-memory
+provider selected by settings.
+
+The limits of the seam are deliberate: provider adapters are compiled and
+registered, not loaded as plugins by name. There is no automatic fallback, load
+balancing or cost routing between providers. The connection contract carries
+only `apiKey`, `baseURL` and `model`, so a provider with other credential fields
+needs an adapter-specific code change. A provider must implement the AI SDK
+`LanguageModel` interface and support the `generateText` + `Output.object`
+structured path and `streamText`. Vision capability is adapter-owned, not
+discovered at runtime. The wiring is unit-tested; Tier 1 uses deterministic
+mocks, and there is no live alternate-provider contract test.
+
 ## Enforced guardrails
 
 `src/architecture.spec.ts` enforces:

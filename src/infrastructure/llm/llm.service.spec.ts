@@ -2,8 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { LlmService } from './llm.service';
 import * as aiModule from 'ai';
+import type { LanguageModel } from 'ai';
 import { z } from 'zod';
 import { createDeepSeek } from '@ai-sdk/deepseek';
+import { DeepSeekLlmProvider } from './deepseek-llm-provider';
+import { LlmProviderRegistry, type LlmProvider } from './llm-provider';
 
 jest.mock('ai', () => {
   const actualAi = jest.requireActual<typeof import('ai')>('ai');
@@ -23,6 +26,7 @@ jest.mock('@ai-sdk/deepseek', () => ({
 
 describe('LlmService', () => {
   let service: LlmService;
+  const providerRegistry = new LlmProviderRegistry([new DeepSeekLlmProvider()]);
 
   const mockStreamText = aiModule.streamText as jest.Mock<any>;
   const mockGenerateText = aiModule.generateText as jest.Mock<any>;
@@ -46,6 +50,7 @@ describe('LlmService', () => {
       providers: [
         LlmService,
         { provide: ConfigService, useValue: mockConfigService },
+        { provide: LlmProviderRegistry, useValue: providerRegistry },
       ],
     }).compile();
 
@@ -158,7 +163,7 @@ describe('LlmService', () => {
 
     await expect(
       service.generateStructured('gate system', 'gate user', schema, images),
-    ).rejects.toThrow('not a vision-capable DeepSeek model');
+    ).rejects.toThrow('not a vision-capable model for provider "deepseek"');
     expect(mockGenerateText).not.toHaveBeenCalled();
   });
 
@@ -187,6 +192,7 @@ describe('LlmService', () => {
     });
     const scoped = new LlmService(
       scopedConfig as unknown as ConfigService,
+      providerRegistry,
       'GATE_LLM',
       'LLM',
     );
@@ -220,6 +226,7 @@ describe('LlmService', () => {
     });
     const scoped = new LlmService(
       scopedConfig as unknown as ConfigService,
+      providerRegistry,
       'GATE_LLM',
       'LLM',
     );
@@ -255,7 +262,7 @@ describe('LlmService', () => {
   it('should throw error if LLM API key is not configured', async () => {
     mockConfigService.get.mockImplementation((key: string) => {
       if (key === 'LLM_API_KEY') return null;
-      return 'val';
+      return defaultConfigGet(key);
     });
 
     await expect(service.generateText('sys', 'user')).rejects.toThrow(
@@ -266,7 +273,7 @@ describe('LlmService', () => {
   it('should throw error if LLM base URL is not configured', async () => {
     mockConfigService.get.mockImplementation((key: string) => {
       if (key === 'LLM_BASE_URL') return null;
-      return 'val';
+      return defaultConfigGet(key);
     });
 
     await expect(service.generateText('sys', 'user')).rejects.toThrow(
@@ -277,11 +284,148 @@ describe('LlmService', () => {
   it('should throw error if LLM model name is not configured', async () => {
     mockConfigService.get.mockImplementation((key: string) => {
       if (key === 'LLM_MODEL') return null;
-      return 'val';
+      return defaultConfigGet(key);
     });
 
     await expect(service.generateText('sys', 'user')).rejects.toThrow(
       'LLM model name is not configured (set LLM_MODEL)',
+    );
+  });
+
+  it('selects a registered provider by LLM_PROVIDER and gives it the role connection settings', async () => {
+    const alternateModel = {
+      provider: 'alternate',
+      modelId: 'alternate-model',
+    } as unknown as LanguageModel;
+    const createLanguageModel = jest.fn(() => alternateModel);
+    const alternate: LlmProvider = {
+      id: 'alternate',
+      createLanguageModel,
+      supportsVision: jest.fn(() => false),
+    };
+    const registry = new LlmProviderRegistry([
+      new DeepSeekLlmProvider(),
+      alternate,
+    ]);
+    mockConfigService.get.mockImplementation((key: string) =>
+      key === 'LLM_PROVIDER' ? 'alternate' : defaultConfigGet(key),
+    );
+    mockStreamText.mockReturnValue({
+      textStream: (async function* generate() {
+        await Promise.resolve();
+        yield 'alternate answer';
+      })(),
+    });
+    const alternateService = new LlmService(
+      mockConfigService as unknown as ConfigService,
+      registry,
+    );
+
+    await expect(alternateService.generateText('sys', 'user')).resolves.toBe(
+      'alternate answer',
+    );
+
+    expect(createLanguageModel).toHaveBeenCalledWith({
+      apiKey: 'test-key',
+      baseURL: 'https://opencode.ai/zen/v1',
+      model: 'deepseek-chat',
+    });
+    expect(mockStreamText).toHaveBeenCalledWith(
+      expect.objectContaining({ model: alternateModel }),
+    );
+    expect(createDeepSeek).not.toHaveBeenCalled();
+  });
+
+  it('uses GATE_LLM_PROVIDER before LLM_PROVIDER for a gate-scoped service', async () => {
+    const alternateModel = {} as unknown as LanguageModel;
+    const createLanguageModel = jest.fn(() => alternateModel);
+    const supportsVision = jest.fn(() => true);
+    const alternate: LlmProvider = {
+      id: 'alternate',
+      createLanguageModel,
+      supportsVision,
+    };
+    const registry = new LlmProviderRegistry([alternate]);
+    const env: Record<string, string> = {
+      GATE_LLM_PROVIDER: 'alternate',
+      LLM_PROVIDER: 'missing',
+      GATE_LLM_API_KEY: 'gate-key',
+      GATE_LLM_BASE_URL: 'https://gate.example/v1',
+      GATE_LLM_MODEL: 'gate-model',
+      GATE_LLM_VISION_MODEL: 'private-vision-model',
+    };
+    const get = jest.fn((key: string) => env[key] ?? null);
+    mockGenerateText.mockResolvedValue({ output: { ok: true } });
+    const scoped = new LlmService(
+      { get } as unknown as ConfigService,
+      registry,
+      'GATE_LLM',
+      'LLM',
+    );
+
+    await scoped.generateStructured(
+      'sys',
+      'user',
+      z.object({ ok: z.boolean() }),
+      [{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }],
+    );
+
+    expect(get).toHaveBeenCalledWith('GATE_LLM_PROVIDER');
+    expect(get).not.toHaveBeenCalledWith('LLM_PROVIDER');
+    expect(supportsVision).toHaveBeenCalledWith('private-vision-model');
+    expect(createLanguageModel).toHaveBeenCalledWith({
+      apiKey: 'gate-key',
+      baseURL: 'https://gate.example/v1',
+      model: 'private-vision-model',
+    });
+    expect(mockGenerateText).toHaveBeenCalledWith(
+      expect.objectContaining({ model: alternateModel }),
+    );
+  });
+
+  it('fails clearly when a configured provider is not registered', async () => {
+    mockConfigService.get.mockImplementation((key: string) =>
+      key === 'LLM_PROVIDER' ? 'not-registered' : defaultConfigGet(key),
+    );
+
+    await expect(service.generateText('sys', 'user')).rejects.toThrow(
+      'Unknown LLM provider "not-registered" (registered: deepseek)',
+    );
+    expect(mockStreamText).not.toHaveBeenCalled();
+  });
+
+  it('uses the selected provider for a vision-capable model instead of the DeepSeek allowlist', async () => {
+    const alternateModel = {} as unknown as LanguageModel;
+    const supportsVision = jest.fn(() => true);
+    const alternate: LlmProvider = {
+      id: 'alternate',
+      createLanguageModel: jest.fn(() => alternateModel),
+      supportsVision,
+    };
+    const registry = new LlmProviderRegistry([alternate]);
+    mockConfigService.get.mockImplementation((key: string) => {
+      if (key === 'LLM_PROVIDER') return 'alternate';
+      if (key === 'LLM_VISION_MODEL') return 'vision-model-from-another-vendor';
+      return defaultConfigGet(key);
+    });
+    mockGenerateText.mockResolvedValue({ output: { ok: true } });
+    const alternateService = new LlmService(
+      mockConfigService as unknown as ConfigService,
+      registry,
+    );
+
+    await alternateService.generateStructured(
+      'sys',
+      'user',
+      z.object({ ok: z.boolean() }),
+      [{ mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=' }],
+    );
+
+    expect(supportsVision).toHaveBeenCalledWith(
+      'vision-model-from-another-vendor',
+    );
+    expect(mockGenerateText).toHaveBeenCalledWith(
+      expect.objectContaining({ model: alternateModel }),
     );
   });
 

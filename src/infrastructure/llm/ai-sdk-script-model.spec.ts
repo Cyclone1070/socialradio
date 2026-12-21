@@ -3,6 +3,8 @@ import { createDeepSeek } from '@ai-sdk/deepseek';
 import { z } from 'zod';
 import type { ConfigService } from '@nestjs/config';
 import { AiSdkScriptModel } from './ai-sdk-script-model';
+import { DeepSeekLlmProvider } from './deepseek-llm-provider';
+import { LlmProviderRegistry } from './llm-provider';
 
 jest.mock('ai', () => {
   const actualAi = jest.requireActual<typeof import('ai')>('ai');
@@ -54,7 +56,10 @@ describe('AiSdkScriptModel', () => {
     settings.WRITER_LLM_MODEL = 'writer-model';
     settings.REVIEWER_LLM_MODEL = 'reviewer-model';
     mockCreateDeepSeek.mockImplementation(() => deepseekModel);
-    model = new AiSdkScriptModel(config);
+    model = new AiSdkScriptModel(
+      config,
+      new LlmProviderRegistry([new DeepSeekLlmProvider()]),
+    );
   });
 
   it('maps the writer and reviewer roles to their own configured models', async () => {

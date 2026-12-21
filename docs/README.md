@@ -65,7 +65,7 @@ Last verified against the repository: **2026-12-21**.
 
 **Known validation gaps (2026-12-21):**
 
-- `npm run gate` is green (125 suites / 1,237 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (127 suites / 1,246 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate and writer/reviewer models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
@@ -128,10 +128,18 @@ Last verified against the repository: **2026-12-21**.
   image content only when their role has an explicit `WRITER_LLM_VISION_MODEL` or
   `REVIEWER_LLM_VISION_MODEL` (falling back to `LLM_VISION_MODEL`); text-only roles are never
   given images. The typed gate sends bytes as AI SDK multimodal user content only when
-  `GATE_LLM_IMAGE_INPUT` is truthy and an explicit allowlisted DeepSeek vision model is set
-  (`GATE_LLM_VISION_MODEL`, falling back to `LLM_VISION_MODEL`); an image call without one
-  fails closed. Tier 1 seeds a stored PNG and checks that gate, writer and reviewer calls
-  receive image parts.
+  `GATE_LLM_IMAGE_INPUT` is truthy and an explicit vision model is set that the
+  selected provider adapter declares vision-capable (`GATE_LLM_VISION_MODEL`, falling
+  back to `LLM_VISION_MODEL`); an image call without one fails closed. Tier 1 seeds a
+  stored PNG and checks that gate, writer and reviewer calls receive image parts.
+- Model providers are swappable behind `LlmProvider` and `LlmProviderRegistry`
+  (`src/infrastructure/llm/llm-provider.ts`): `LLM_PROVIDER` (default `deepseek`)
+  and the per-role provider settings select a registered adapter, while
+  `LlmService` owns generation and error handling. `llm.service.spec.ts` wires a
+  second in-memory provider through settings. Adding a provider is an adapter and
+  registry change, not a story/script/prompt/schema change; there is no plugin
+  loading, automatic fallback routing or live-provider contract test. See
+  [architecture.md](architecture.md#model-provider-boundary).
 - `story_match` is now a per-pass reusable evidence cache, not an HTTP endpoint or an LLM prompt
   cache. `StoryPrepService` prefetches outcomes for the current `GROUPING_METHOD_VERSION` inside
   its transaction; it reuses a cached positive winner or a complete refusal by `exact`, `image`,

@@ -135,11 +135,11 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-21): 125 suites / 1,237 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-21): 127 suites / 1,246 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
   reuse and negative persistence, stored image extraction/loading, writer/reviewer
-  and gate image-message transport (official `@ai-sdk/deepseek` for all three),
+  and gate image-message transport through the configured `LlmProvider` adapter for all three,
   story picker holds, RSS fetch claims, watchdog
   filler, pipeline sweeps and the seed race.
 - **Tier 1 Docker is migrated to the current contracts (re-verified 2026-12-20).** The nine black-box
@@ -198,16 +198,20 @@ doubles the rate the pacer exists to hold down.
   `storyGateRetryDelaySeconds(attempts)` (60s doubling to a 15-minute cap); other
   preparation failures set a 60s retry (`STORY_PREP_RETRY_BASE_SECONDS`). A
   successful preparation clears the mark.
-- **Model configuration:** the gate decision adapter reads
+- **Model configuration:** `LLM_PROVIDER` selects a registered `LlmProvider`
+  adapter (default `deepseek`); `GATE_LLM_PROVIDER`, `WRITER_LLM_PROVIDER` and
+  `REVIEWER_LLM_PROVIDER` override it per role. The gate reads
   `GATE_LLM_API_KEY`, `GATE_LLM_BASE_URL` and `GATE_LLM_MODEL`, falling back per
   setting to `LLM_*`; missing values fail the call, not a silent default. The
   writer and reviewer read `WRITER_LLM_*` and `REVIEWER_LLM_*`, also falling back
-  per setting to `LLM_*`; a missing role model fails the call. The model call
+  per setting to `LLM_*`; a missing role model fails the call. The adapter
+  contract and adding another provider are described in
+  [docs/architecture.md](../architecture.md#model-provider-boundary). The model call
   timeout is 30s to first chunk, 15s between chunks and 5 minutes total
   (`LlmService.generateStructured`). A gate format failure retries once with the
   rejected answer; a provider/format outage increments `gate_attempts`, leaves
   the story open and sets the channel retry mark. Image input for a writer or
-  reviewer requires an explicit allowlisted role vision model. Each slot script
+  reviewer requires an explicit role vision model on that adapter's allowlist. Each slot script
   attempt is capped at 3 review rounds, 250,000 tokens and 10 minutes, with 2
   hard-validation attempts (see [docs/script-format.md](../script-format.md)).
 - **Media and link fetch:** image downloads and link snapshots use the same

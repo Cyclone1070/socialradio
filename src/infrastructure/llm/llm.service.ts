@@ -5,18 +5,16 @@ import {
   NoObjectGeneratedError,
   Output,
   streamText,
-  LanguageModel,
+  type LanguageModel,
   type LanguageModelUsage,
 } from 'ai';
-import { createDeepSeek } from '@ai-sdk/deepseek';
 import type { ZodType } from 'zod';
 import type { ModelImageInput } from './model-image-input';
-
-export const DEEPSEEK_VISION_MODELS = ['deepseek-v4-flash-vision-exp'] as const;
-
-export function isDeepSeekVisionModel(modelName: string): boolean {
-  return (DEEPSEEK_VISION_MODELS as readonly string[]).includes(modelName);
-}
+import {
+  DEFAULT_LLM_PROVIDER,
+  type LlmProvider,
+  LlmProviderRegistry,
+} from './llm-provider';
 
 /** Provider-neutral token counts kept with a structured result. */
 export interface LlmUsage {
@@ -56,6 +54,7 @@ export class StructuredGenerationError extends Error {
 export class LlmService {
   constructor(
     private readonly configService: ConfigService,
+    private readonly providerRegistry: LlmProviderRegistry,
     @Optional() private readonly envPrefix: string = 'LLM',
     @Optional() private readonly fallbackPrefix?: string,
   ) {}
@@ -76,10 +75,17 @@ export class LlmService {
     return `${label} is not configured (set ${alternatives})`;
   }
 
+  private getProvider(): LlmProvider {
+    const providerId =
+      (this.setting('PROVIDER') ?? '').trim() || DEFAULT_LLM_PROVIDER;
+    return this.providerRegistry.get(providerId);
+  }
+
   private getLanguageModelFor(
     modelSuffix: 'MODEL' | 'VISION_MODEL',
     label: 'LLM model name' | 'LLM vision model name',
   ): LanguageModel {
+    const provider = this.getProvider();
     const apiKey = this.setting('API_KEY');
     if (!apiKey) {
       throw new Error(this.missingSettingMessage('LLM API key', 'API_KEY'));
@@ -95,16 +101,16 @@ export class LlmService {
     if (!modelName) {
       throw new Error(this.missingSettingMessage(label, modelSuffix));
     }
-    if (modelSuffix === 'VISION_MODEL' && !isDeepSeekVisionModel(modelName)) {
+    if (modelSuffix === 'VISION_MODEL' && !provider.supportsVision(modelName)) {
       throw new Error(
-        `LLM vision model "${modelName}" is not a vision-capable DeepSeek model (supported: ${DEEPSEEK_VISION_MODELS.join(', ')})`,
+        `LLM vision model "${modelName}" is not a vision-capable model for provider "${provider.id}"`,
       );
     }
-    const deepseek = createDeepSeek({
+    return provider.createLanguageModel({
       apiKey,
       baseURL: baseUrl,
+      model: modelName,
     });
-    return deepseek(modelName);
   }
 
   private getLanguageModel(): LanguageModel {
