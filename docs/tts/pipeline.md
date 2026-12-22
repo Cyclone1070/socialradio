@@ -155,6 +155,14 @@ drift, but the approved quality gates have not cleared it; enabling it would
 change the audio without listening sign-off. The measurement validates the
 speed potential, not the release decision.
 
+A separate 8-turn control with batch size 1 reproduced the per-turn baseline
+exactly on all 8 turns (4.572 s vs 4.563 s), while batch size 8 was 2.03x faster
+and had no same-length turns. So the divergence begins with real batching, not
+with our reconstructed prompt path: different batch shapes change bf16
+reduction/kernel paths, and small logit differences can tip an autoregressive
+sample. This is not evidence that quality is worse; WER/listening are not
+measured. See `tts/renderer/benchmarks/2026-12-22-l4-batching-control.json`.
+
 ## Known limits
 
 - Libra terminal thump is intermittent. The online worker always applies the

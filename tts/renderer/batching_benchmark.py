@@ -204,7 +204,7 @@ def benchmark(turns_count: int = 32) -> dict[str, Any]:
         },
         "batched": {},
     }
-    for size in (8, 16, 32, 64):
+    for size in (1, 8, 16, 32, 64):
         _ = synthesize_batched(model, turns, size)  # warm its graph(s)
         rounds = [timed(lambda size=size: synthesize_batched(model, turns, size)) for _ in range(2)]
         elapsed = sorted(x[0] for x in rounds)[0]
