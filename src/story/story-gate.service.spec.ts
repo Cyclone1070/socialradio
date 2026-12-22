@@ -9,10 +9,8 @@ import {
 } from '../infrastructure/database/schemas/story.schema';
 import {
   GATE_DECISION_CLIENT,
-  type GateDecisionClient,
   type GateDecisionRequest,
 } from '../infrastructure/decisions/gate-decision.client';
-import type { StoryGateDecision } from './story-gate.schema';
 import type { LinkSnapshot } from '../content/types/link-snapshot.types';
 import type { PostMediaData } from '../content/types/post-media.types';
 import {
@@ -256,28 +254,12 @@ function makeRssStoryItem(options: RssItemOptions = {}): StoryItem {
   return item;
 }
 
-function goodDecision(
-  overrides: Partial<Extract<StoryGateDecision, { verdict: 'good' }>> = {},
-): StoryGateDecision {
-  return {
-    verdict: 'good',
-    score: 78,
-    reasonCodes: ['clear_stakes', 'concrete_details'],
-    reason: 'Concrete dilemma with real stakes.',
-    ...overrides,
-  };
+function goodDecision(): number {
+  return 0.92;
 }
 
-function badDecision(
-  overrides: Partial<Extract<StoryGateDecision, { verdict: 'bad' }>> = {},
-): StoryGateDecision {
-  return {
-    verdict: 'bad',
-    score: 31,
-    reasonCodes: ['thin_material', 'unclear'],
-    reason: 'Too thin to carry a segment.',
-    ...overrides,
-  };
+function badDecision(): number {
+  return 0.08;
 }
 
 describe('StoryGateService', () => {
@@ -285,10 +267,7 @@ describe('StoryGateService', () => {
   let storyRepo: { find: jest.Mock; nativeUpdate: jest.Mock };
   let storyItemRepo: { find: jest.Mock };
   let gateClient: {
-    decide: jest.Mock<
-      Promise<StoryGateDecision>,
-      [GateDecisionRequest<StoryGateDecision>]
-    >;
+    decide: jest.Mock<Promise<number>, [GateDecisionRequest]>;
   };
 
   beforeEach(async () => {
@@ -300,10 +279,7 @@ describe('StoryGateService', () => {
       find: jest.fn().mockResolvedValue([]),
     };
     gateClient = {
-      decide: jest.fn<
-        Promise<StoryGateDecision>,
-        [GateDecisionRequest<StoryGateDecision>]
-      >(),
+      decide: jest.fn<Promise<number>, [GateDecisionRequest]>(),
     };
 
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -375,21 +351,21 @@ describe('StoryGateService', () => {
     expect(gateClient.decide).toHaveBeenCalledTimes(1);
 
     const request = gateClient.decide.mock.calls[0][0];
-    expect(request.systemPrompt).toContain('call-in');
-    expect(request.userPrompt).toContain('Kind: call_in');
-    expect(request.userPrompt).toContain(CALL_IN_TITLE);
-    expect(request.userPrompt).toContain(POST_TITLE);
-    expect(request.userPrompt).toContain('r/programming');
-    expect(request.userPrompt).toContain(POST_PUBLISHED.toISOString());
-    expect(request.userPrompt).toContain(DEFAULT_POST_BODY);
-    expect(request.userPrompt).toContain(COMMENT_ONE);
-    expect(request.userPrompt).toContain(COMMENT_TWO);
-    expect(request.userPrompt).toContain('alice');
-    expect(request.userPrompt).toContain('bob');
-    expect(request.userPrompt).toContain(DEFAULT_SNAPSHOT_TEXT);
-    expect(request.userPrompt).toContain(DEFAULT_MEDIA_PATH);
-    expect(request.userPrompt).toContain(DEFAULT_MEDIA_SHA);
-    expect(request.responseSchema.safeParse(decision).success).toBe(true);
+    expect(request.questions.good_seed.instructions).toContain('call-in');
+    expect(request.questions.good_seed.type).toBe('noul');
+    expect(request.state).toContain('Kind: call_in');
+    expect(request.state).toContain(CALL_IN_TITLE);
+    expect(request.state).toContain(POST_TITLE);
+    expect(request.state).toContain('r/programming');
+    expect(request.state).toContain(POST_PUBLISHED.toISOString());
+    expect(request.state).toContain(DEFAULT_POST_BODY);
+    expect(request.state).toContain(COMMENT_ONE);
+    expect(request.state).toContain(COMMENT_TWO);
+    expect(request.state).toContain('alice');
+    expect(request.state).toContain('bob');
+    expect(request.state).toContain(DEFAULT_SNAPSHOT_TEXT);
+    expect(request.state).toContain(DEFAULT_MEDIA_PATH);
+    expect(request.state).toContain(DEFAULT_MEDIA_SHA);
 
     expect(storyRepo.nativeUpdate).toHaveBeenCalledTimes(1);
     const { criteria, data } = lastUpdate();
@@ -401,10 +377,10 @@ describe('StoryGateService', () => {
     expect(data).toMatchObject({
       status: 'approved',
       parkedReason: null,
-      qualityScore: 78,
+      qualityScore: null,
       qualityVerdict: 'good',
-      qualityReason: 'Concrete dilemma with real stakes.',
-      qualityReasonCodes: ['clear_stakes', 'concrete_details'],
+      qualityReason: null,
+      qualityReasonCodes: null,
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
       gatedVersion: 1,
@@ -417,28 +393,24 @@ describe('StoryGateService', () => {
     const story = makeStory({ kind: 'news_roundup', title: NEWS_TITLE });
     const item = makeRssStoryItem();
     setupSingleStory(story, [item]);
-    const decision = goodDecision({
-      score: 84,
-      reasonCodes: ['recent', 'named_publication'],
-      reason: 'Recent and clear from a named publication.',
-    });
+    const decision = goodDecision();
     gateClient.decide.mockResolvedValue(decision);
 
     const result = await service.gateDueStories(CHANNEL, NOW);
 
     expect(result.approved).toBe(1);
     const request = gateClient.decide.mock.calls[0][0];
-    expect(request.userPrompt).toContain('Kind: news_roundup');
-    expect(request.userPrompt).toContain(NEWS_TITLE);
-    expect(request.userPrompt).toContain(RSS_TITLE);
-    expect(request.userPrompt).toContain('Example Feed');
-    expect(request.userPrompt).toContain(RSS_PUBLISHED.toISOString());
-    expect(request.userPrompt).toContain(RSS_SUMMARY);
-    expect(request.userPrompt).toContain(RSS_CONTENT);
-    expect(request.userPrompt).toContain('Wed, 16 Dec 2026 08:00:00 +0000');
-    expect(request.userPrompt).toContain(DEFAULT_SNAPSHOT_TEXT);
-    expect(request.userPrompt).toContain('media/news-photo.jpg');
-    expect(request.userPrompt).not.toContain('reporterSuitable');
+    expect(request.state).toContain('Kind: news_roundup');
+    expect(request.state).toContain(NEWS_TITLE);
+    expect(request.state).toContain(RSS_TITLE);
+    expect(request.state).toContain('Example Feed');
+    expect(request.state).toContain(RSS_PUBLISHED.toISOString());
+    expect(request.state).toContain(RSS_SUMMARY);
+    expect(request.state).toContain(RSS_CONTENT);
+    expect(request.state).toContain('Wed, 16 Dec 2026 08:00:00 +0000');
+    expect(request.state).toContain(DEFAULT_SNAPSHOT_TEXT);
+    expect(request.state).toContain('media/news-photo.jpg');
+    expect(request.state).not.toContain('reporterSuitable');
 
     const { criteria, data } = lastUpdate();
     expect(criteria).toEqual({
@@ -449,7 +421,7 @@ describe('StoryGateService', () => {
     expect(data).toMatchObject({
       status: 'approved',
       parkedReason: null,
-      qualityScore: 84,
+      qualityScore: null,
       qualityVerdict: 'good',
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
@@ -484,10 +456,10 @@ describe('StoryGateService', () => {
     expect(data).toMatchObject({
       status: 'parked',
       parkedReason: 'gate_failed',
-      qualityScore: 31,
+      qualityScore: null,
       qualityVerdict: 'bad',
-      qualityReason: 'Too thin to carry a segment.',
-      qualityReasonCodes: ['thin_material', 'unclear'],
+      qualityReason: null,
+      qualityReasonCodes: null,
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
       gatedVersion: 1,
@@ -628,8 +600,8 @@ describe('StoryGateService', () => {
     await service.gateDueStories(CHANNEL, NOW);
 
     const request = gateClient.decide.mock.calls[0][0];
-    expect(request.userPrompt).not.toContain('SUPPRESSED_SECRET_TEXT');
-    expect(request.userPrompt).toContain(DEFAULT_POST_BODY);
+    expect(request.state).not.toContain('SUPPRESSED_SECRET_TEXT');
+    expect(request.state).toContain(DEFAULT_POST_BODY);
     expect(gateClient.decide).toHaveBeenCalledTimes(1);
   });
 
@@ -952,97 +924,6 @@ describe('StoryGateService', () => {
       service.gateDueStories(CHANNEL, NOW, guard),
     ).rejects.toBeInstanceOf(StoryClaimLostError);
 
-    expect(gateClient.decide).not.toHaveBeenCalled();
-    expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
-    expect(story.status).toBe('open');
-  });
-
-  it('attaches stored raster bytes to the gate decision only when image input is enabled', async () => {
-    const story = makeStory();
-    const item = makeRedditStoryItem({
-      payload: makeRedditPayload({
-        media: [makeMedia({ storedPath: 'reddit/images/gate-photo.jpg' })],
-      }),
-    });
-    setupSingleStory(story, [item]);
-    const decision = goodDecision();
-    gateClient.decide.mockResolvedValue(decision);
-    const get = jest.fn((key: string) =>
-      key === 'GATE_LLM_IMAGE_INPUT' ? 'true' : null,
-    );
-    const load = jest
-      .fn()
-      .mockResolvedValue([{ mediaType: 'image/jpeg', dataBase64: '/9j/2Q==' }]);
-    const imageService = new StoryGateService(
-      storyRepo as never,
-      storyItemRepo as never,
-      gateClient as unknown as GateDecisionClient,
-      { get } as never,
-      { load } as never,
-    );
-
-    await expect(imageService.gateDueStories(CHANNEL, NOW)).resolves.toEqual({
-      due: 1,
-      approved: 1,
-      gateFailed: 0,
-      precheckFailed: 0,
-      skipped: 0,
-    });
-
-    expect(get).toHaveBeenCalledWith('GATE_LLM_IMAGE_INPUT');
-    expect(load).toHaveBeenCalledWith(['reddit/images/gate-photo.jpg']);
-    const request = gateClient.decide.mock.calls[0][0];
-    expect(request.imagePaths).toEqual(['reddit/images/gate-photo.jpg']);
-    expect(request.images).toEqual([
-      { mediaType: 'image/jpeg', dataBase64: '/9j/2Q==' },
-    ]);
-    expect(storyRepo.nativeUpdate).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves the gate textual and does not read storage while image input is disabled', async () => {
-    setupSingleStory(makeStory(), [makeRedditStoryItem()]);
-    gateClient.decide.mockResolvedValue(goodDecision());
-    const get = jest.fn(() => null);
-    const load = jest.fn();
-    const imageService = new StoryGateService(
-      storyRepo as never,
-      storyItemRepo as never,
-      gateClient as unknown as GateDecisionClient,
-      { get } as never,
-      { load } as never,
-    );
-
-    await imageService.gateDueStories(CHANNEL, NOW);
-
-    expect(load).not.toHaveBeenCalled();
-    const request = gateClient.decide.mock.calls[0][0];
-    expect(request.images).toBeUndefined();
-  });
-
-  it('does not call the gate when the claim is lost while reading stored images', async () => {
-    const story = makeStory();
-    setupSingleStory(story, [makeRedditStoryItem()]);
-    let held = true;
-    const guard = new StoryClaimOwnershipGuard(() => Promise.resolve(held));
-    const load = jest.fn().mockImplementation(() => {
-      held = false;
-      return Promise.resolve([
-        { mediaType: 'image/jpeg', dataBase64: '/9j/2Q==' },
-      ]);
-    });
-    const imageService = new StoryGateService(
-      storyRepo as never,
-      storyItemRepo as never,
-      gateClient as unknown as GateDecisionClient,
-      { get: () => 'on' } as never,
-      { load } as never,
-    );
-
-    await expect(
-      imageService.gateDueStories(CHANNEL, NOW, guard),
-    ).rejects.toBeInstanceOf(StoryClaimLostError);
-
-    expect(load).toHaveBeenCalledTimes(1);
     expect(gateClient.decide).not.toHaveBeenCalled();
     expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
     expect(story.status).toBe('open');

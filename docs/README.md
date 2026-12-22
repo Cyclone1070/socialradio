@@ -21,7 +21,7 @@ Last verified against the repository: **2026-12-22**.
 | TTS quality gates | Approved structural-v1 gate, Libra terminal-frame gate, echo/comb gate, listening | [tts/quality-gates.md](tts/quality-gates.md) |
 | Multi-instance | App and pipeline workers are safe; one fetcher per egress IP; holds are scoped to the buffer claim | [operations/scaling.md](operations/scaling.md) |
 
-Research proposal (not adopted): the evidence review, quality bar and draft writer/reviewer/story-gate prompts are in [script-quality-research.md](script-quality-research.md).
+Spoken-language research and the implemented writer/reviewer/story-gate prompts are in [script-quality-research.md](script-quality-research.md).
 
 ## Read by task
 
@@ -68,7 +68,7 @@ Research proposal (not adopted): the evidence review, quality bar and draft writ
 
 **Known validation gaps (2026-12-22):**
 
-- `npm run gate` is green (128 suites / 1,257 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (128 suites / 1,244 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate and writer/reviewer models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
@@ -136,11 +136,10 @@ Research proposal (not adopted): the evidence review, quality bar and draft writ
   and skips unreadable objects without hiding the text material. The writer and reviewer send
   image content only when their role has an explicit `WRITER_LLM_VISION_MODEL` or
   `REVIEWER_LLM_VISION_MODEL` (falling back to `LLM_VISION_MODEL`); text-only roles are never
-  given images. The typed gate sends bytes as AI SDK multimodal user content only when
-  `GATE_LLM_IMAGE_INPUT` is truthy and an explicit vision model is set that the
-  selected provider adapter declares vision-capable (`GATE_LLM_VISION_MODEL`, falling
-  back to `LLM_VISION_MODEL`); an image call without one fails closed. Tier 1 seeds a
-  stored PNG and checks that gate, writer and reviewer calls receive image parts.
+  given images. The story gate is TypeSafe Jev: one `state` and one `good_seed` Noul question
+  with true/false criteria. It returns only a probability thresholded to a good/bad
+  verdict, with no score, reason or image input. Writer/reviewer vision settings are
+  unchanged. Tier 1 checks writer and reviewer image parts only.
 - Model providers are swappable behind `LlmProvider` and `LlmProviderRegistry`
   (`src/infrastructure/llm/llm-provider.ts`): `LLM_PROVIDER` (default `deepseek`)
   and the per-role provider settings select a registered adapter, while

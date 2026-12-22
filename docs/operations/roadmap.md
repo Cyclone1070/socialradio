@@ -157,20 +157,19 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (128 suites / 1,257 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (128 suites / 1,244 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS and media, and
 `deployment/mocks/fetcher-server.mts` serves Reddit fixtures. Compose and
-`deployment/tests/tier1.env` use the `GATE_LLM_*`, `WRITER_LLM_*` and `REVIEWER_LLM_*` paths, and the suites
+`deployment/tests/tier1.env` use the `TYPESAFE_API_KEY`/`GATE_JEV_*`, `WRITER_LLM_*` and `REVIEWER_LLM_*` paths, and the suites
 exercise line-up fill, story pick/hold/air, claims, the news path, audio storage and
 continuity refusal against the real app, workers, database and storage. `StoryMatchService` is now an active
 cache: grouping reuses current-version positive and complete negative outcomes,
 persists fresh negative method rows, and Tier 1 checks those rows reach
 PostgreSQL. Stored model image input is also implemented: writer and reviewer roles get
 image content when their explicit role vision model is configured, and the
-mock gate receives stored bytes under `GATE_LLM_IMAGE_INPUT=true`; Tier 1 seeds
-a stored PNG and checks all three roles receive image parts on every call.
+Tier 1 seeds a stored PNG and checks writer and reviewer receive image parts; the gate is text-only.
 
 The legacy Tier 2 script-generation probes
 (`deployment/tests/contracts/llm-contract.ts` and
@@ -226,8 +225,7 @@ applies the gallery overlap threshold under current grouping version `v4`
 (`v3` rows invalidate). Limits: no reflection or perspective model, texture-poor
 or very small regions can miss the inlier floor, extraction is synchronous and
 bounded by caps rather than preemptible, and there is no backfill. Stored image
-bytes are passed to gate/writer/reviewer models that accept image input (see
-2.8).
+bytes are passed to writer/reviewer models that accept image input (see 2.8).
 
 - **Blocks:** image matching is now implemented through all four stages; the
   regenerated v4 baseline and runner OCR packages are accepted by the green
@@ -273,17 +271,17 @@ no Reddit credentials anywhere.
 
 ### 3.3 The language model
 
-Model calls are split by role and share the `LlmProvider` adapter registry in
-`src/infrastructure/llm/llm-provider.ts`. The built-in adapter uses the official
+Model calls are split by role. Writer and reviewer share the `LlmProvider` adapter registry in
+`src/infrastructure/llm/llm-provider.ts`; the built-in adapter uses the official
 `@ai-sdk/deepseek` provider. `LLM_PROVIDER` selects the adapter (default
-`deepseek`); gate, writer and reviewer can each override it. They read
-`GATE_LLM_API_KEY`, `GATE_LLM_BASE_URL`, `GATE_LLM_MODEL` and, for image-bearing
-calls, `GATE_LLM_VISION_MODEL`, each falling back to the matching `LLM_*`
-setting. `.env.example` uses DeepSeek's API URL and `deepseek-chat`; image input
-stays off until both `GATE_LLM_IMAGE_INPUT=true` and a vision model allowed by
-the selected adapter are set. Writer and reviewer calls use the same provider
-registry behind the injected `ScriptModel` interface; their `WRITER_LLM_*` and
-`REVIEWER_LLM_*` settings include the provider, model, key and base URL.
+`deepseek`); `WRITER_LLM_PROVIDER` and `REVIEWER_LLM_PROVIDER` can override it.
+Writer and reviewer read their own `*_API_KEY`, `*_BASE_URL`, `*_MODEL` and
+`*_VISION_MODEL`, falling back per setting to `LLM_*`. The story gate is
+TypeSafe Jev instead: it needs `TYPESAFE_API_KEY` and optionally
+`GATE_JEV_MODEL` and `GATE_JEV_BASE_URL`. It sends one state and one Noul
+question and thresholds the returned probability at 0.7; there is no score or
+reason. Writer and reviewer image input stays off unless their explicit vision
+model is set; the gate does not send images.
 The adapter contract, add-provider steps and limits are in
 [architecture.md](../architecture.md#model-provider-boundary).
 

@@ -1,5 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityRepository } from '@mikro-orm/postgresql';
 import { Story } from './entities/story.entity';
@@ -28,7 +27,6 @@ import type {
 } from './types/story.types';
 import { storyGateRetryDelaySeconds } from './story.constants';
 import type { StoryClaimGuard } from './story-claim.guard';
-import { ModelImageLoader } from '../infrastructure/llm/model-image-loader.service';
 
 export interface StoryGateOutageOptions {
   retryAfterSeconds: number;
@@ -126,8 +124,6 @@ export class StoryGateService {
     private readonly storyItemRepo: EntityRepository<StoryItem>,
     @Inject(GATE_DECISION_CLIENT)
     private readonly gateDecisionClient: GateDecisionClient,
-    @Optional() private readonly config?: ConfigService,
-    @Optional() private readonly modelImages?: ModelImageLoader,
   ) {}
 
   async gateDueStories(
@@ -201,21 +197,11 @@ export class StoryGateService {
         continue;
       }
 
-      const prompt = buildStoryGatePrompt(request);
-      let decideRequest: GateDecisionRequest<StoryGateDecision> = prompt;
-      if (
-        this.imageInputEnabled() &&
-        prompt.imagePaths &&
-        prompt.imagePaths.length > 0
-      ) {
-        const images = (await this.modelImages?.load(prompt.imagePaths)) ?? [];
-        if (images.length > 0) decideRequest = { ...prompt, images };
-        await claimGuard?.assertHeld();
-      }
+      const prompt: GateDecisionRequest = buildStoryGatePrompt(request);
       let decision: StoryGateDecision;
       try {
         decision = parseGateDecision(
-          await this.gateDecisionClient.decide(decideRequest),
+          await this.gateDecisionClient.decide(prompt),
         );
       } catch (error) {
         await claimGuard?.assertHeld();
@@ -242,10 +228,10 @@ export class StoryGateService {
       const affected = await this.storyRepo.nativeUpdate(guard, {
         status: approved ? 'approved' : 'parked',
         parkedReason: approved ? null : 'gate_failed',
-        qualityScore: decision.score,
+        qualityScore: null,
         qualityVerdict: decision.verdict,
-        qualityReason: decision.reason,
-        qualityReasonCodes: decision.reasonCodes,
+        qualityReason: null,
+        qualityReasonCodes: null,
         gatePromptVersion: STORY_GATE_PROMPT_VERSION,
         gatedAt: evaluatedAt,
         gatedVersion: story.materialVersion,
@@ -261,14 +247,6 @@ export class StoryGateService {
     }
 
     return result;
-  }
-
-  private imageInputEnabled(): boolean {
-    const raw = this.config?.get<string>('GATE_LLM_IMAGE_INPUT')?.trim();
-    return (
-      raw !== undefined &&
-      ['1', 'true', 'yes', 'on'].includes(raw.toLowerCase())
-    );
   }
 
   private async loadItems(

@@ -147,7 +147,7 @@ Reviewer calls use the same `ScriptModel` interface with role `reviewer` and
 separate `REVIEWER_LLM_*` settings (including its provider override). Each review
 prompt is an independent structured call. It sees the slot brief, the same
 complete picked material, the current script and prior reviews rendered by
-`formatReviewHistory`; it never sees hidden writer reasoning, gate scores or a
+`formatReviewHistory`; it never sees hidden writer reasoning, gate verdicts or a
 requirement to match its earlier opinion. The prompt says to apply the same
 standard every round.
 
@@ -233,22 +233,23 @@ outline), and the queue/filler/continuity read the outline through it. The
 baseline migration and snapshot no longer have a `segment.outline` column.
 There is no data backfill: this is a clean baseline.
 
-## Image input and the gate provider
+## Story gate — Jev decision model
 
-The gate decision is `StoryGateDecision` from `src/story/story-gate.schema.ts`,
-discriminated by `good`/`bad` with score and per-verdict reason codes;
-`parseGateDecision` owns the cross-field checks. Its prompt is the gate-specific
-v2 prompt, not the script prompt.
+`StoryGateService` asks TypeSafe Jev (a System One decision model, not an LLM)
+whether a story is a strong seed. The request is Jev's shape: one `state` (the
+complete stored material) and one `questions.good_seed` Noul question with
+`instructions` and `true` / `false` criteria. There is no prose response.
+`JevGateDecisionClient` posts this to `/v1/systemone` and returns the probability
+from `answers.good_seed.noul`.
 
-LLM calls go through the `LlmProvider` adapter selected by `LLM_PROVIDER`; the
-built-in adapter is the official `@ai-sdk/deepseek` provider. Image input is
-never assumed from the text model: gate images require
-`GATE_LLM_IMAGE_INPUT=true` and an explicit vision-model setting
-(`GATE_LLM_VISION_MODEL`, falling back to `LLM_VISION_MODEL`) that the selected
-adapter declares vision-capable. Without a supported vision model the gate call
-fails rather than attaching images to a text-only model. The writer and reviewer
-use their own `WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL` against the
-same adapter-owned allowlist.
+`parseGateDecision` turns that probability into the only gate outcome we need:
+`good` at or above 0.7, otherwise `bad`. There is no score, written reason or
+reason-code list; older stored reason-code columns remain nullable history and
+new gate writes set score/reason to null. The gate does not send images.
+
+Configuration is `TYPESAFE_API_KEY` plus optional `GATE_JEV_MODEL` (default
+`jev-1.16.0`) and `GATE_JEV_BASE_URL` (default `https://api.typesafe.ai`).
+Writer and reviewer LLM settings and their image input remain unchanged.
 
 ## Voice delivery boundary
 

@@ -37,7 +37,7 @@ psql_run -c "
 " >/dev/null || fail "failed to seed call-in posts"
 
 # Attach one real captured-image object to every seeded call-in post so the
-# gate and both script roles exercise stored image bytes, not just metadata.
+# writer and reviewer roles exercise stored image bytes; the Jev gate is text-only.
 # Distinct fixtures keep exact image-hash grouping from merging the posts.
 for ENTRY in deposit-receipt.png:1 harbour-ferry.png:2 city-bridge.png:3 repair-log.png:4; do
   IMAGE_NAME=${ENTRY%%:*}
@@ -96,8 +96,8 @@ NEW_NEGATIVE_EVIDENCE=$((NEGATIVE_EVIDENCE - NEGATIVE_EVIDENCE_BEFORE))
 [ "$NEW_NEGATIVE_EVIDENCE" -ge 24 ] || fail "expected at least 24 fresh negative grouping rows for the six compared call-in pairs, got $NEW_NEGATIVE_EVIDENCE"
 echo "  ✓ 4 call-in stories were prepared and gated approved; this prep stored $NEW_NEGATIVE_EVIDENCE negative method rows ($NEGATIVE_EVIDENCE total)"
 req GET "$MOCKS_URL/__control"
-assert_jq '.gateCalls >= 4 and .gateImageCalls == .gateCalls and .gateImages >= .gateCalls' 'typed gate received each seeded story image as multimodal content'
-echo "  ✓ the gate received one stored PNG per prepared call-in story"
+assert_jq '.gateCalls >= 4 and .gateImageCalls == 0' 'the Jev gate received the story state without images'
+echo "  ✓ the Jev gate judged the prepared call-in stories text-only"
 
 echo "46. Live request fills a two-conversation block through the real writer/reviewer and voice clients"
 assert_status GET "$BASE_URL/channels/$CALL_CHAN_ID/live.m3u8" 200
@@ -157,7 +157,7 @@ assert_jq '.reviewerCalls >= 4 and .writerCalls >= 6' 'reviewer asked for a rewr
 assert_jq '.gateCalls >= 4' 'typed gate received the story material'
 assert_jq '.writerCalls >= 6 and .writerImageCalls == .writerCalls and .writerImages >= .writerCalls' 'every writer call received the picked story image bytes'
 assert_jq '.reviewerCalls >= 2 and .reviewerImageCalls == .reviewerCalls and .reviewerImages >= .reviewerCalls' 'every reviewer call received the picked story image bytes'
-echo "  ✓ gate, writer and reviewer each received stored image content on every call"
+echo "  ✓ writer and reviewer received stored image content; the gate stayed text-only"
 
 echo "47. Voice output is real audio in SeaweedFS and the recorded duration matches it"
 AUDIO_URL=$(psql_run -t -A -c "SELECT audio_url FROM segment WHERE id = '$TALK_ONE';")

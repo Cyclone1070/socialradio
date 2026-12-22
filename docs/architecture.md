@@ -94,12 +94,14 @@ construction is behind `LlmProvider` and `LlmProviderRegistry`
 (`src/infrastructure/llm/llm-provider.ts`). `DeepSeekLlmProvider`
 (`src/infrastructure/llm/deepseek-llm-provider.ts`) is the only built-in adapter;
 it owns the `@ai-sdk/deepseek` connection and the vision-model allowlist. The
-gate reaches this layer through `LlmGateDecisionClient`; writer and reviewer
-reach it through `AiSdkScriptModel` and the script-owned `ScriptModel` boundary.
+writer and reviewer reach this layer through `AiSdkScriptModel` and the
+script-owned `ScriptModel` boundary. The story gate is separate: it uses
+`JevGateDecisionClient` with Jev state/Noul decisions, not this LLM layer.
 
-`LLM_PROVIDER` selects a registered adapter. `GATE_LLM_PROVIDER`,
+`LLM_PROVIDER` selects a registered adapter for the writer and reviewer.
 `WRITER_LLM_PROVIDER` and `REVIEWER_LLM_PROVIDER` override it per role; otherwise
-`LLM_PROVIDER` is the fallback. Each role's `*_API_KEY`, `*_BASE_URL`, `*_MODEL`
+`LLM_PROVIDER` is the fallback. The gate uses `TYPESAFE_API_KEY` and optional
+`GATE_JEV_MODEL` / `GATE_JEV_BASE_URL`, not LLM_PROVIDER. Each role's `*_API_KEY`, `*_BASE_URL`, `*_MODEL`
 and `*_VISION_MODEL` follow the existing fallback to the matching `LLM_*`
 settings. `deepseek` is the default.
 

@@ -1,24 +1,23 @@
-import { z } from 'zod';
-import {
-  type GateDecisionClient,
-  type GateDecisionRequest,
+import type {
+  GateDecisionClient,
+  GateDecisionRequest,
 } from './gate-decision.client';
 
 describe('gate decision client contract', () => {
-  it('is generic in the response schema and value the story slice supplies', async () => {
-    const schema = z.strictObject({ answer: z.enum(['yes', 'no']) });
-    type Answer = z.infer<typeof schema>;
-    const client: GateDecisionClient = {
-      decide<T>(request: GateDecisionRequest<T>): Promise<T> {
-        return Promise.resolve(request.responseSchema.parse({ answer: 'yes' }));
+  it('uses a Jev-shaped state and good_seed Noul request', async () => {
+    const request: GateDecisionRequest = {
+      state: 'story state',
+      questions: {
+        good_seed: {
+          type: 'noul',
+          instructions: 'Is this a strong seed?',
+          criteria: { true: 'yes', false: 'no' },
+        },
       },
     };
-    const request: GateDecisionRequest<Answer> = {
-      systemPrompt: 'judge',
-      userPrompt: 'material',
-      responseSchema: schema,
+    const client: GateDecisionClient = {
+      decide: () => Promise.resolve(0.8),
     };
-
-    await expect(client.decide(request)).resolves.toEqual({ answer: 'yes' });
+    await expect(client.decide(request)).resolves.toBe(0.8);
   });
 });

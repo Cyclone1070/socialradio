@@ -1,12 +1,9 @@
 import { z } from 'zod';
 
-/** Initial calibration from the design; a calibration constant, not a setting. */
-export const STORY_GATE_PASS_SCORE = 60;
-
 export const QUALITY_VERDICTS = ['good', 'bad'] as const;
 export type QualityVerdict = (typeof QUALITY_VERDICTS)[number];
 
-/** The reasons a good gate answer may give. */
+/** Legacy reason-code vocabulary kept for old stored rows; the Jev gate does not emit these. */
 export const STORY_GATE_GOOD_REASON_CODES = [
   'clear_stakes',
   'clear_dilemma',
@@ -19,7 +16,7 @@ export const STORY_GATE_GOOD_REASON_CODES = [
   'safe_to_credit',
 ] as const;
 
-/** The reasons a bad gate answer may give. */
+/** Legacy reason-code vocabulary kept for old stored rows; the Jev gate does not emit these. */
 export const STORY_GATE_BAD_REASON_CODES = [
   'outrage_bait',
   'one_line_joke',
@@ -42,38 +39,14 @@ export type StoryGateBadReasonCode =
   (typeof STORY_GATE_BAD_REASON_CODES)[number];
 export type StoryGateReasonCode = (typeof STORY_GATE_REASON_CODES)[number];
 
-const scoreSchema = z.number().int().min(0).max(100);
-const reasonSchema = z.string().trim().min(1);
+export const STORY_GATE_PASS_PROBABILITY = 0.7;
 
-const goodDecisionSchema = z.strictObject({
-  verdict: z.literal('good'),
-  score: scoreSchema,
-  reason: reasonSchema,
-  reasonCodes: z.array(z.enum(STORY_GATE_GOOD_REASON_CODES)).min(1),
-});
+/** The gate answer is a single verdict; score, reasons and the old reason codes are gone. */
+export interface StoryGateDecision {
+  verdict: QualityVerdict;
+}
 
-const badDecisionSchema = z.strictObject({
-  verdict: z.literal('bad'),
-  score: scoreSchema,
-  reason: reasonSchema,
-  reasonCodes: z.array(z.enum(STORY_GATE_BAD_REASON_CODES)).min(1),
-});
-
-/**
- * One gate answer, discriminated by verdict. The shape and each verdict's
- * vocabulary are Zod's work; the score boundary is the cross-field check in
- * parseGateDecision, mirrored into the schema sent to the model.
- */
-const gateDecisionShapeSchema = z.discriminatedUnion('verdict', [
-  goodDecisionSchema,
-  badDecisionSchema,
-]);
-
-export type StoryGateDecision = z.infer<typeof gateDecisionShapeSchema>;
-export type GoodDecision = Extract<StoryGateDecision, { verdict: 'good' }>;
-export type BadDecision = Extract<StoryGateDecision, { verdict: 'bad' }>;
-
-/** One format failure for every invalid gate answer: shape, vocabulary or boundary. */
+/** One format failure for an invalid Noul answer. */
 export class StoryGateDecisionFormatError extends Error {
   constructor(message: string) {
     super('Invalid story gate decision: ' + message);
@@ -81,38 +54,18 @@ export class StoryGateDecisionFormatError extends Error {
   }
 }
 
-/** Parse the untrusted model answer once, then trust the returned decision. */
+const noulSchema = z.number().min(0).max(1);
+
+/**
+ * Turn Jev's Noul probability into the only gate output we need: yes or no.
+ * A Noul above the threshold is good; everything else is bad.
+ */
 export function parseGateDecision(value: unknown): StoryGateDecision {
-  const parsed = gateDecisionShapeSchema.safeParse(value);
+  const parsed = noulSchema.safeParse(value);
   if (!parsed.success) {
     throw new StoryGateDecisionFormatError(z.prettifyError(parsed.error));
   }
-  const decision = parsed.data;
-  if (
-    (decision.verdict === 'good') !==
-    decision.score >= STORY_GATE_PASS_SCORE
-  ) {
-    throw new StoryGateDecisionFormatError(
-      'score must be at least ' +
-        STORY_GATE_PASS_SCORE +
-        ' for a good verdict and below it for a bad verdict',
-    );
-  }
-  return decision;
+  return {
+    verdict: parsed.data >= STORY_GATE_PASS_PROBABILITY ? 'good' : 'bad',
+  };
 }
-
-/**
- * The schema handed to the gate client. It is the same decision shape plus
- * the cross-field parse, so an inconsistent answer becomes a format failure
- * that the client can retry once instead of trusting a partly valid answer.
- */
-export const storyGateDecisionSchema = gateDecisionShapeSchema.superRefine(
-  (decision, ctx) => {
-    try {
-      parseGateDecision(decision);
-    } catch (error) {
-      if (!(error instanceof StoryGateDecisionFormatError)) throw error;
-      ctx.addIssue({ code: 'custom', message: error.message });
-    }
-  },
-);

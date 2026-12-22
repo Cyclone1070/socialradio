@@ -30,7 +30,7 @@ services:
   browserless:
     image: node:24-alpine
     command: ["node", "-e", "setInterval(() => {}, 1 << 30)"]
-  # Tier 1 mock for the typed quality gate (GATE_LLM_*) and writer/reviewer
+  # Tier 1 mock for the Jev gate (/v1/systemone) and writer/reviewer
   # structured calls (WRITER_LLM_* / REVIEWER_LLM_*). The app's AI SDK, LlmService,
   # schema parsing and validation stay real; only the provider endpoint is mock.
   # It lives only on the public-unicast mock_public network so rss-mock can pass

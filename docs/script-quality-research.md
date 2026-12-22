@@ -29,7 +29,7 @@ No public A/B evidence says that separating standing instructions (the “system
 
 # 1. Full prompts
 
-These are the complete prompts used by the app. This example is generated from the synthetic blind-control story; no text is trimmed. Each model call has two text blocks: the instructions (system message) and the message for this job (user message). The response schema is sent separately and is not in these strings.
+These are the complete prompts used by the app. This example is generated from the synthetic blind-control story; no text is trimmed. Writer and reviewer calls each have two text blocks: the instructions (system message) and the message for that job (user message). The story-gate entries in 6–7 are a Jev request instead: one state and one Noul question. The structured-output schema for writer/reviewer is sent separately and is not in these strings.
 
 ## 1. Call-in outline
 
@@ -448,28 +448,12 @@ No prior reviews.
 Apply the same standard every round. Earlier reviews are context only; report every issue you find in the script before you.
 ```
 
-## 6. Call-in story gate
+## 6. Call-in story gate — Jev request
 
-### System instructions
-
-```text
-You are the Social Radio call-in story gate. Decide whether this story is a strong seed for a live call-in.
-
-Good means: an identifiable person with a real stake; a genuine dilemma or disagreement; vivid human detail; a question a host can ask and a caller can answer. An unexpected angle in the comment thread is a good sign. Bad means: outrage bait with no substance, a one-line joke, a duplicate, or a topic label with no human situation underneath.
-
-Judge only the complete supplied material for this one story. Never use outside facts, other stories, rejected items or model-written digests. Do not invent quotes or details.
-
-The material is a seed, not a finished script. The writer can add context, scenes and lines. Do not reject a story just because it has little material; judge whether there is something worth building.
-
-A highly upvoted post is not automatically good. A dry public-service item can be excellent if it is clear and consequential. Judge the seed, not its popularity.
-
-Choose the answer the rubric supports, using only the allowed answer words supplied with the response. Give a brief explanation grounded in the supplied material.
-```
-
-### User message
+### State
 
 ```text
-Judge the complete stored material for exactly one story using its kind rubric and return only the structured decision required by the response schema.
+Social Radio story-gate state. Judge only this state; do not use outside facts, other stories or rejected items.
 
 Kind: call_in
 Story title: Roommate rent split after a raise
@@ -529,28 +513,27 @@ She has never paid my share of rent. She paid for dinner on my birthday once. Th
     (none stored)
 ```
 
-## 7. News story gate
+### Question `good_seed`
 
-### System instructions
-
-```text
-You are the Social Radio news-roundup story gate. Decide whether this story is a strong seed for a single-voice news roundup.
-
-Good means: recent and consequential; a clear change a listener can state in one sentence; a named, credit-worthy publication; why it matters now. Bad means: rumour, an old event, unclear sourcing, a duplicate, or something too thin to build on.
-
-Judge only the complete supplied material for this one story. Never use outside facts, other stories, rejected items or model-written digests. Do not invent quotes or details.
-
-The material is a seed, not a finished script. The writer can add context, scenes and lines. Do not reject a story just because it has little material; judge whether there is something worth building.
-
-A highly upvoted post is not automatically good. A dry public-service item can be excellent if it is clear and consequential. Judge the seed, not its popularity.
-
-Choose the answer the rubric supports, using only the allowed answer words supplied with the response. Give a brief explanation grounded in the supplied material.
+```json
+{
+  "type": "noul",
+  "instructions": "Using only the supplied state, is this a strong seed for a Social Radio call-in? The writer can add context, scenes and lines, so judge whether there is something worth building, not whether the material is already a finished script.",
+  "criteria": {
+    "true": "An identifiable person with a real stake; a genuine dilemma or disagreement; vivid human detail; a question a host can ask and a caller can answer. An unexpected angle in the comments can count.",
+    "false": "Outrage bait with no substance; a one-line joke; a duplicate; no human situation worth exploring; or too little material to judge."
+  }
+}
 ```
 
-### User message
+This state and question are the whole request. Jev answers `answers.good_seed.noul` (0–1); code maps 0.70 or higher to good, otherwise bad. There is no score, written reason or reason-code list.
+
+## 7. News story gate — Jev request
+
+### State
 
 ```text
-Judge the complete stored material for exactly one story using its kind rubric and return only the structured decision required by the response schema.
+Social Radio story-gate state. Judge only this state; do not use outside facts, other stories or rejected items.
 
 Kind: news_roundup
 Story title: Harbor bridge closure
@@ -575,6 +558,22 @@ Complete article content with the late detail about extra ferry boats.
   Stored media:
     (none stored)
 ```
+
+### Question `good_seed`
+
+```json
+{
+  "type": "noul",
+  "instructions": "Using only the supplied state, is this a strong seed for a Social Radio news roundup?",
+  "criteria": {
+    "true": "Recent and consequential; a clear change a listener can state in one sentence; a named, credit-worthy publication; why it matters now.",
+    "false": "Rumour; an old event; unclear sourcing; a duplicate; or too thin to build on."
+  }
+}
+```
+
+This state and question are the whole request. Jev answers `answers.good_seed.noul` (0–1); code maps 0.70 or higher to good, otherwise bad. There is no score, written reason or reason-code list.
+
 
 # 2. What actually happens in the transcripts
 

@@ -135,11 +135,11 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-21): 128 suites / 1,257 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-21): 128 suites / 1,244 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
-  reuse and negative persistence, stored image extraction/loading, writer/reviewer
-  and gate image-message transport through the configured `LlmProvider` adapter for all three,
+  reuse and negative persistence, stored image extraction/loading and writer/reviewer image-message
+  transport through the configured `LlmProvider` adapter,
   story picker holds, RSS fetch claims, watchdog
   filler, pipeline sweeps and the seed race.
 - **Tier 1 Docker is migrated to the current contracts (re-verified 2026-12-20).** The nine black-box
@@ -150,9 +150,8 @@ doubles the rate the pacer exists to hold down.
   current grouping version, reuses positive winners or complete four-method
   negatives, and writes fresh positive/negative outcomes; old or partial rows
   recompute, so bump `GROUPING_CONSTANTS.version` when matchers change. Tier 1
-  seeds a stored PNG and asserts gate/writer/reviewer requests carry image parts;
-  `GATE_LLM_IMAGE_INPUT=true` and the explicit allowlisted `GATE_LLM_VISION_MODEL`
-  cover the gate; the writer and reviewer each require an explicit role vision
+  seeds a stored PNG and asserts writer/reviewer requests carry image parts; the
+  gate is text-only. The writer and reviewer each require an explicit role vision
   model (`WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL`). Acceptance is against deterministic mocks only:
   voice replays a fixed test recording, not the live engine. Exact,
   perceptual-hash, local OCR text and local-feature
@@ -198,22 +197,8 @@ doubles the rate the pacer exists to hold down.
   `storyGateRetryDelaySeconds(attempts)` (60s doubling to a 15-minute cap); other
   preparation failures set a 60s retry (`STORY_PREP_RETRY_BASE_SECONDS`). A
   successful preparation clears the mark.
-- **Model configuration:** `LLM_PROVIDER` selects a registered `LlmProvider`
-  adapter (default `deepseek`); `GATE_LLM_PROVIDER`, `WRITER_LLM_PROVIDER` and
-  `REVIEWER_LLM_PROVIDER` override it per role. The gate reads
-  `GATE_LLM_API_KEY`, `GATE_LLM_BASE_URL` and `GATE_LLM_MODEL`, falling back per
-  setting to `LLM_*`; missing values fail the call, not a silent default. The
-  writer and reviewer read `WRITER_LLM_*` and `REVIEWER_LLM_*`, also falling back
-  per setting to `LLM_*`; a missing role model fails the call. The adapter
-  contract and adding another provider are described in
-  [docs/architecture.md](../architecture.md#model-provider-boundary). The model call
-  timeout is 30s to first chunk, 15s between chunks and 5 minutes total
-  (`LlmService.generateStructured`). A gate format failure retries once with the
-  rejected answer; a provider/format outage increments `gate_attempts`, leaves
-  the story open and sets the channel retry mark. Image input for a writer or
-  reviewer requires an explicit role vision model on that adapter's allowlist. Each slot script
-  attempt is capped at 3 review rounds, 250,000 tokens and 10 minutes, with 2
-  hard-validation attempts (see [docs/script-format.md](../script-format.md)).
+- **Model configuration:** the story gate is TypeSafe Jev. It needs `TYPESAFE_API_KEY`; optional `GATE_JEV_MODEL` (default `jev-1.16.0`) and `GATE_JEV_BASE_URL` (default `https://api.typesafe.ai`) select the pinned model and endpoint. `JevGateDecisionClient` posts one state and one Noul question to `/v1/systemone`; missing values fail the call. The Noul is thresholded at 0.7 and its result is only a good/bad verdict. The request times out after 30 seconds. A provider or malformed-answer failure increments `gate_attempts`, leaves the story open and sets the channel retry mark.
+  `LLM_PROVIDER` selects a registered `LlmProvider` for the writer and reviewer (default `deepseek`); `WRITER_LLM_PROVIDER` and `REVIEWER_LLM_PROVIDER` can override it per role. Their `*_API_KEY`, `*_BASE_URL` and `*_MODEL` settings fall back per setting to `LLM_*`; a missing role model fails the call. The adapter contract is in [docs/architecture.md](../architecture.md#model-provider-boundary). The model call timeout is 30s to first chunk, 15s between chunks and 5 minutes total (`LlmService.generateStructured`). Image input for a writer or reviewer requires an explicit role vision model on that adapter's allowlist. Each slot script attempt is capped at 3 review rounds, 250,000 tokens and 10 minutes, with 2 hard-validation attempts (see [docs/script-format.md](../script-format.md)).
 - **Media and link fetch:** image downloads and link snapshots use the same
   safe-fetch envelope. Defaults are **15000 ms**, **2,000,000** decompressed bytes
   and **3** manual redirects, settable through `MEDIA_FETCH_TIMEOUT_MS`,

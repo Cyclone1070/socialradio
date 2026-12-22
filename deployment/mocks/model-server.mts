@@ -814,6 +814,29 @@ createServer((req, res) => {
     }
   }
 
+  if (req.method === 'POST' && path === '/v1/systemone') {
+    return readBody(req).then((raw: any) => {
+      gateCalls += 1;
+      const mode = activeGateMode();
+      if (mode === 'error') {
+        return json(res, 500, {
+          error: { message: 'gate mock provider failure' },
+        });
+      }
+      if (mode === 'invalid') {
+        return json(res, 200, {
+          answers: { good_seed: { type: 'noul', noul: 'not-a-number' } },
+        });
+      }
+      const noul = mode === 'bad' ? 0.08 : 0.92;
+      return json(res, 200, {
+        model: typeof raw.model === 'string' ? raw.model : 'jev-mock',
+        answers: { good_seed: { type: 'noul', noul } },
+        usage: { input_tokens: 1, output_tokens: 1 },
+      });
+    });
+  }
+
   if (
     req.method !== 'POST' ||
     (path !== '/chat/completions' && path !== '/v1/chat/completions')

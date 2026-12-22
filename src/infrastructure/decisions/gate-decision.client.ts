@@ -1,25 +1,22 @@
-import type { ZodType } from 'zod';
-import type { ModelImageInput } from '../llm/model-image-input';
-
 export const GATE_DECISION_CLIENT = Symbol('GATE_DECISION_CLIENT');
 
+/** A Jev Noul question: a yes/no judgement with descriptive criteria. */
+export interface GateNoulQuestion {
+  type: 'noul';
+  instructions: string;
+  criteria: { true: string; false: string };
+}
+
 /**
- * A gate request carrying the response schema the story slice owns. The client
- * is generic in the answer that schema produces; the adapter defines no
- * response type or schema of its own.
+ * Jev-shaped gate request: one state to evaluate and one Noul question.
+ * The adapter returns the probability that the answer is yes.
  */
-export interface GateDecisionRequest<TDecision> {
-  systemPrompt: string;
-  userPrompt: string;
-  /** Stored raster paths available to the material (metadata only). */
-  imagePaths?: readonly string[];
-  /** Loaded image bytes; only the adapter decides whether to send them. */
-  images?: readonly ModelImageInput[];
-  responseSchema: ZodType<TDecision>;
+export interface GateDecisionRequest {
+  state: string;
+  questions: { good_seed: GateNoulQuestion };
 }
 
 export interface GateDecisionClient {
-  decide<TDecision>(
-    request: GateDecisionRequest<TDecision>,
-  ): Promise<TDecision>;
+  /** Returns Jev's Noul probability (0..1) for the good_seed question. */
+  decide(request: GateDecisionRequest): Promise<number>;
 }

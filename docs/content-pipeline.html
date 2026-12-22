@@ -275,7 +275,7 @@ h1 em{font-style:italic;color:var(--accent)}
                 <span class="node-copy">
                   <span class="node-kicker">Ready stories</span>
                   <span class="node-title">Approved stories</span>
-                  <span class="node-sub">Passed the check, with a score and reason, waiting for a slot.</span>
+                  <span class="node-sub">Passed the check, waiting for a slot.</span>
                 </span>
                 <span class="node-plus" aria-hidden="true"></span>
               </button>
@@ -481,29 +481,29 @@ h1 em{font-style:italic;color:var(--accent)}
 <template id="detail-gate">
   <p class="detail-kicker kicker--ai">AI step · decision model, once per story version</p>
   <h2>Judge each ready story</h2>
-  <p class="detail-lede">When a story has enough material to stand on its own, the configured decision model judges it once for the current material version: is this good enough for the kind of slot it belongs to? The typed answer is saved, so filling a slot never calls AI to re-judge it.</p>
+  <p class="detail-lede">When a story has enough material to stand on its own, TypeSafe Jev — a System One decision model — judges it once for the current material version: is this good enough for the kind of slot it belongs to? The boolean verdict is saved, so filling a slot never calls AI to re-judge it.</p>
   <h3>How it works</h3>
   <ul class="how-list">
     <li>Quick, deterministic checks come first: a usable link, fresh enough, substantial enough and the right item kinds. Only stories that pass reach the decision model.</li>
-    <li>The gate receives the full stored post or article text, every collected comment and stored images when it is explicitly configured with a vision model allowed by its provider adapter — never an excerpt, a top-comments subset or an AI-written digest. It returns a typed good/bad verdict, score, the verdict’s reason codes and a short reason. There is no reporter suitability field.</li>
-    <li>One answer is stored per material version. A story that grows is judged again only when it changes meaningfully or its answer is missing. A failed story is set aside with its reason; a provider or format outage backs off and retries without guessing.</li>
+    <li>The gate receives the full stored post or article text and every collected comment — never an excerpt, a top-comments subset or an AI-written digest. It sends them to Jev as one state and asks one yes/no question (a Noul) with instructions and true/false criteria. Jev returns one probability; code turns that into a good/bad verdict at a 0.7 threshold. There is no score, written reason or reason-code list, and the gate does not send images. There is no reporter suitability field.</li>
+    <li>One answer is stored per material version. A story that grows is judged again only when it changes meaningfully or its answer is missing. A failed story is set aside; a provider or malformed-answer outage backs off and retries without guessing.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
     <div class="slot-note"><span class="slot-pill callin">Call-in</span><p><strong>Good if:</strong> real people have something at stake, there is a clear dilemma or disagreement, the thread has concrete details, and a caller could carry the story. Not outrage bait or a one-line joke.</p></div>
     <div class="slot-note"><span class="slot-pill news">News roundup</span><p><strong>Good if:</strong> it is recent, important, clear, from a named publication, and we can clearly say where it came from. Not a rumour, not an old event, not something we have already covered.</p></div>
   </div>
-  <p class="leaves"><strong>What it hands on:</strong> a story that passed, with its score and reason, into the pool — or a clear reason to set it aside.</p>
+  <p class="leaves"><strong>What it hands on:</strong> a story that passed, into the pool — or a verdict to set it aside.</p>
 </template>
 
 <template id="detail-pool">
-  <p class="detail-kicker kicker--pool">Ready stories · checked and scored</p>
+  <p class="detail-kicker kicker--pool">Ready stories · checked and approved</p>
   <h2>Approved stories</h2>
-  <p class="detail-lede">Every story that passes the quality check waits here with its score and reason attached. This is the pool the picking step chooses from. Nothing here is judged again.</p>
+  <p class="detail-lede">Every story that passes the quality check waits here with its pass verdict attached. This is the pool the picking step chooses from. Nothing here is judged again.</p>
   <h3>How it works</h3>
   <ul class="how-list">
     <li>There is one pool. A story remembers which sources it came from and how old it is, so it can be offered to any slot whose list includes one of those sources: Reddit stories to call-ins, RSS stories to news roundups. There is only one copy of the story: once a slot picks it, it is held there, and once it goes out, it is marked used for the whole show.</li>
-    <li>Alongside each story are its score, the short reason it passed, the items inside it, and when it last changed. The picking step can see all of this and make simple choices without AI.</li>
+    <li>Alongside each story are its pass verdict, the items inside it, and when it last changed. The picking step can see all of this and make simple choices without AI.</li>
     <li>Stories that have already gone out leave the pool. If a new story forms around something we have already covered, it is compared with the record of what has already gone out and held back if it is the same story.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
@@ -538,7 +538,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <ul class="how-list">
     <li>It only considers stories that fit the slot: they must come from the sources chosen for that slot, be recent enough, and have not already gone out, been held for another slot, or been used too recently.</li>
     <li><strong>Call-in:</strong> it takes one story. Higher-scoring and fresher stories are more likely to be chosen, with some randomness so the show stays varied — or simply random when several good options are available. It also tries not to repeat the same source or theme in consecutive slots.</li>
-    <li><strong>News roundup:</strong> it takes the fresh RSS stories it needs for this roundup: one is enough, a few make it fuller. Reporter selection is deferred to v2. Stories are ordered by simple rules: how recent they are, how well they scored, and how well they mix when several feeds are configured.</li>
+    <li><strong>News roundup:</strong> it takes the fresh RSS stories it needs for this roundup: one is enough, a few make it fuller. Reporter selection is deferred to v2. Stories are ordered by simple rules: how recent they are and how well they mix when several feeds are configured.</li>
     <li>The chosen stories are held for this slot and marked as in use, so no other slot can pick them. No AI is called. If the script is later rejected, the next attempt can choose again without judging the stories a second time.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
@@ -594,7 +594,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <ul class="how-list">
     <li>The audio, script and a note of where the material came from are passed to the station’s playback queue. It plays the segment in its turn and keeps the existing breaks, music and announcements around it.</li>
     <li>Once it has gone out, the stories inside it are marked as used for the whole show and their material is held back for a 72-hour cooldown. That record is how later posts about the same story are recognised and held back.</li>
-    <li>The reason it was chosen stays with it — which stories, which slot it filled, what score — so a bad segment can be traced later without asking AI again.</li>
+    <li>The record of the choice stays with it — which stories, which slot it filled — so a bad segment can be traced later without asking AI again.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
