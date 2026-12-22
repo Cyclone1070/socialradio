@@ -631,6 +631,11 @@ describe('StoryGateService', () => {
     expect(result.approved).toBe(1);
     expect(gateClient.decide).toHaveBeenCalledTimes(1);
     expect(lastUpdate().data.gatePromptVersion).toBe(STORY_GATE_PROMPT_VERSION);
+    expect(lastUpdate().criteria).toEqual({
+      id: 'story-1',
+      status: 'approved',
+      materialVersion: 2,
+    });
   });
 
   it('does not re-gate an approved story whose material and gate prompt versions are current', async () => {

@@ -245,8 +245,7 @@ from `answers.good_seed.noul`.
 
 `parseGateDecision` turns that probability into the only gate outcome we need:
 `good` at or above 0.7, otherwise `bad`. There is no score, written reason or
-reason-code list; older stored reason-code columns remain nullable history and
-new gate writes set score/reason to null. The gate does not send images.
+reason-code list. Those fields no longer exist in the schema. The gate does not send images; it is text-only.
 
 Configuration is `TYPESAFE_API_KEY` plus optional `GATE_JEV_MODEL` (default
 `jev-1.16.0`) and `GATE_JEV_BASE_URL` (default `https://api.typesafe.ai`).

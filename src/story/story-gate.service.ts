@@ -36,8 +36,9 @@ export interface StoryGateOutageOptions {
 }
 
 /**
- * A gate-provider or structured-output failure. The story stays open, its
- * gate_attempts was incremented conditionally and the sweep stopped; the
+ * A gate-provider or structured-output failure. The story keeps its loaded
+ * status (open or approved), its gate_attempts was incremented conditionally
+ * and the sweep stopped; the
  * caller uses retryAfterSeconds for the channel's retry_after mark.
  */
 export class StoryGateOutageError extends Error {
@@ -58,7 +59,7 @@ export class StoryGateOutageError extends Error {
 }
 
 export interface StoryGateSweepResult {
-  /** Due open stories loaded for the channel before processing. */
+  /** Due open or approved stories loaded for the channel before processing. */
   due: number;
   /** Conditional gate writes stored as approved (verdict good). */
   approved: number;
