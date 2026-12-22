@@ -568,20 +568,32 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(news.questions.good_seed.type).toBe('noul');
       expect(callIn.questions.good_seed.type).toBe('noul');
       expect(news.questions.good_seed).not.toBe(callIn.questions.good_seed);
-      expect(callIn.questions.good_seed.criteria.true).toContain('real stake');
-      expect(callIn.questions.good_seed.criteria.false).toMatch(
-        /outrage bait/i,
+      expect(callIn.questions.good_seed.criteria.true).toContain(
+        'compelling call-in',
+      );
+      expect(callIn.questions.good_seed.criteria.false).toContain(
+        'no plausible way',
       );
       expect(news.questions.good_seed.criteria.true).toContain(
-        'credit-worthy publication',
+        'compelling news roundup',
       );
-      expect(news.questions.good_seed.criteria.false).toMatch(/rumour/i);
+      expect(news.questions.good_seed.criteria.false).toContain(
+        'no plausible way',
+      );
+      for (const prompt of [news, callIn]) {
+        expect(prompt.questions.good_seed.criteria.true).toContain(
+          'with expansion',
+        );
+        expect(prompt.questions.good_seed.criteria.false).toContain(
+          'even with expansion',
+        );
+      }
       for (const prompt of [news, callIn]) {
         expect(prompt.questions.good_seed.instructions).toContain(
-          'strong seed',
+          'good enough seed',
         );
         expect(prompt.questions.good_seed.instructions).toContain(
-          'writer can add',
+          'writer adding',
         );
         expect(prompt.questions.good_seed.criteria.true.length).toBeGreaterThan(
           0,

@@ -47,26 +47,22 @@ function formatNullableNumber(value: number | null | undefined): string {
 }
 
 export function storyGateQuestionFor(kind: StoryKind): GateNoulQuestion {
-  if (kind === 'call_in') {
-    return {
-      type: 'noul',
-      instructions:
-        'Does this material offer a strong seed for a Social Radio call-in? The writer can add context, scenes and lines, so judge the potential to make a compelling call-in, not whether the material is already a finished script.',
-      criteria: {
-        true: 'A recognisable person or situation with real stakes, a genuine dilemma or disagreement, vivid human detail, or a question a host can ask and a caller can answer. The seed may be brief; what matters is whether the writer can build a compelling, coherent call-in from it. An unexpected angle in the comments can count.',
-        false:
-          'No real story to build: only outrage bait without substance, a one-line joke, a vague complaint, or a topic label with no human situation. There is no plausible way to turn it into a quality segment, even with expansion.',
-      },
-    };
-  }
+  const label = kind === 'call_in' ? 'call-in' : 'news roundup';
   return {
     type: 'noul',
     instructions:
-      'Does this material offer a strong seed for a Social Radio news roundup? The writer can add context and detail, so judge the potential to make a compelling item, not whether the material is already finished.',
+      'Does this material offer a good enough seed for a Social Radio ' +
+      label +
+      '? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.',
     criteria: {
-      true: 'A current, consequential story with a clear change and a real public stake, concrete detail and room to build. A named, credit-worthy publication can support it, but the underlying story matters most. The seed may be brief if there is clear potential to expand.',
+      true:
+        'Yes. There is a promising idea, person, situation or story here that a writer could build a compelling ' +
+        label +
+        ' from, with expansion.',
       false:
-        'No real story to build: a rumour, an old event, an unclear or empty item with no clear change or stake, or a subject with no plausible way to make a quality item, even with expansion.',
+        'No. There is no plausible way to build a compelling ' +
+        label +
+        ' from this material, even with expansion.',
     },
   };
 }
