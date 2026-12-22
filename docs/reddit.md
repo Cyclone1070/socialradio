@@ -1,7 +1,7 @@
 # Reddit ingestion
 
 The fetcher is a root-level sidecar. Its detailed, code-adjacent documentation is
-[https://github.com/Cyclone1070/socialradio/blob/main/reddit-fetcher/README.md](https://github.com/Cyclone1070/socialradio/blob/main/reddit-fetcher/README.md); this page records the
+[../reddit-fetcher/README.md](../reddit-fetcher/README.md); this page records the
 contract and the decisions that matter to the app.
 
 Last verified: **2026-12-18**.

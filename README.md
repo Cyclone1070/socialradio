@@ -35,7 +35,7 @@ requests, and the audio is static files served from object storage.
 | `voice-service/` | Sidecar: TTS engine, voice casting, concatenation, measured duration |
 | `tts/` | Locked TTS assets: base voices, runners, quality gates, approved audition |
 | `deployment/` | Docker compose, the Tier 1 mocks, the test suites |
-| `docs/` | VitePress docs site (`npm run docs:dev`); `docs/README.md` is the reference map: architecture, content pipeline, script format, Reddit, TTS, operations |
+| `docs/` | Main docs at `docs/index.html`; `docs/README.md` is the reference map: architecture, content pipeline, script format, Reddit, TTS, operations |
 
 ## Running it
 

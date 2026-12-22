@@ -4,7 +4,7 @@ What SocialRadio needs and does not have yet. Last verified against the code:
 **2026-12-21**.
 
 This is the one place a "not built yet" belongs. Completed implementation logs
-live in [../archive/README.md](../archive/README.md); current architecture is
+live in [../archive/](../archive/); current architecture is
 [../architecture.md](../architecture.md); scaling is [scaling.md](scaling.md);
 the content pipeline's built scope and validation gaps are in
 [../content-pipeline-low-level-design.md](../content-pipeline-low-level-design.md).

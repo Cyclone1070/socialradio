@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SocialRadio Docs</title>
+<style>
+:root{
+  --bg:#0d0c0a; --panel:#171410; --panel-2:#1d1915; --line:#2e2820; --line-2:#3c3328;
+  --ink:#f4ebdd; --ink-2:#d8cbb9; --muted:#a99a86; --dim:#80715f;
+  --accent:#ffb38f;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{font-size:16px;color-scheme:dark;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit}
+.ambient{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(1100px 700px at 86% -15%,rgba(255,139,82,.15),transparent 62%),radial-gradient(900px 650px at -15% 34%,rgba(25,113,194,.13),transparent 58%),radial-gradient(760px 520px at 52% 112%,rgba(8,127,91,.08),transparent 65%)}
+.ambient::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(244,235,221,.14) 1px,transparent 1px);background-size:30px 30px;opacity:.22;-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.85),transparent 72%);mask-image:linear-gradient(to bottom,rgba(0,0,0,.85),transparent 72%)}
+.page{position:relative;z-index:1;max-width:1420px;margin:0 auto;padding:24px 28px 52px}
+.topnav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:15px;font-weight:650;letter-spacing:.005em;color:var(--ink)}
+.brand-mark{width:25px;height:25px;border-radius:8px;border:1px solid rgba(255,179,143,.5);background:rgba(255,179,143,.12);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.brand-mark::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(255,179,143,.16)}
+.brand-sep{color:var(--dim);font-weight:400}
+.navlinks{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.navlinks a{text-decoration:none;color:var(--muted);font-size:14px;line-height:1;padding:9px 13px;border-radius:999px;border:1px solid transparent;transition:color .15s,background .15s,border-color .15s}
+.navlinks a:hover{color:var(--ink);background:rgba(255,255,255,.04)}
+.navlinks a[aria-current="page"]{color:var(--ink);border-color:var(--line-2);background:rgba(34,28,22,.65)}
+.hero{padding:52px 2px 0}
+.eyebrow{font:600 12px/1.4 var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(48px,7vw,86px);line-height:.93;letter-spacing:-.028em;margin:18px 0 20px;max-width:920px}
+h1 em{font-style:italic;color:var(--accent)}
+.lede{font-size:1.0625rem;line-height:1.6;color:var(--ink-2);max-width:760px;margin:0}
+.section-label{font:600 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.feature{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:30px;align-items:stretch;margin-top:44px;padding:28px;background:linear-gradient(180deg,rgba(25,21,17,.95),rgba(16,14,11,.97));border:1px solid var(--line);border-radius:22px;text-decoration:none;box-shadow:0 24px 60px rgba(0,0,0,.28);transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease}
+.feature:hover{border-color:rgba(255,179,143,.55);transform:translateY(-2px);box-shadow:0 28px 66px rgba(0,0,0,.36)}
+.feature:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.feature-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0}
+.feature-kicker{font:700 12px/1.3 var(--mono);letter-spacing:.11em;text-transform:uppercase;color:#ffad7d;margin:0 0 12px}
+.feature h2{font-family:var(--serif);font-weight:500;font-size:clamp(36px,4.5vw,54px);line-height:1;letter-spacing:-.022em;margin:0 0 12px}
+.feature p{font-size:1rem;line-height:1.62;color:var(--ink-2);margin:0;max-width:570px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:19px 0 22px}
+.tag{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:999px;padding:7px 11px;font:500 12px/1 var(--mono);letter-spacing:.03em;color:var(--ink-2);background:rgba(22,19,15,.55)}
+.cta{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,179,143,.45);background:rgba(255,179,143,.12);color:#ffd2bc;border-radius:999px;padding:11px 16px;font-size:14px;font-weight:600;line-height:1}
+.feature:hover .cta{background:rgba(255,179,143,.2);border-color:rgba(255,179,143,.7)}
+.preview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:100%;padding:24px 16px;background-image:radial-gradient(rgba(244,235,221,.08) 1px,transparent 1px);background-size:22px 22px;border:1px solid rgba(46,40,32,.8);border-radius:16px}
+.pv-node{display:block;width:min(230px,100%);border:1.5px solid var(--pv-border);border-radius:11px;background:var(--pv-bg);color:var(--pv-ink);padding:9px 13px;font-size:15px;font-weight:650;line-height:1.3;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 6px 16px rgba(0,0,0,.26)}
+.pv-setup{--pv-bg:#1b3347;--pv-border:#4f8fc4;--pv-ink:#e6f3ff}
+.pv-auto{--pv-bg:#2a2e31;--pv-border:#7a858d;--pv-ink:#eef3f6}
+.pv-ai{--pv-bg:#4b2d17;--pv-border:#de8650;--pv-ink:#ffeadb}
+.pv-pool{--pv-bg:#173b30;--pv-border:#429b82;--pv-ink:#e1faf3}
+.pv-arrow{width:1.5px;height:22px;background:#6b5a49;position:relative;flex:0 0 auto}
+.pv-arrow::after{content:"";position:absolute;left:50%;bottom:-1px;width:6px;height:6px;border-right:1.5px solid #6b5a49;border-bottom:1.5px solid #6b5a49;transform:translateX(-50%) rotate(45deg)}
+.shelf{margin-top:58px}
+.shelf-head{max-width:780px;margin-bottom:20px}
+.shelf-head h2{font-family:var(--serif);font-weight:500;font-size:clamp(32px,4vw,44px);line-height:1.04;letter-spacing:-.02em;margin:7px 0 10px}
+.shelf-head p{font-size:1rem;line-height:1.6;color:var(--ink-2);margin:0}
+.ref-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ref-card{display:flex;flex-direction:column;gap:6px;padding:18px 19px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(25,21,17,.82),rgba(17,15,12,.88));text-decoration:none;transition:border-color .18s,transform .18s,background .18s}
+.ref-card:hover{border-color:rgba(255,179,143,.45);transform:translateY(-2px);background:rgba(25,21,17,.95)}
+.ref-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ref-kicker{font:600 11.5px/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ref-card h3{font-family:var(--serif);font-weight:500;font-size:25px;line-height:1.05;letter-spacing:-.012em;margin:0}
+.ref-card p{font-size:1rem;line-height:1.56;color:var(--muted);margin:0}
+.ref-card .ref-arrow{margin-top:8px;font-size:14px;color:var(--ink-2)}
+.shelf-more{margin-top:16px;font-size:14px;color:var(--muted)}
+.shelf-more a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--line-2)}
+.shelf-more a:hover{color:var(--accent);border-color:var(--accent)}
+.footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px 18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.footer a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--line-2)}
+.footer a:hover{color:var(--accent);border-color:var(--accent)}
+@media (max-width:1040px){
+  .feature{grid-template-columns:1fr;padding:24px}
+  .preview{min-height:0;padding:22px 16px}
+  .ref-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:760px){
+  .page{padding:18px 16px 40px}
+  .hero{padding-top:36px}
+  h1{font-size:clamp(42px,13vw,62px)}
+  .lede{font-size:1rem}
+  .feature{padding:20px 18px;gap:22px}
+  .feature h2{font-size:36px}
+  .ref-grid{grid-template-columns:1fr}
+  .shelf{margin-top:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<div class="page">
+  <nav class="topnav" aria-label="Documentation">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>SocialRadio <span class="brand-sep">/</span> Docs</a>
+    <div class="navlinks">
+      <a href="index.html" aria-current="page">Home</a>
+      <a href="content-pipeline-decisions.md">Decisions</a>
+      <a href="content-pipeline.html">Content pipeline</a>
+      <a href="prompts.html">Prompts</a>
+    </div>
+  </nav>
+  <header class="hero">
+    <span class="eyebrow">SocialRadio · Documentation</span>
+    <h1>How the station <em>works.</em></h1>
+    <p class="lede">Design notes and operating docs for SocialRadio. Start with the locked content-pipeline decisions, then open the interactive guide to see how a story goes from raw material to a finished segment.</p>
+  </header>
+  <main>
+    <a class="feature" href="content-pipeline.html">
+      <span class="feature-copy">
+        <span class="feature-kicker">Interactive guide · implemented</span>
+        <h2>Content pipeline</h2>
+        <p>Slots are generated on demand: the next slot on the line-up is filled only when the show needs more content. Every slot follows the same path: gather raw material, group exact repeats and near-copies into stories without an embedding stage or LLM judge, check each story once, choose what fits, then write, review and voice it. The code implements slices 0–3; the low-level design records what is still validation work. Click any step to read the full explanation in place.</p>
+        <span class="tag-row">
+          <span class="tag">Call-in</span>
+          <span class="tag">News roundup</span>
+          <span class="tag">Field reporter (v2 only — removed from MVP code)</span>
+        </span>
+        <span class="cta">Open the pipeline →</span>
+      </span>
+      <span class="preview" aria-hidden="true">
+        <span class="pv-node pv-setup">Choose sources</span>
+        <span class="pv-arrow"></span>
+        <span class="pv-node pv-auto">Group into stories</span>
+        <span class="pv-arrow"></span>
+        <span class="pv-node pv-ai">Judge once — decision model</span>
+        <span class="pv-arrow"></span>
+        <span class="pv-node pv-pool">Approved stories</span>
+        <span class="pv-arrow"></span>
+        <span class="pv-node pv-ai">Write + review — AI</span>
+        <span class="pv-arrow"></span>
+        <span class="pv-node pv-auto">Make the audio</span>
+      </span>
+    </a>
+    <section class="shelf" aria-labelledby="shelf-title">
+      <div class="shelf-head">
+        <span class="section-label">Reference shelf</span>
+        <h2 id="shelf-title">The working docs.</h2>
+        <p>The markdown docs go deeper into what was decided, what is implemented and what is unfinished: the pipeline decisions, the low-level design and validation gaps, the app’s layout, the script rules and how the voice system is run.</p>
+      </div>
+      <div class="ref-grid">
+        <a class="ref-card" href="content-pipeline-decisions.md">
+          <span class="ref-kicker">Agreed</span>
+          <h3>Pipeline decisions</h3>
+          <p>What is locked for grouping, media, the quality gate, the writer–reviewer loop and what stays out of v1, plus the deferred grouping research notes.</p>
+          <span class="ref-arrow">Open content-pipeline-decisions.md →</span>
+        </a>
+        <a class="ref-card" href="content-pipeline-low-level-design.md">
+          <span class="ref-kicker">Low-level design</span>
+          <h3>Pipeline low-level design</h3>
+          <p>The slices, schema, adapters, APIs, tests, and current implementation and validation status.</p>
+          <span class="ref-arrow">Open content-pipeline-low-level-design.md →</span>
+        </a>
+        <a class="ref-card" href="README.md">
+          <span class="ref-kicker">Map</span>
+          <h3>Docs map</h3>
+          <p>What lives where, the current decisions, verification status, known gaps, and which page to read for a given task.</p>
+          <span class="ref-arrow">Open docs/README.md →</span>
+        </a>
+        <a class="ref-card" href="architecture.md">
+          <span class="ref-kicker">Build</span>
+          <h3>How the app is built</h3>
+          <p>The main service, sidecars, scrape and pipeline workers, and how they fit together.</p>
+          <span class="ref-arrow">Open architecture.md →</span>
+        </a>
+        <a class="ref-card" href="prompts.html">
+          <span class="ref-kicker">Prompts</span>
+          <h3>Prompt system</h3>
+          <p>The complete current writer, reviewer and Jev story-gate prompts, their versions, and how a script moves through them.</p>
+          <span class="ref-arrow">Open prompts.html →</span>
+        </a>
+        <a class="ref-card" href="script-format.md">
+          <span class="ref-kicker">Script</span>
+          <h3>Script rules</h3>
+          <p>The writer/reviewer loop: cast by slot kind, full picked-story material, validation, word budget and reviewer limits.</p>
+          <span class="ref-arrow">Open script-format.md →</span>
+        </a>
+        <a class="ref-card" href="reddit.md">
+          <span class="ref-kicker">Collection</span>
+          <h3>Collecting from Reddit</h3>
+          <p>How posts, comments, media and link snapshots are gathered from Reddit today.</p>
+          <span class="ref-arrow">Open reddit.md →</span>
+        </a>
+        <a class="ref-card" href="tts/README.md">
+          <span class="ref-kicker">Voice</span>
+          <h3>Speech and voices</h3>
+          <p>Which voices are used, how callers get their own, and how quality is checked. Reporter voices are a v2 idea only; removed from the MVP code.</p>
+          <span class="ref-arrow">Open tts/README.md →</span>
+        </a>
+        <a class="ref-card" href="operations/roadmap.md">
+          <span class="ref-kicker">Plan</span>
+          <h3>What’s next</h3>
+          <p>The remaining work across the app, the content flow and the voice system.</p>
+          <span class="ref-arrow">Open roadmap.md →</span>
+        </a>
+      </div>
+      <p class="shelf-more">Looking for anything else? <a href="README.md">Start from the docs map</a>.</p>
+    </section>
+  </main>
+  <footer class="footer">
+    <span>SocialRadio Docs</span>
+    <span><a href="README.md">Markdown reference map</a> · <a href="prompts.html">Prompt system</a> · 18 Dec 2026</span>
+  </footer>
+</div>
+</body>
+</html>

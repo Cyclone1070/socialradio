@@ -174,7 +174,7 @@ h1 em{font-style:italic;color:var(--accent)}
     <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>SocialRadio <span class="brand-sep">/</span> Docs</a>
     <div class="navlinks">
       <a href="index.html">Home</a>
-      <a href="content-pipeline-decisions.html">Decisions</a>
+      <a href="content-pipeline-decisions.md">Decisions</a>
       <a href="content-pipeline.html" aria-current="page">Content pipeline</a>
       <a href="prompts.html">Prompts</a>
     </div>
@@ -403,7 +403,7 @@ h1 em{font-style:italic;color:var(--accent)}
   </main>
   <footer class="footer">
     <span>SocialRadio Docs · Content pipeline</span>
-<span><a href="index.html">← All docs</a> · <a href="content-pipeline-decisions.html">Locked decisions</a> · <a href="content-pipeline-low-level-design.html">Low-level design</a> · <a href="prompts.html">Prompt system</a> · Implemented in code (slices 0–3) · 22 Dec 2026 · all image matching stages implemented · TTS boundary implemented + batch64, listening pending · Tier 1 green</span>
+<span><a href="index.html">← All docs</a> · <a href="content-pipeline-decisions.md">Locked decisions</a> · <a href="content-pipeline-low-level-design.md">Low-level design</a> · <a href="prompts.html">Prompt system</a> · Implemented in code (slices 0–3) · 22 Dec 2026 · all image matching stages implemented · TTS boundary implemented + batch64, listening pending · Tier 1 green</span>
   </footer>
 </div>
 <template id="detail-lineup">
@@ -473,7 +473,7 @@ h1 em{font-style:italic;color:var(--accent)}
     <li><strong>Exact identity first.</strong> The same canonical URL, Reddit post or crosspost target, normalized full text, or exact image/gallery hash joins the same story; two posts sharing a link join through that link. Reddit posts only compare with Reddit posts, and RSS articles only with RSS articles.</li>
     <li><strong>Copies and minor edits.</strong> Word and character shingles feed MinHash/LSH and SimHash Hamming distance, which catch copied text, small edits and reordered passages.</li>
     <li><strong>Images and galleries.</strong> Exact hashes come first; 64-bit perceptual hashes catch recompressed, resized and mildly cropped copies (implemented), local OCR text catches readable screenshot text across renderings (implemented; English `tesseract`, confidence/min-length/token/Jaccard thresholds, no semantic matching) and OpenCV.js ORB local features verify rotated or heavily cropped copies (implemented; nullable derived payloads, 0.75 ratio test both directions, deterministic rotation/uniform-scale/translation model at 3 px tolerance, 12-inlier floor; no reflection/perspective, texture-poor or tiny regions can miss the floor, no backfill). Galleries compare ordered image sets, not one concatenated blob.</li>
-    <li><strong>Reworded stories stay separate (deferred).</strong> Semantic embeddings, rerankers and any extra match-decision model or LLM close-call judge are deferred out of v1: reworded same-story posts, including same-author updates and cross-community coverage, stay separate unless lexical or image matching catches them. The <a href="content-pipeline-decisions.html">decision record</a> holds the tested evidence, costs and revisit triggers.</li>
+    <li><strong>Reworded stories stay separate (deferred).</strong> Semantic embeddings, rerankers and any extra match-decision model or LLM close-call judge are deferred out of v1: reworded same-story posts, including same-author updates and cross-community coverage, stay separate unless lexical or image matching catches them. The <a href="content-pipeline-decisions.md">decision record</a> holds the tested evidence, costs and revisit triggers.</li>
     <li><strong>Uncertain pairs stay separate.</strong> Only the best high-confidence verified match joins. There is no semantic embedding stage, reranker, extra match-decision model, LLM close-call judge, human review or chaining through weak matches. Thresholds are calibrated; the design does not claim complete same-event coverage.</li>
     <li><strong>Already covered.</strong> The same stack checks new items against stories that aired inside the 72-hour cooldown and holds matches back. After cooldown, fresh material may form a new story.</li>
   </ul>

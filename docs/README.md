@@ -1,6 +1,6 @@
 # SocialRadio docs
 
-**Main docs:** run `npm run docs:dev` for the VitePress docs site built from this directory. The docs home is [index.md](index.md). The locked content-pipeline decisions are in [content-pipeline-decisions.md](content-pipeline-decisions.md), the explainer in [content-pipeline.html](content-pipeline.html), and the low-level design plus implementation status in [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
+**Main docs:** open [index.html](index.html) for the docs home. The locked content-pipeline decisions are in [content-pipeline-decisions.md](content-pipeline-decisions.md), the explainer in [content-pipeline.html](content-pipeline.html), and the low-level design plus implementation status in [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
 
 Last verified against the repository: **2026-12-22**.
 
@@ -22,19 +22,19 @@ Last verified against the repository: **2026-12-22**.
 | TTS quality gates | Approved structural-v1 gate, Libra terminal-frame gate, echo/comb gate, listening | [tts/quality-gates.md](tts/quality-gates.md) |
 | Multi-instance | App and pipeline workers are safe; one fetcher per egress IP; holds are scoped to the buffer claim | [operations/scaling.md](operations/scaling.md) |
 
-The complete current writer, reviewer and Jev story-gate prompts are in [prompts.md](prompts.md), rendered as the VitePress page `/prompts`.
+The complete current writer, reviewer and Jev story-gate prompts are in [prompts.md](prompts.md), with an interactive HTML version at [prompts.html](prompts.html).
 
 ## Read by task
 
 | If you are... | Read |
 |---|---|
-| New to the repo | [https://github.com/Cyclone1070/socialradio/blob/main/README.md](https://github.com/Cyclone1070/socialradio/blob/main/README.md), then [architecture.md](architecture.md) |
+| New to the repo | [../README.md](../README.md), then [architecture.md](architecture.md) |
 | Reviewing what was decided for the content pipeline | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
 | Understanding the content flow and slot kinds | [content-pipeline.html](content-pipeline.html) (interactive) |
 | Checking what the content pipeline built or what remains | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
 | Changing a feature slice or adding a file | [architecture.md](architecture.md) |
-| Touching the script prompts or validation | [prompts.md](prompts.md) · [script-format.md](script-format.md) |
-| Changing Reddit scraping | [reddit.md](reddit.md) and [https://github.com/Cyclone1070/socialradio/blob/main/reddit-fetcher/README.md](https://github.com/Cyclone1070/socialradio/blob/main/reddit-fetcher/README.md) |
+| Touching the script prompts or validation | [prompts.md](prompts.md) · [prompts.html](prompts.html) · [script-format.md](script-format.md) |
+| Changing Reddit scraping | [reddit.md](reddit.md) and [../reddit-fetcher/README.md](../reddit-fetcher/README.md) |
 | Working on TTS or listening to voices | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md), [tts/pipeline.md](tts/pipeline.md), [tts/provider-boundary.md](tts/provider-boundary.md) |
 | Running or changing TTS quality gates | [tts/quality-gates.md](tts/quality-gates.md) |
 | Sizing the monthly TTS GPU bill | [tts/pipeline.md](tts/pipeline.md#cost) |

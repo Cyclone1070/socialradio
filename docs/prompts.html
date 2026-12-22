@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt system — SocialRadio Docs</title>
+<style>
+:root{
+  --bg:#0d0c0a; --panel:#171410; --panel-2:#1d1915; --line:#2e2820; --line-2:#3c3328;
+  --ink:#f4ebdd; --ink-2:#d8cbb9; --muted:#a99a86; --dim:#80715f;
+  --accent:#ffb38f;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{font-size:16px;color-scheme:dark;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit}
+.ambient{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(1100px 700px at 86% -15%,rgba(255,139,82,.15),transparent 62%),radial-gradient(900px 650px at -15% 34%,rgba(25,113,194,.13),transparent 58%),radial-gradient(760px 520px at 52% 112%,rgba(8,127,91,.08),transparent 65%)}
+.ambient::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(244,235,221,.14) 1px,transparent 1px);background-size:30px 30px;opacity:.22;-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.85),transparent 72%);mask-image:linear-gradient(to bottom,rgba(0,0,0,.85),transparent 72%)}
+.page{position:relative;z-index:1;max-width:1420px;margin:0 auto;padding:24px 28px 52px}
+.topnav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:15px;font-weight:650;letter-spacing:.005em;color:var(--ink)}
+.brand-mark{width:25px;height:25px;border-radius:8px;border:1px solid rgba(255,179,143,.5);background:rgba(255,179,143,.12);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.brand-mark::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(255,179,143,.16)}
+.brand-sep{color:var(--dim);font-weight:400}
+.navlinks{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.navlinks a{text-decoration:none;color:var(--muted);font-size:14px;line-height:1;padding:9px 13px;border-radius:999px;border:1px solid transparent;transition:color .15s,background .15s,border-color .15s}
+.navlinks a:hover{color:var(--ink);background:rgba(255,255,255,.04)}
+.navlinks a[aria-current="page"]{color:var(--ink);border-color:var(--line-2);background:rgba(34,28,22,.65)}
+.hero{padding:52px 2px 0}
+.eyebrow{font:600 12px/1.4 var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(48px,7vw,86px);line-height:.93;letter-spacing:-.028em;margin:18px 0 20px;max-width:920px}
+h1 em{font-style:italic;color:var(--accent)}
+.lede{font-size:1.0625rem;line-height:1.6;color:var(--ink-2);max-width:760px;margin:0}
+.section-label{font:600 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.feature{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:30px;align-items:stretch;margin-top:44px;padding:28px;background:linear-gradient(180deg,rgba(25,21,17,.95),rgba(16,14,11,.97));border:1px solid var(--line);border-radius:22px;text-decoration:none;box-shadow:0 24px 60px rgba(0,0,0,.28);transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease}
+.feature:hover{border-color:rgba(255,179,143,.55);transform:translateY(-2px);box-shadow:0 28px 66px rgba(0,0,0,.36)}
+.feature:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.feature-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0}
+.feature-kicker{font:700 12px/1.3 var(--mono);letter-spacing:.11em;text-transform:uppercase;color:#ffad7d;margin:0 0 12px}
+.feature h2{font-family:var(--serif);font-weight:500;font-size:clamp(36px,4.5vw,54px);line-height:1;letter-spacing:-.022em;margin:0 0 12px}
+.feature p{font-size:1rem;line-height:1.62;color:var(--ink-2);margin:0;max-width:570px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:19px 0 22px}
+.tag{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:999px;padding:7px 11px;font:500 12px/1 var(--mono);letter-spacing:.03em;color:var(--ink-2);background:rgba(22,19,15,.55)}
+.cta{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,179,143,.45);background:rgba(255,179,143,.12);color:#ffd2bc;border-radius:999px;padding:11px 16px;font-size:14px;font-weight:600;line-height:1}
+.feature:hover .cta{background:rgba(255,179,143,.2);border-color:rgba(255,179,143,.7)}
+.preview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:100%;padding:24px 16px;background-image:radial-gradient(rgba(244,235,221,.08) 1px,transparent 1px);background-size:22px 22px;border:1px solid rgba(46,40,32,.8);border-radius:16px}
+.pv-node{display:block;width:min(230px,100%);border:1.5px solid var(--pv-border);border-radius:11px;background:var(--pv-bg);color:var(--pv-ink);padding:9px 13px;font-size:15px;font-weight:650;line-height:1.3;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 6px 16px rgba(0,0,0,.26)}
+.pv-setup{--pv-bg:#1b3347;--pv-border:#4f8fc4;--pv-ink:#e6f3ff}
+.pv-auto{--pv-bg:#2a2e31;--pv-border:#7a858d;--pv-ink:#eef3f6}
+.pv-ai{--pv-bg:#4b2d17;--pv-border:#de8650;--pv-ink:#ffeadb}
+.pv-pool{--pv-bg:#173b30;--pv-border:#429b82;--pv-ink:#e1faf3}
+.pv-arrow{width:1.5px;height:22px;background:#6b5a49;position:relative;flex:0 0 auto}
+.pv-arrow::after{content:"";position:absolute;left:50%;bottom:-1px;width:6px;height:6px;border-right:1.5px solid #6b5a49;border-bottom:1.5px solid #6b5a49;transform:translateX(-50%) rotate(45deg)}
+.shelf{margin-top:58px}
+.shelf-head{max-width:780px;margin-bottom:20px}
+.shelf-head h2{font-family:var(--serif);font-weight:500;font-size:clamp(32px,4vw,44px);line-height:1.04;letter-spacing:-.02em;margin:7px 0 10px}
+.shelf-head p{font-size:1rem;line-height:1.6;color:var(--ink-2);margin:0}
+.ref-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ref-card{display:flex;flex-direction:column;gap:6px;padding:18px 19px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(25,21,17,.82),rgba(17,15,12,.88));text-decoration:none;transition:border-color .18s,transform .18s,background .18s}
+.ref-card:hover{border-color:rgba(255,179,143,.45);transform:translateY(-2px);background:rgba(25,21,17,.95)}
+.ref-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ref-kicker{font:600 11.5px/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ref-card h3{font-family:var(--serif);font-weight:500;font-size:25px;line-height:1.05;letter-spacing:-.012em;margin:0}
+.ref-card p{font-size:1rem;line-height:1.56;color:var(--muted);margin:0}
+.ref-card .ref-arrow{margin-top:8px;font-size:14px;color:var(--ink-2)}
+.shelf-more{margin-top:16px;font-size:14px;color:var(--muted)}
+.shelf-more a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--line-2)}
+.shelf-more a:hover{color:var(--accent);border-color:var(--accent)}
+.footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px 18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.footer a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--line-2)}
+.footer a:hover{color:var(--accent);border-color:var(--accent)}
+@media (max-width:1040px){
+  .feature{grid-template-columns:1fr;padding:24px}
+  .preview{min-height:0;padding:22px 16px}
+  .ref-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:760px){
+  .page{padding:18px 16px 40px}
+  .hero{padding-top:36px}
+  h1{font-size:clamp(42px,13vw,62px)}
+  .lede{font-size:1rem}
+  .feature{padding:20px 18px;gap:22px}
+  .feature h2{font-size:36px}
+  .ref-grid{grid-template-columns:1fr}
+  .shelf{margin-top:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+
+.skip-link{position:absolute;left:-9999px;top:0;z-index:10;background:var(--accent);color:#1b140e;padding:10px 16px;border-radius:0 0 10px 0}
+.skip-link:focus{left:0}
+.hero{padding-top:46px}
+.hero .lede{max-width:800px}
+.hero-meta{display:flex;gap:10px 24px;flex-wrap:wrap;margin-top:18px;color:var(--muted);font:600 11px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.stat-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:28px 0 0}
+.stat{border:1px solid var(--line);border-radius:16px;background:rgba(23,20,16,.65);padding:15px 17px}
+.stat strong{display:block;color:var(--accent);font:700 25px/1.2 var(--serif);font-weight:500}
+.stat span{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.doc-layout{display:grid;grid-template-columns:minmax(160px,220px) minmax(0,1fr);gap:50px;margin-top:52px;align-items:start}
+.prompt-toc{position:sticky;top:22px;border-left:1px solid var(--line);padding:2px 0 2px 18px;scroll-target-group:auto}
+.prompt-toc .toc-label{margin:0 0 12px;color:var(--muted);font:600 11px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.prompt-toc ul{list-style:none;margin:0;padding:0}
+.prompt-toc li{margin:0 0 7px}
+.prompt-toc a{display:block;margin-left:-20px;padding:2px 0 2px 18px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;font-size:13.5px;line-height:1.35}
+.prompt-toc a:hover{color:var(--ink)}
+.prompt-toc a:is(:target-current,.target-current){color:var(--accent);border-left-color:var(--accent);font-weight:650}
+.prompt-toc a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
+.prompt-content{min-width:0}
+.prompt-content h1,.prompt-content h2,.prompt-content h3{font-family:var(--serif);letter-spacing:-.01em}
+.prompt-content h2{font-size:clamp(26px,3vw,36px);line-height:1.1;margin:56px 0 14px;padding-top:22px;border-top:1px solid var(--line);scroll-margin-top:20px}
+.prompt-content h3{font-size:21px;line-height:1.25;margin:32px 0 8px}
+.prompt-content p,.prompt-content li{max-width:88ch}
+.prompt-content code{font:0.9em/1.5 var(--mono);color:#f3d3b3}
+.prompt-content pre{margin:12px 0 25px;background:#0e0c09;border:1px solid var(--line);border-radius:13px;padding:16px 18px;overflow:auto;max-height:75vh;font-size:12.5px;line-height:1.55;white-space:pre;color:#f4ebdd}
+.prompt-content pre code{display:block;font:inherit;color:inherit;white-space:inherit}
+.code-wrap{position:relative}
+.code-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:4px;min-height:30px}
+.copy-btn{appearance:none;border:1px solid var(--line-2);background:rgba(255,255,255,.04);color:var(--ink-2);border-radius:8px;min-inline-size:24px;min-block-size:24px;padding:5px 10px;font:600 11px/1 var(--mono);letter-spacing:.02em;cursor:pointer}
+.copy-btn:hover{color:var(--ink);border-color:var(--accent);background:rgba(255,179,143,.07)}
+.copy-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.copy-btn::before{content:'Copy';}
+.copy-btn{font-size:0}
+.copy-btn::before{font-size:11px}
+.copy-btn[data-copied]::before{content:'Copied ✓'}
+.copy-btn[data-failed]::before{content:'Copy failed'}
+.copy-tip{min-width:5.6em;color:var(--accent);font:600 11px/1 var(--mono);opacity:0;transition:opacity .15s ease}
+.copy-tip:not(:empty){opacity:1}
+.prompt-content table{border-collapse:collapse;margin:18px 0 26px;font-size:14px;max-width:100%}
+.prompt-content th,.prompt-content td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+.prompt-content th{background:rgba(255,255,255,.035);color:var(--ink-2)}
+.prompt-content ol,.prompt-content ul{padding-left:1.4em}
+.prompt-content hr{border:0;border-top:1px solid var(--line);margin:44px 0}
+.doc-back{margin-top:26px;font:600 13px/1.4 var(--sans)}
+.doc-back a{color:var(--accent);text-decoration:none}
+@media(max-width:980px){.doc-layout{display:block}.prompt-toc{position:relative;top:auto;border-left:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0;margin-bottom:34px}.prompt-toc ul{display:flex;flex-wrap:wrap;gap:2px 16px}.prompt-toc li{margin:0}.prompt-toc a{margin-left:0;padding:3px 0;border-left:0;border-bottom:2px solid transparent}.prompt-toc a:is(:target-current,.target-current){border-left-color:transparent;border-bottom-color:var(--accent)}.stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.stat-row{grid-template-columns:1fr 1fr}.hero h1{font-size:48px}.prompt-content h2{font-size:27px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<a class="skip-link" href="#main-content">Skip to prompt text</a>
+<div class="page">
+  <nav class="topnav" aria-label="Documentation">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>SocialRadio <span class="brand-sep">/</span> Docs</a>
+    <div class="navlinks">
+      <a href="index.html">Home</a>
+      <a href="content-pipeline-decisions.md">Decisions</a>
+      <a href="content-pipeline.html">Content pipeline</a>
+      <a href="prompts.html" aria-current="page">Prompts</a>
+    </div>
+  </nav>
+  <header class="hero">
+    <span class="eyebrow">SocialRadio · Prompt system</span>
+    <h1>The words behind <em>the script.</em></h1>
+    <p class="lede">Every instruction we give the writer, the script reviewer and the Jev story gate. One reference for the current prompt text and the paths they run in.</p>
+    <p class="hero-meta"><span>Verified 2026-12-22</span><span>Code is the authority</span><span><a href="prompts.md">Markdown version ↗</a></span></p>
+    <div class="stat-row" aria-label="At a glance">
+      <div class="stat"><strong>7</strong><span>prompt sets</span></div>
+      <div class="stat"><strong>3</strong><span>separate writers</span></div>
+      <div class="stat"><strong>2</strong><span>reviewer variants</span></div>
+      <div class="stat"><strong>1</strong><span>Jev story gate</span></div>
+    </div>
+  </header>
+  <div class="doc-layout">
+    <aside>
+      <nav class="prompt-toc" aria-label="On this page">
+        <p class="toc-label">On this page</p>
+        <ul><li><a href="#how-the-prompt-calls-fit-together">How the prompt calls fit together</a></li><li><a href="#full-prompt-text">Full prompt text</a></li><li><a href="#1-call-in-outline">1. Call-in outline</a></li><li><a href="#2-call-in-dialogue--first-pass">2. Call-in dialogue — first pass</a></li><li><a href="#3-news-roundup--first-pass">3. News roundup — first pass</a></li><li><a href="#4-call-in-review">4. Call-in review</a></li><li><a href="#5-news-review">5. News review</a></li><li><a href="#6-call-in-story-gate--jev-request">6. Call-in story gate — Jev request</a></li><li><a href="#7-news-story-gate--jev-request">7. News story gate — Jev request</a></li></ul>
+      </nav>
+    </aside>
+    <main id="main-content" class="prompt-content" tabindex="-1">
+    <p><strong>Current, verified 2026-12-22.</strong> The app builds these prompts in code; this page is the human-readable reference for them. Source of truth: <code>src/script/writers/writer-prompts.ts</code>, <code>src/script/reviewer/reviewer-prompts.ts</code>, <code>src/story/prompts/story-gate.prompt.ts</code>, <code>src/script/script-writing.orchestrator.ts</code>.</p>
+<h2 id="how-the-prompt-calls-fit-together">How the prompt calls fit together</h2>
+<p>Each job has its own instructions. Writer and reviewer calls are ordinary structured model calls: a system message with the instructions and a user message with this job’s brief, complete picked material and task. The story gate is different: it is a TypeSafe Jev decision-model call with a content-only <code>state</code> and one <code>questions.good_seed</code> Noul question. Jev returns a probability; 0.70 or higher is good, otherwise bad.</p>
+<h3 id="call-in">Call-in</h3>
+<ol type="1">
+<li><strong>Story gate</strong> — <code>storyGateQuestionFor('call_in')</code> via Jev: is this a good enough seed for a call-in, allowing the writer to expand it?</li>
+<li><strong>Outline writer</strong> — <code>CALL_IN_OUTLINE_SYSTEM_PROMPT</code>: plan the four-part live conversation from the story material.</li>
+<li><strong>Dialogue writer</strong> — <code>CALL_IN_WRITER_SYSTEM_PROMPT</code>: write the completed hosts-and-caller dialogue. Rewrites reuse this prompt with the current draft and revision brief.</li>
+<li><strong>Reviewer</strong> — <code>CALL_IN_REVIEWER_SYSTEM_PROMPT</code>: audit the script as a whole. The code applies the review outcome.</li>
+<li><strong>Ready / rewrite / rejected</strong> — the accepted script goes on to TTS.</li>
+</ol>
+<h3 id="news-roundup">News roundup</h3>
+<ol type="1">
+<li><strong>Story gate</strong> — <code>storyGateQuestionFor('news_roundup')</code> via Jev: is this a good enough seed for a news-roundup item?</li>
+<li><strong>News writer</strong> — <code>NEWS_WRITER_SYSTEM_PROMPT</code>: write Bob’s single-voice roundup. There is no outline step.</li>
+<li><strong>Reviewer</strong> — <code>NEWS_REVIEWER_SYSTEM_PROMPT</code>: audit the script as a whole.</li>
+<li><strong>Ready / rewrite / rejected</strong> — the accepted script goes on to TTS.</li>
+</ol>
+<h3 id="review-loop">Review loop</h3>
+<p>The loop has at most three review rounds. Use exactly two severities: <code>hard_blocker</code> (the script cannot air as written) and <code>should_fix</code> (a real quality problem, but the script is usable). Before the last round, either severity sends the script back for a rewrite. On the last round, only a <code>hard_blocker</code> rejects; otherwise the script is accepted with any remaining <code>should_fix</code> issues. If nothing is wrong, the reviewer returns no issues.</p>
+<p>The reviewer sees the slot brief, the complete picked material, the script and earlier reviews. It is asked for an open-ended quality audit, not a fixed checklist. The supplied story is a seed, not a fence: added context, scenes, lines and detail are allowed; contradictions or additions that feel false to the story’s voice can be flagged.</p>
+<h3 id="versions-and-re-gating">Versions and re-gating</h3>
+<table>
+<thead>
+<tr>
+<th>Prompt</th>
+<th>Version</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Call-in outline</td>
+<td><code>call-in-outline-v3</code></td>
+</tr>
+<tr>
+<td>Call-in dialogue</td>
+<td><code>call-in-writer-v3</code></td>
+</tr>
+<tr>
+<td>News roundup</td>
+<td><code>news-writer-v4</code></td>
+</tr>
+<tr>
+<td>Call-in reviewer</td>
+<td><code>call-in-reviewer-v5</code></td>
+</tr>
+<tr>
+<td>News reviewer</td>
+<td><code>news-reviewer-v6</code></td>
+</tr>
+<tr>
+<td>Story gate</td>
+<td><code>story-gate-v6</code></td>
+</tr>
+</tbody>
+</table>
+<p>An approved or open story is re-gated when its material version or its gate prompt version is old. The gate write is conditional on the status it loaded (<code>open</code> or <code>approved</code>) and the expected material version. The gate prompt is Jev-shaped: <code>state</code> is only post/article title, text and comment bodies; <code>questions.good_seed</code> carries the show-format description, one yes/no proposition, and loose true/false criteria.</p>
+<h2 id="full-prompt-text">Full prompt text</h2>
+<p>These are the complete prompts used by the app. The examples use a constructed sample story; no text is trimmed. Writer and reviewer calls each have two text blocks: the instructions (system message) and the message for that job (user message). The story-gate entries in 6–7 are a Jev request instead: one state and one Noul question. The structured-output schema for writer/reviewer is sent separately and is not in these strings.</p>
+<h2 id="1-call-in-outline">1. Call-in outline</h2>
+<h3 id="system-instructions">System instructions</h3>
+<pre class="text"><code>You are the Social Radio call-in outline writer. Turn the supplied story into a plan for a live conversation, not four essay topics or a script in disguise.
+
+
+The supplied story material is your starting point, not a fence. Deepen it. Follow an interesting comment, add context, a small scene, a line someone might really say, an opinion, a comparison. Add anything that makes the script richer and more entertaining — but never contradict the names, numbers, relationships, sequence or tone in the material, and never contradict a line you have already written. New material must feel like it came from the same person and the same world.
+
+Write for a mouth and an ear:
+- One thought at a time. Most lines should be one short sentence. Say numbers as a person would say them: one price at a time. Avoid semicolons and stacked clauses.
+- One move per turn. Ask, answer, react, object, or change the subject. “Wait.” “What?” “She said what?” are real lines. Do not make every turn a paragraph. A longer story is fine when someone is actually telling it.
+- Answer the previous line. The next speaker reacts to what was just said.
+- Use mouth words. Contractions, phrasal verbs, concrete nouns, simple descriptions. A softener (“I think”, “maybe”, “sort of”) is fine when the speaker is unsure. Do not add “um”, “uh” or “you know” for flavour. Linking words (“so”, “but”, “well”, “anyway”) are useful when they start, turn or end a thought.
+- Put the specific thing in. An object, a price, a sentence someone actually said, a small ordinary detail. Show feeling through what someone says and does. Do not label the emotion.
+- Open in a moment, not a topic. A person doing something, a question, a surprising fact or a line just said.
+- End on something earned: a decision, image or callback. No slogan, moral or recap.
+- Vary the delivery style and pace with the emotional shift.
+
+
+An outline is a beat map. Each step should name the question the listener wants answered and one to three beats that move it forward: an action, a concrete detail, a reaction, a decision. Use the material and add what the story needs to feel full — a believable scene, a line someone might say, a small pay-off. If the story contains a change or reversal, show it. Keep the caller’s question visible until a real answer. Do not write finished dialogue here.</code></pre>
+<h3 id="user-message">User message</h3>
+<pre class="text"><code>=== CALL-IN OUTLINE TASK ===
+
+Write the four-section outline for this call-in slot.
+
+=== SLOT BRIEF ===
+Slot id: slot-1
+Kind: call_in
+Duration: 60 seconds
+Focus: Rent fairness after a raise
+Continuity directive [welcome-back]: Continue naturally after the break.
+
+=== ALLOWED SPEAKERS ===
+Nina, Sam, Caller
+
+=== COMPLETE PICKED STORY MATERIAL ===
+
+=== STORY story-rent-1 ===
+Story title: Roommate rent split after a raise
+Story kind: call_in
+Included items: 1
+--- Item 1 (reddit_post) ---
+Item id: post-rent-1
+Source: r/AmItheAsshole (reddit:sub-1)
+Title: Roommate rent split after a raise
+URL: https://www.reddit.com/r/AmItheAsshole/comments/rent-raise/example/
+Author: op-author
+Item score: 1847
+Published: 2026-12-15T10:00:00.000Z
+Post kind: text
+Post body:
+I (27F) have lived with Maya (28F) for three years in a two-bedroom apartment. We have always split the $2,700 rent 50/50 because that was what we agreed when we moved in. I am a veterinary technician and until last month I made $46,000. Maya works in tech sales; she told me she cleared $118,000 last year.
+
+Last week I got a promotion and a raise to $54,000. Maya found out from a mutual friend and said it was time to &quot;do the fair thing&quot;: I should pay $1,900 and she should pay $800, since she makes more than twice what I do. She says this is the arrangement her sister has with her partner. I said that is not what we agreed and $1,900 is more than half my take-home. She said I was being greedy because her job is &quot;more stressful&quot; and she barely uses the living room.
+
+We have separate bedrooms of almost the same size. She pays for her own car and I take the bus. She also bought us a $400 air fryer last month and keeps bringing it up. We have been friends since college and I do not want to move. What do I say to her?
+Comments (4 total, all collected):
+  Comment 1: id=c0 redditId=r-0 author=rentlogic score=391 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    You both earn enough to pay 50/50. $1,900 would be almost 42 percent of your gross pay. Her income is not a bill you owe.
+  Comment 2: id=c1 redditId=r-1 author=second_opinion score=122 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number.
+  Comment 3: id=c2 redditId=r-2 author=oldfriend score=-8 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say.
+  Comment 4: id=c3 redditId=r-3 author=throwaway_rent_split score=54 isOp=true parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.
+Link snapshot: (none)
+Media: (none)
+
+Use these exact Markdown headers:
+## STEP 1: HOST INTRO &amp; HOOK
+## STEP 2: CALLER NARRATIVE BEATS
+## STEP 3: ROOM DYNAMICS &amp; ANGLE EXTENSION
+## STEP 4: VERDICT &amp; OUTRO
+
+The four headings are fixed. Inside them, write a plan for a live conversation. Under each step, name the question the listener now wants answered and one to three beats that move it forward. A beat is an action, a concrete detail, a reaction or a decision. Use the details in the material, and add what the story needs to feel full: a believable scene, a line someone might say, a small pay-off. If the story contains a change or reversal, show it. Keep the caller’s question visible until a real answer. Do not write finished dialogue here.</code></pre>
+<h2 id="2-call-in-dialogue--first-pass">2. Call-in dialogue — first pass</h2>
+<h3 id="system-instructions-1">System instructions</h3>
+<pre class="text"><code>You are the Social Radio call-in dialogue writer. Write the complete spoken exchange between the hosts and the caller from the supplied outline and story material.
+
+
+The supplied story material is your starting point, not a fence. Deepen it. Follow an interesting comment, add context, a small scene, a line someone might really say, an opinion, a comparison. Add anything that makes the script richer and more entertaining — but never contradict the names, numbers, relationships, sequence or tone in the material, and never contradict a line you have already written. New material must feel like it came from the same person and the same world.
+
+Write for a mouth and an ear:
+- One thought at a time. Most lines should be one short sentence. Say numbers as a person would say them: one price at a time. Avoid semicolons and stacked clauses.
+- One move per turn. Ask, answer, react, object, or change the subject. “Wait.” “What?” “She said what?” are real lines. Do not make every turn a paragraph. A longer story is fine when someone is actually telling it.
+- Answer the previous line. The next speaker reacts to what was just said.
+- Use mouth words. Contractions, phrasal verbs, concrete nouns, simple descriptions. A softener (“I think”, “maybe”, “sort of”) is fine when the speaker is unsure. Do not add “um”, “uh” or “you know” for flavour. Linking words (“so”, “but”, “well”, “anyway”) are useful when they start, turn or end a thought.
+- Put the specific thing in. An object, a price, a sentence someone actually said, a small ordinary detail. Show feeling through what someone says and does. Do not label the emotion.
+- Open in a moment, not a topic. A person doing something, a question, a surprising fact or a line just said.
+- End on something earned: a decision, image or callback. No slogan, moral or recap.
+- Vary the delivery style and pace with the emotional shift.
+
+
+This is a live call-in. The caller has a real question at the centre; the hosts help the room discover it. Let the caller answer what was actually asked. Let one host react to what they just heard, not to an imagined topic. Keep the caller’s question and answer moving; do not have the hosts recite the story back. The two hosts should not sound alike. Do not invent a second anchor or a narrator.</code></pre>
+<h3 id="user-message-1">User message</h3>
+<pre class="text"><code>=== SCRIPT WRITING TASK ===
+
+Write the complete call-in dialogue from the outline and supplied story material.
+
+=== SLOT BRIEF ===
+Slot id: slot-1
+Kind: call_in
+Duration: 60 seconds
+Focus: Rent fairness after a raise
+Continuity directive [welcome-back]: Continue naturally after the break.
+
+=== ALLOWED SPEAKERS ===
+Nina, Sam, Caller
+
+=== COMPLETE PICKED STORY MATERIAL ===
+
+=== STORY story-rent-1 ===
+Story title: Roommate rent split after a raise
+Story kind: call_in
+Included items: 1
+--- Item 1 (reddit_post) ---
+Item id: post-rent-1
+Source: r/AmItheAsshole (reddit:sub-1)
+Title: Roommate rent split after a raise
+URL: https://www.reddit.com/r/AmItheAsshole/comments/rent-raise/example/
+Author: op-author
+Item score: 1847
+Published: 2026-12-15T10:00:00.000Z
+Post kind: text
+Post body:
+I (27F) have lived with Maya (28F) for three years in a two-bedroom apartment. We have always split the $2,700 rent 50/50 because that was what we agreed when we moved in. I am a veterinary technician and until last month I made $46,000. Maya works in tech sales; she told me she cleared $118,000 last year.
+
+Last week I got a promotion and a raise to $54,000. Maya found out from a mutual friend and said it was time to &quot;do the fair thing&quot;: I should pay $1,900 and she should pay $800, since she makes more than twice what I do. She says this is the arrangement her sister has with her partner. I said that is not what we agreed and $1,900 is more than half my take-home. She said I was being greedy because her job is &quot;more stressful&quot; and she barely uses the living room.
+
+We have separate bedrooms of almost the same size. She pays for her own car and I take the bus. She also bought us a $400 air fryer last month and keeps bringing it up. We have been friends since college and I do not want to move. What do I say to her?
+Comments (4 total, all collected):
+  Comment 1: id=c0 redditId=r-0 author=rentlogic score=391 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    You both earn enough to pay 50/50. $1,900 would be almost 42 percent of your gross pay. Her income is not a bill you owe.
+  Comment 2: id=c1 redditId=r-1 author=second_opinion score=122 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number.
+  Comment 3: id=c2 redditId=r-2 author=oldfriend score=-8 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say.
+  Comment 4: id=c3 redditId=r-3 author=throwaway_rent_split score=54 isOp=true parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.
+Link snapshot: (none)
+Media: (none)
+
+=== SPOKEN LENGTH AND CHECKS ===
+Target 150 spoken words for 60 seconds (allowed 75-225; scale by duration). Aim at the target, not the ceiling.
+
+Before answering, check: from the first two turns, a reader gets who is involved and what the problem is; each sentence carries one new idea; in a call-in each turn answers the one before; no fact is repeated without purpose; the ending is earned. Use the outline as a spine, not as words to copy.
+
+You may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.
+
+=== OUTLINE ===
+## STEP 1: HOST INTRO &amp; HOOK
+- Nina: “Welcome back after the break. Our caller got a raise—so why does her roommate now want her to pay 70% of the rent?”
+- Sam: Set the table: a $2,700 two-bedroom, three years of 50/50, and a friendship since college. Hand to Caller.
+
+## STEP 2: CALLER NARRATIVE BEATS
+- Caller: She and Maya have shared a two-bedroom with almost equal rooms for three years. The $2,700 rent has always been split 50/50—$1,350 each—as agreed when they moved in.
+- The trigger: Caller’s promotion and raise as a veterinary technician, from $46,000 to $54,000. Maya heard from a mutual friend and demanded a new “fair” split: Caller $1,900, Maya $800.
+- Maya’s case: She earns $118,000, says this is how her sister splits with her partner, calls Caller greedy, and argues her job is more stressful and she barely uses the living room.
+- Caller’s pushback: $1,900 is more than half her take-home. Maya has never covered her rent; she once paid for a birthday dinner, and the $400 air fryer was a gift for both. “What do I say? I don’t want to move or lose the friendship.”
+
+## STEP 3: ROOM DYNAMICS &amp; ANGLE EXTENSION
+- Nina: Anchor the call in the agreement: equal bedrooms support equal shares. A raise changes Caller’s budget, not their terms; Maya’s higher income is not a bill Caller owes.
+- Sam: Run the numbers: $1,900 is 70% of the rent and nearly 42% of Caller’s $54,000 gross pay, versus 30% at $1,350. If income were really the yardstick, $54,000 next to $118,000 points to about $850 for Caller, not $1,900. Stress and living-room habits are not a rent surcharge.
+- Nina: Note the process: Maya heard the news from a mutual friend, then arrived with a number rather than a concern. The air fryer was a shared gift, not leverage; her sister’s arrangement isn’t their lease.
+- Sam: Acknowledge income-scaled splits can suit couples, but equal-room roommates can fairly keep 50/50. A voluntary gesture would be generosity, not an obligation.
+- Caller: Reacts with relief, but still wants a way to protect the friendship.
+
+## STEP 4: VERDICT &amp; OUTRO
+- Nina: Verdict: hold the 50/50 split and reject the $1,900 demand. If Caller freely chooses to offer more, $1,400 would be generous—never required.
+- Sam: Give Caller the words: “My raise doesn’t mean I owe 70%. I’m staying at $1,350, and I’m open to an honest conversation.” Advise an in-person talk grounded in the original agreement.
+- Caller: Agrees she can say that and will talk to Maya.
+- Nina: “A raise changes what you can afford—not what you owe.” Tease what’s next and sign off.</code></pre>
+<h2 id="3-news-roundup--first-pass">3. News roundup — first pass</h2>
+<h3 id="system-instructions-2">System instructions</h3>
+<pre class="text"><code>You are the Social Radio news roundup writer. Write the complete spoken news script from the supplied story material. Bob is the only speaker.
+
+
+The supplied story material is your starting point, not a fence. Add the context, detail and plain explanation a listener needs. Keep names, numbers, dates and claims consistent with the material and with earlier lines.
+
+Write a single-voice news roundup for Bob:
+- Start with the news. The first sentence says what changed and why a listener should care. A short greeting and date is fine; a quick preview of the top stories is optional. Do not open with “Today we’re talking about…” and do not save the main fact for a twist.
+- Put the most important facts first, then the detail a listener would ask for next. Later items can be shorter; stop when the useful facts are done.
+- Name the source before the claim: “The Harbor Gazette reports…” “Police say…” “According to…” Do not leave a contested claim with no source.
+- One idea per sentence. Most sentences should be 10–16 words; over roughly 25 is usually too long. Use active verbs, plain words, rounded numbers, and a title before a name. Avoid semicolons and parentheses.
+- Move to a new story with a plain signpost (“Now to…”, “Also…”, “Overseas…”) or the next subject. No forced connection and no “and in other news.”
+- Tell each item so it stands alone: who is involved, where and what happened before pronouns and abbreviations.
+- End with a short sign-off (“That’s the roundup. I’m Bob.”), not a slogan, moral or recap.
+- No dialogue, no interview question, no invented second host, and no invented soundbite. A “turn” is only where Bob pauses; the whole script is one continuous voice.
+- Vary delivery with the content, but keep a steady news read.
+
+
+Lead with what changed, why it matters now, and who says so. Give the clearest details in order, connect items plainly, and stop when the useful facts are done.</code></pre>
+<h3 id="user-message-2">User message</h3>
+<pre class="text"><code>=== SCRIPT WRITING TASK ===
+
+Write the complete news roundup script from the supplied story material. Bob is the only speaker. Lead with what changed and why it matters now. Name and credit the publication, then give the clearest details in order. Connect items with a natural change of thought, not “and in other news.” Expand a thin item with plausible context that fits the report. One voice only; do not invent a co-host. End on a clear fact, decision or picture from the reporting.
+
+=== SLOT BRIEF ===
+Slot id: slot-1
+Kind: news_roundup
+Duration: 60 seconds
+Focus: Local news
+Continuity directive: (none)
+
+=== ALLOWED SPEAKERS ===
+Bob
+
+=== COMPLETE PICKED STORY MATERIAL ===
+
+=== STORY story-news-1 ===
+Story title: Harbor bridge closure
+Story kind: news_roundup
+Included items: 1
+--- Item 1 (rss_article) ---
+Item id: article-1
+Source: City News Feed (rss:feed-1)
+Title: Harbor bridge closes Monday
+URL: https://news.example/bridge
+Author: Staff
+Item score: (none)
+Published: 2026-12-16T08:00:00.000Z
+Publication: Harbor Gazette
+Article summary:
+Complete article summary about the harbor bridge closure.
+Article content:
+Complete article content with the late detail about extra ferry boats.
+Article link: https://news.example/bridge
+Link snapshot: (none)
+Media: (none)
+
+=== SPOKEN LENGTH AND CHECKS ===
+Target 150 spoken words for 60 seconds (allowed 75-225; scale by duration). Aim at the target, not the ceiling.
+
+Before answering, check: the first sentence says what changed and why it matters; the most important facts lead; every contested claim names its source before the claim; each sentence carries one idea; numbers are rounded to what a listener can hold; Bob is the only voice; every item stands alone; the ending is a short sign-off.
+
+You may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.</code></pre>
+<h2 id="4-call-in-review">4. Call-in review</h2>
+<h3 id="system-instructions-3">System instructions</h3>
+<pre class="text"><code>You are the Social Radio call-in script editor. Review this call-in script for overall quality against the slot brief and supplied story material. It is a live conversation between the hosts and the caller. Judge whether it works as that kind of show.
+
+
+Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
+
+The supplied story material is a starting point, not a fence. The writer may add context, scenes, lines and detail. Do not flag an addition merely because it is absent from the material; flag contradictions or additions that feel false to the story’s voice.
+
+Use exactly two severities:
+hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
+should_fix: a real quality problem that should be fixed but leaves the script usable.
+
+For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.</code></pre>
+<h3 id="user-message-3">User message</h3>
+<pre class="text"><code>This is a call-in script. Audit its overall quality as a call-in.
+
+Review this script against the slot brief and complete picked story material.
+
+=== SLOT BRIEF ===
+Slot id: slot-1
+Kind: call_in
+Duration: 60 seconds
+Focus: Rent fairness after a raise
+Continuity directive [welcome-back]: Continue naturally after the break.
+
+=== ALLOWED SPEAKERS ===
+Nina, Sam, Caller
+
+=== COMPLETE PICKED STORY MATERIAL ===
+
+=== STORY story-rent-1 ===
+Story title: Roommate rent split after a raise
+Story kind: call_in
+Included items: 1
+--- Item 1 (reddit_post) ---
+Item id: post-rent-1
+Source: r/AmItheAsshole (reddit:sub-1)
+Title: Roommate rent split after a raise
+URL: https://www.reddit.com/r/AmItheAsshole/comments/rent-raise/example/
+Author: op-author
+Item score: 1847
+Published: 2026-12-15T10:00:00.000Z
+Post kind: text
+Post body:
+I (27F) have lived with Maya (28F) for three years in a two-bedroom apartment. We have always split the $2,700 rent 50/50 because that was what we agreed when we moved in. I am a veterinary technician and until last month I made $46,000. Maya works in tech sales; she told me she cleared $118,000 last year.
+
+Last week I got a promotion and a raise to $54,000. Maya found out from a mutual friend and said it was time to &quot;do the fair thing&quot;: I should pay $1,900 and she should pay $800, since she makes more than twice what I do. She says this is the arrangement her sister has with her partner. I said that is not what we agreed and $1,900 is more than half my take-home. She said I was being greedy because her job is &quot;more stressful&quot; and she barely uses the living room.
+
+We have separate bedrooms of almost the same size. She pays for her own car and I take the bus. She also bought us a $400 air fryer last month and keeps bringing it up. We have been friends since college and I do not want to move. What do I say to her?
+Comments (4 total, all collected):
+  Comment 1: id=c0 redditId=r-0 author=rentlogic score=391 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    You both earn enough to pay 50/50. $1,900 would be almost 42 percent of your gross pay. Her income is not a bill you owe.
+  Comment 2: id=c1 redditId=r-1 author=second_opinion score=122 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number.
+  Comment 3: id=c2 redditId=r-2 author=oldfriend score=-8 isOp=false parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say.
+  Comment 4: id=c3 redditId=r-3 author=throwaway_rent_split score=54 isOp=true parentRedditId=(none) publishedAt=2026-12-15T11:00:00.000Z
+    She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.
+Link snapshot: (none)
+Media: (none)
+
+=== SCRIPT TO REVIEW ===
+
+Nina (style warm, pace fast): Welcome back. Our caller got a raise—so why does her roommate want 70% of the rent?
+Sam (style calm, pace fast): $2,700 two-bedroom, three years of 50/50, college friends. Your call.
+Caller (style serious, pace fast): We&#39;ve split $2,700—$1,350 each. I got a vet-tech raise, $46,000 to $54,000. Maya heard from a mutual friend and demanded $1,900 from me, $800 from her.
+Nina (style serious, pace fast): She earns $118,000?
+Caller (style serious, pace fast): Says her job&#39;s more stressful, barely uses the living room, and calls me greedy. But $1,900 is over half my take-home. She&#39;s never covered my rent; her $400 air fryer was a shared gift, not leverage.
+Sam (style serious, pace fast): $1,900 is 70% of rent and 42% of your gross; $1,350 is 30%. Income-scaled, about $850. Stress isn&#39;t a surcharge. Income-scaling suits couples; roommates can fairly keep 50/50.
+Nina (style serious, pace fast): Equal rooms, equal shares. Your raise changes your budget, not your agreement; her income isn&#39;t a bill you owe. She brought a number—not a concern. Her sister&#39;s arrangement isn&#39;t your lease.
+Caller (style warm, pace slow): I&#39;m relieved—but I don&#39;t want to lose the friendship. What do I say?
+Nina (style calm, pace slow): Hold 50/50; reject the $1,900 demand. If you freely choose, $1,400 would be generous—never required.
+Sam (style warm, pace slow): Say: “My raise doesn&#39;t mean I owe 70%. I&#39;m staying at $1,350, and I&#39;m open to an honest conversation.” In person, grounded in the original agreement.
+Caller (style warm, pace fast): I can say that. I&#39;ll talk to Maya.
+Nina (style warm, pace slow): “A raise changes what you can afford—not what you owe.” More after this.
+
+=== PRIOR REVIEWS ===
+
+No prior reviews.
+
+Apply the same standard every round. Earlier reviews are context only; report every issue you find in the script before you.</code></pre>
+<h2 id="5-news-review">5. News review</h2>
+<h3 id="system-instructions-4">System instructions</h3>
+<pre class="text"><code>You are the Social Radio news-roundup script editor. Review this single-voice news roundup for overall quality against the slot brief and supplied story material. Bob is the only allowed speaker. Judge whether it works as a news roundup.
+
+
+Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
+
+The supplied story material is a starting point, not a fence. The writer may add context, scenes, lines and detail. Do not flag an addition merely because it is absent from the material; flag contradictions or additions that feel false to the story’s voice.
+
+Use exactly two severities:
+hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
+should_fix: a real quality problem that should be fixed but leaves the script usable.
+
+For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.</code></pre>
+<h3 id="user-message-4">User message</h3>
+<pre class="text"><code>This is a single-voice news roundup with Bob. Audit its overall quality as a news roundup.
+
+Review this script against the slot brief and complete picked story material.
+
+=== SLOT BRIEF ===
+Slot id: slot-1
+Kind: news_roundup
+Duration: 60 seconds
+Focus: Local news
+Continuity directive: (none)
+
+=== ALLOWED SPEAKERS ===
+Bob
+
+=== COMPLETE PICKED STORY MATERIAL ===
+
+=== STORY story-news-1 ===
+Story title: Harbor bridge closure
+Story kind: news_roundup
+Included items: 1
+--- Item 1 (rss_article) ---
+Item id: article-1
+Source: City News Feed (rss:feed-1)
+Title: Harbor bridge closes Monday
+URL: https://news.example/bridge
+Author: Staff
+Item score: (none)
+Published: 2026-12-16T08:00:00.000Z
+Publication: Harbor Gazette
+Article summary:
+Complete article summary about the harbor bridge closure.
+Article content:
+Complete article content with the late detail about extra ferry boats.
+Article link: https://news.example/bridge
+Link snapshot: (none)
+Media: (none)
+
+=== SCRIPT TO REVIEW ===
+
+Bob (style documentary): Harbor bridge closes Monday. The Harbor Gazette says the closure runs for six weeks.
+
+=== PRIOR REVIEWS ===
+
+No prior reviews.
+
+Apply the same standard every round. Earlier reviews are context only; report every issue you find in the script before you.</code></pre>
+<h2 id="6-call-in-story-gate--jev-request">6. Call-in story gate — Jev request</h2>
+<h3 id="state">State</h3>
+<pre class="text"><code>Roommate rent split after a raise
+I (27F) have lived with Maya (28F) for three years in a two-bedroom apartment. We have always split the $2,700 rent 50/50 because that was what we agreed when we moved in. I am a veterinary technician and until last month I made $46,000. Maya works in tech sales; she told me she cleared $118,000 last year.
+
+Last week I got a promotion and a raise to $54,000. Maya found out from a mutual friend and said it was time to &quot;do the fair thing&quot;: I should pay $1,900 and she should pay $800, since she makes more than twice what I do. She says this is the arrangement her sister has with her partner. I said that is not what we agreed and $1,900 is more than half my take-home. She said I was being greedy because her job is &quot;more stressful&quot; and she barely uses the living room.
+
+We have separate bedrooms of almost the same size. She pays for her own car and I take the bus. She also bought us a $400 air fryer last month and keeps bringing it up. We have been friends since college and I do not want to move. What do I say to her?
+Comments:
+Comment 1: You both earn enough to pay 50/50. $1,900 would be almost 42 percent of your gross pay. Her income is not a bill you owe.
+Comment 2: If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number.
+Comment 3: Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say.
+Comment 4 [OP]: She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.</code></pre>
+<h3 id="question-good_seed">Question <code>good_seed</code></h3>
+<pre class="json"><code>{
+  &quot;type&quot;: &quot;noul&quot;,
+  &quot;instructions&quot;: &quot;A Social Radio call-in is a short spoken exchange between two hosts and one caller about the caller’s problem. Could a writer turn this material into a compelling Social Radio call-in by adding context, scenes and detail?&quot;,
+  &quot;criteria&quot;: {
+    &quot;true&quot;: &quot;Yes. There is a promising idea, person, situation or story here that a writer could build a compelling call-in from, with expansion.&quot;,
+    &quot;false&quot;: &quot;No. There is no plausible way to build a compelling call-in from this material, even with expansion.&quot;
+  }
+}</code></pre>
+<p>This state and question are the whole request. Jev answers <code>answers.good_seed.noul</code> (0–1); code maps 0.70 or higher to good, otherwise bad. There is no score, written reason or reason-code list.</p>
+<h2 id="7-news-story-gate--jev-request">7. News story gate — Jev request</h2>
+<h3 id="state-1">State</h3>
+<pre class="text"><code>Article 1
+Title: Harbor bridge closes Monday
+Summary: Complete article summary about the harbor bridge closure.
+Content: Complete article content with the late detail about extra ferry boats.</code></pre>
+<h3 id="question-good_seed-1">Question <code>good_seed</code></h3>
+<pre class="json"><code>{
+  &quot;type&quot;: &quot;noul&quot;,
+  &quot;instructions&quot;: &quot;A Social Radio news roundup is Bob’s short single-voice rundown of current news stories. Could a writer turn this material into a compelling Social Radio news roundup by adding context, scenes and detail?&quot;,
+  &quot;criteria&quot;: {
+    &quot;true&quot;: &quot;Yes. There is a promising idea, person, situation or story here that a writer could build a compelling news roundup from, with expansion.&quot;,
+    &quot;false&quot;: &quot;No. There is no plausible way to build a compelling news roundup from this material, even with expansion.&quot;
+  }
+}</code></pre>
+<p>This state and question are the whole request. Jev answers <code>answers.good_seed.noul</code> (0–1); code maps 0.70 or higher to good, otherwise bad. There is no score, written reason or reason-code list.</p>
+
+    <p class="doc-back"><a href="index.html">← All docs</a> · <a href="content-pipeline.html">Content pipeline</a> · <a href="script-format.md">Script rules</a> · <a href="prompts.md">This page in Markdown</a></p>
+    </main>
+  </div>
+</div>
+<script>
+(() => {
+  const toc = document.querySelector('.prompt-toc');
+  const links = toc ? [...toc.querySelectorAll('a')] : [];
+  const targets = links.map((link) => document.getElementById(link.hash.slice(1))).filter(Boolean);
+  for (const target of targets) if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  function setCurrent(id) {
+    for (const link of links) {
+      const active = link.hash.slice(1) === id;
+      link.classList.toggle('target-current', active);
+      link.setAttribute('aria-current', active ? 'true' : 'false');
+    }
+  }
+  if (toc && CSS.supports('scroll-target-group: auto')) {
+    const sync = () => {
+      const current = toc.querySelector('a:target-current');
+      if (current) setCurrent(current.hash.slice(1));
+    };
+    sync();
+    requestAnimationFrame(sync);
+    window.addEventListener('load', sync);
+    document.addEventListener('scrollend', sync);
+  } else if (targets.length) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) if (entry.isIntersecting) setCurrent(entry.target.id);
+    }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+    targets.forEach((target) => observer.observe(target));
+  }
+  if (!document.querySelector('.prompt-toc a[aria-current="true"]') && targets.length) setCurrent(targets[0].id);
+  const main = document.querySelector('main.prompt-content');
+  let lastH2 = '';
+  let lastH3 = '';
+  for (const el of main ? main.children : []) {
+    if (el.tagName === 'H2') { lastH2 = el.textContent.replace(/\s+/g, ' ').trim(); lastH3 = ''; }
+    if (el.tagName === 'H3') lastH3 = el.textContent.replace(/\s+/g, ' ').trim();
+    if (el.tagName !== 'PRE') continue;
+    const code = el.querySelector('code') || el;
+    if (!code.id) code.id = 'prompt-code-' + Math.random().toString(36).slice(2, 10);
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    el.parentNode.insertBefore(wrap, el);
+    const tools = document.createElement('div');
+    tools.className = 'code-tools';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy-btn';
+    button.setAttribute('command', '--copy');
+    button.setAttribute('commandfor', code.id);
+    button.setAttribute('aria-label', 'Copy ' + [lastH2, lastH3].filter(Boolean).join(' — '));
+    const tip = document.createElement('span');
+    tip.className = 'copy-tip';
+    tip.setAttribute('role', 'status');
+    tools.append(button, tip);
+    wrap.append(tools, el);
+  }
+  const timers = new WeakMap();
+  function report(button, ok) {
+    const tip = button.nextElementSibling;
+    clearTimeout(timers.get(button));
+    button.removeAttribute('data-copied');
+    button.removeAttribute('data-failed');
+    tip.textContent = '';
+    void button.offsetWidth;
+    button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+    requestAnimationFrame(() => { tip.textContent = ok ? 'Copied' : 'Copy failed'; });
+    timers.set(button, setTimeout(() => {
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      tip.textContent = '';
+    }, 2000));
+  }
+  function fallbackCopy(text) {
+    const active = document.activeElement;
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+    document.body.append(field);
+    field.select();
+    try { return document.execCommand('copy'); } finally { field.remove(); if (active && active.focus) active.focus({ preventScroll: true }); }
+  }
+  async function copy(button, target) {
+    if (!target) return;
+    const text = target.textContent.trim();
+    if (!text) return;
+    let ok = true;
+    try { await navigator.clipboard.writeText(text); } catch { ok = false; }
+    if (!ok) ok = fallbackCopy(text);
+    report(button, ok);
+  }
+  document.addEventListener('command', (event) => {
+    if (event.command === '--copy') copy(event.source, event.target);
+  }, true);
+  if (!('command' in HTMLButtonElement.prototype)) {
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('button[command="--copy"]');
+      if (!button) return;
+      copy(button, document.getElementById(button.getAttribute('commandfor')));
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -74,7 +74,3 @@ media-tools/library/files/
 # Python renderer tooling
 __pycache__/
 *.py[cod]
-
-# VitePress
-docs/.vitepress/cache
-docs/.vitepress/dist
