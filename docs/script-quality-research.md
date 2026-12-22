@@ -453,12 +453,7 @@ Apply the same standard every round. Earlier reviews are context only; report ev
 ### State
 
 ```text
-Social Radio story-gate state. Judge whether this material is a strong seed for a Social Radio story.
-
-Kind: call_in
 Story title: Roommate rent split after a raise
-Material version: 1
-Included items: 1
 
 Item 1:
   Item kind: reddit_post
@@ -533,12 +528,7 @@ This state and question are the whole request. Jev answers `answers.good_seed.no
 ### State
 
 ```text
-Social Radio story-gate state. Judge whether this material is a strong seed for a Social Radio story.
-
-Kind: news_roundup
 Story title: Harbor bridge closure
-Material version: 1
-Included items: 1
 
 Item 1:
   Item kind: rss_article

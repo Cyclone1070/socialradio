@@ -607,7 +607,7 @@ describe('story gate prompt helpers and prechecks', () => {
       }
     });
 
-    it('includes kind, titles, sources, publication times and complete Reddit material', () => {
+    it('includes titles, sources, publication times and complete Reddit material', () => {
       const longBody = 'BODY_START ' + 'body detail '.repeat(500) + 'BODY_END';
       const comments = [
         makeComment(
@@ -667,7 +667,8 @@ describe('story gate prompt helpers and prechecks', () => {
 
       const { state } = buildStoryGatePrompt(request);
 
-      expect(state).toContain('call_in');
+      expect(state).not.toContain('Kind:');
+      expect(state).not.toContain('Material version');
       expect(state).toContain(LONG_TITLE);
       expect(state).toContain('Unique Reddit item title');
       expect(state).toContain('r/uniqueposts');
@@ -713,7 +714,8 @@ describe('story gate prompt helpers and prechecks', () => {
 
       const { state } = buildStoryGatePrompt(request);
 
-      expect(state).toContain('news_roundup');
+      expect(state).not.toContain('Kind:');
+      expect(state).not.toContain('Material version');
       expect(state).toContain(LONG_TITLE);
       expect(state).toContain('Unique news article title');
       expect(state).toContain('Unique News Feed');

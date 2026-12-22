@@ -149,14 +149,7 @@ function appendMedia(lines: string[], media: readonly PostMediaData[]): void {
 
 export function buildStoryGateState(request: StoryGateRequest): string {
   const lines: string[] = [];
-  lines.push(
-    'Social Radio story-gate state. Judge whether this material is a strong seed for a Social Radio story.',
-  );
-  lines.push('');
-  lines.push('Kind: ' + request.kind);
   lines.push('Story title: ' + request.title);
-  lines.push('Material version: ' + request.materialVersion);
-  lines.push('Included items: ' + request.items.length);
 
   request.items.forEach((item: StoryItemMaterial, index: number) => {
     lines.push('');

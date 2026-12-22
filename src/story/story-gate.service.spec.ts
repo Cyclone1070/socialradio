@@ -353,7 +353,6 @@ describe('StoryGateService', () => {
     const request = gateClient.decide.mock.calls[0][0];
     expect(request.questions.good_seed.instructions).toContain('call-in');
     expect(request.questions.good_seed.type).toBe('noul');
-    expect(request.state).toContain('Kind: call_in');
     expect(request.state).toContain(CALL_IN_TITLE);
     expect(request.state).toContain(POST_TITLE);
     expect(request.state).toContain('r/programming');
@@ -400,7 +399,6 @@ describe('StoryGateService', () => {
 
     expect(result.approved).toBe(1);
     const request = gateClient.decide.mock.calls[0][0];
-    expect(request.state).toContain('Kind: news_roundup');
     expect(request.state).toContain(NEWS_TITLE);
     expect(request.state).toContain(RSS_TITLE);
     expect(request.state).toContain('Example Feed');
