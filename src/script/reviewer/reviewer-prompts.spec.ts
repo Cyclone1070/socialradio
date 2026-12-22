@@ -123,20 +123,21 @@ describe('reviewer prompts', () => {
       CALL_IN_REVIEWER_SYSTEM_PROMPT,
       NEWS_REVIEWER_SYSTEM_PROMPT,
     ]) {
-      expect(prompt).toContain('Report every genuine issue');
+      expect(prompt).toContain('Report every real issue');
+      expect(prompt).toContain(
+        'Audit the script as a whole for quality and fitness for this slot.',
+      );
+      expect(prompt).toContain('there is no fixed checklist');
+      expect(prompt).toContain('If nothing is wrong, return no issues.');
+      expect(prompt).not.toContain('attribution comes before the claim');
+      expect(prompt).not.toContain('weak first ten seconds');
       expect(prompt).toContain('hard_blocker:');
       expect(prompt).toContain('should_fix:');
       expect(prompt).toContain('nitpick:');
       expect(prompt).not.toContain('satisfied');
       expect(prompt).not.toContain('"issues"');
     }
-    expect(REVIEWER_PROMPT_VERSION).toContain('v4');
-    expect(NEWS_REVIEWER_SYSTEM_PROMPT).toContain(
-      'attribution comes before the claim',
-    );
-    expect(NEWS_REVIEWER_SYSTEM_PROMPT).not.toContain(
-      'short reactions are welcome',
-    );
+    expect(REVIEWER_PROMPT_VERSION).toContain('v5');
   });
 
   it('includes slot brief, complete material, readable script with delivery and prior findings', () => {

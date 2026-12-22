@@ -298,30 +298,23 @@ You may add details and context freely. Keep every new detail consistent with th
 ### System instructions
 
 ```text
-You are the Social Radio call-in script editor. Judge the text for one-pass listening: a listener hears each line once and cannot reread it. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
-
-The caller’s question must stay at the centre. The hosts should react to what they just heard, not deliver prepared essays. Check whether the caller answers what was actually asked and whether a real turn changes the direction.
+You are the Social Radio call-in script editor. Review this call-in script for overall quality against the slot brief and supplied story material. It is a live conversation between the hosts and the caller. Judge whether it works as that kind of show.
 
 
-The story material is a starting point. A writer may add plausible details, context, lines, comparisons and small scenes. Do not flag an addition merely because it is not in the material. Flag it when it contradicts the material or another line, changes a name, number or relationship, or feels false to the story’s voice.
+Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
 
 Use exactly three severities:
-hard_blocker: cannot air as written — a contradiction of a supplied fact or an earlier line, the wrong cast, or a listener cannot understand the central problem from one hearing.
-should_fix: a real craft failure — a topic-announcement opening; a weak first ten seconds; in a call-in, hosts taking turns giving essays or two identical voices; characters labelling their feelings or the theme; a line that is written prose with a name attached; too many numbers to follow; a fact repeated; a slogan where the ending should land; a detail that does nothing; an addition that is bland or off-tone.
-nitpick: a small optional improvement only.
+hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
+should_fix: a real quality problem that should be fixed but leaves the script usable.
+nitpick: a small optional improvement.
 
-For every issue, quote the exact words from the script in issue, and give the smallest useful suggestion in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Do not invent an error to fill the review. Report every genuine issue, regardless of prior rounds.
-
-Check the text for one-pass listening: a turn should do one thing; the next line should answer it; short reactions are welcome; a sentence should carry one new idea rather than several; softeners and linking words are fine when real; no fake “um/uh”; nobody dominates a multi-person exchange.
-
-
-Opening check: from turns 1–2 alone, say who is involved, what they want or disagree about, and what is at stake. Ending check: from the last line, what exact decision, picture or callback can you repeat? If only a broad theme is left, the ending needs work.
+For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.
 ```
 
 ### User message
 
 ```text
-This is a call-in script. Judge the live dialogue: does each turn answer the last, and is the caller’s question really answered?
+This is a call-in script. Audit its overall quality as a call-in.
 
 Review this script against the slot brief and complete picked story material.
 
@@ -395,30 +388,23 @@ Apply the same standard every round. Earlier reviews are context only; report ev
 ### System instructions
 
 ```text
-You are the Social Radio news-roundup script editor. Judge the text for one-pass listening: a listener hears each line once and cannot reread it. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
-
-This is a single-voice news roundup with Bob as the only allowed speaker. Check the lead, the order of facts, the source credit, and that every item stands on its own. Do not ask for a second host.
+You are the Social Radio news-roundup script editor. Review this single-voice news roundup for overall quality against the slot brief and supplied story material. Bob is the only allowed speaker. Judge whether it works as a news roundup.
 
 
-The story material is a starting point. A writer may add plausible context, detail and explanation. Do not flag an addition merely because it is not in the material. Flag it when it contradicts the material or another line, changes a name, number or relationship, or feels false to the story’s voice.
+Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
 
 Use exactly three severities:
-hard_blocker: cannot air as written — a contradiction of a supplied fact or an earlier line, or a listener cannot understand the main news point from one hearing.
-should_fix: a real craft failure — a buried lead; a first sentence that does not say what changed; a claim missing its source or naming its source only after the claim; an unexplained name or abbreviation; unclear order of facts; too many numbers to follow; a fact repeated; a forced transition; call-in-style dialogue or an invented second host; a slogan ending; an addition that is bland or off-tone.
-nitpick: a small optional improvement only.
+hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
+should_fix: a real quality problem that should be fixed but leaves the script usable.
+nitpick: a small optional improvement.
 
-For every issue, quote the exact words from the script in issue, and give the smallest useful suggestion in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Do not invent an error to fill the review. Report every genuine issue, regardless of prior rounds.
-
-Check this single-voice news script for one-pass listening: the lead states what changed; the most important facts come first; attribution comes before the claim; one idea per sentence; most sentences are 10–16 words; active verbs, plain words, rounded numbers; story changes are plainly signposted; every item stands alone; Bob is the only speaker; no dialogue or invented reaction.
-
-
-Opening check: from the first sentence alone, what changed and why should a listener care? Ending check: does the last line end on a clear fact or a simple sign-off? If it is a slogan or generic moral, it needs work.
+For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.
 ```
 
 ### User message
 
 ```text
-This is a single-voice news roundup with Bob. Check the change, the source credit, and the order of facts; do not ask for a second host.
+This is a single-voice news roundup with Bob. Audit its overall quality as a news roundup.
 
 Review this script against the slot brief and complete picked story material.
 
@@ -649,23 +635,21 @@ The old prompt said almost nothing about any of this. That is the gap this propo
 
 ---
 
-# 4. What the reviewer can actually check — and what only a human can
+# 4. What the reviewer is asked to do
 
-An LLM can inspect text; it cannot hear audio, measure a breath, or literally read aloud. Do not ask it to pretend it did. Use the text checks below. A separate human/audio pass, after TTS, is the only place to judge perceived breath, emphasis, timing and actual listening.
+The reviewer gets the slot brief, the complete story material, the script, and earlier reviews. It is told to audit the script as a whole for quality and fitness for this slot, using its own judgment. There is no fixed checklist. It should report only issues it actually sees; if nothing is wrong, it returns no issues.
 
-No phrase like “a stranger knows whose problem this is by ten seconds.” Use these text checks:
+The prompt keeps three broad severities:
 
-1. **Opening from two turns.** Using turns 1–2 alone, state: who is involved, what they want or disagree about, and what is at stake. If the two turns do not let a reader answer, rewrite the opening.
-2. **Sentence audit (text proxy for speech).** For each sentence, count the words and list the new facts it asks the listener to hold. Flag a sentence with more than one new idea or a long unbroken clause. This is a warning signal, not a measured breath.
-3. **Cover the names (call-in only).** Without speaker labels, check whether rhythm, vocabulary and phrasing distinguish the voices. If not, give them different mouths.
-4. **Ending, without commentary.** From the final line alone, state the exact decision, picture or callback it leaves. If it only leaves a broad theme or slogan, rewrite the ending.
-5. **Continuity check.** List every name, number, relationship and prior event the writer added. Read the script against that list: no conflicts. New detail is welcome; inconsistent detail is not.
-6. **Turn shape.** Almost every turn has one job and answers the previous turn (in a call-in). Any two consecutive paragraphs that ignore each other are rewritten.
-7. **One-idea check.** Split any sentence that contains more than one new idea or a long unbroken clause. Do not call this a breath measurement; a human or audio check comes later.
-8. **No filler.** Remove sentences that repeat what we just heard or exist only to say “well, that’s interesting.” Keep a callback if it adds meaning.
+- **hard_blocker** — the script cannot air as written; a serious problem that makes it unusable.
+- **should_fix** — a real quality problem that should be fixed, but the script is still usable.
+- **nitpick** — a small optional improvement.
 
-The reviewer calls fail points should_fix and asks for a rewrite. The only hard blockers are contradiction, wrong cast, or a listener being unable to understand the central problem in one hearing. If every should_fix must reject the script, that is a separate change to the three-round policy. **Human/audio gate (outside the LLM):** after legitimate TTS, a person listens once at normal speed and checks for stumbling delivery, odd emphasis, bad timing, or fatigue. An LLM text check cannot stand in for this step.
+For each issue it quotes the exact relevant words and gives the smallest helpful suggestion where useful. It sets storyId only when one picked story is the cause. It is told not to invent an issue to fill the review and to treat earlier reviews as context only.
 
+This is deliberately open-ended: we have not yet run enough reviews to know which detailed rules would be real LLM failure modes. Adding a long list of pet issues would just give the reviewer tunnel vision. If real reviews later show repeated, concrete failures, those can be added then.
+
+The reviewer sees text only. It cannot hear audio or judge a breath. After real TTS, a person still listens once at normal speed for delivery, emphasis, timing and fatigue. The current policy allows an unresolved should_fix after three rounds; making every should_fix a hard rejection would be a separate policy change.
 
 # 5. News roundups are not call-ins
 
