@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-22",
+  "kind": "call_in",
+  "synthetic": true,
+  "note": "Constructed stimulus for a blind writing control. Not factual reporting and not a real Reddit thread.",
+  "stimulus": {
+    "slot": {
+      "id": "slot-1",
+      "kind": "call_in",
+      "durationSeconds": 60,
+      "focus": "Rent fairness after a raise"
+    },
+    "continuityDirective": "[welcome-back] Continue naturally after the break.",
+    "story": {
+      "id": "story-rent-1",
+      "title": "Roommate rent split after a raise",
+      "kind": "call_in",
+      "url": "https://www.reddit.com/r/AmItheAsshole/comments/rent-raise/example/",
+      "score": 1847,
+      "postKind": "text",
+      "body": "I (27F) have lived with Maya (28F) for three years in a two-bedroom apartment. We have always split the $2,700 rent 50/50 because that was what we agreed when we moved in. I am a veterinary technician and until last month I made $46,000. Maya works in tech sales; she told me she cleared $118,000 last year.\n\nLast week I got a promotion and a raise to $54,000. Maya found out from a mutual friend and said it was time to \"do the fair thing\": I should pay $1,900 and she should pay $800, since she makes more than twice what I do. She says this is the arrangement her sister has with her partner. I said that is not what we agreed and $1,900 is more than half my take-home. She said I was being greedy because her job is \"more stressful\" and she barely uses the living room.\n\nWe have separate bedrooms of almost the same size. She pays for her own car and I take the bus. She also bought us a $400 air fryer last month and keeps bringing it up. We have been friends since college and I do not want to move. What do I say to her?",
+      "comments": [
+        {
+          "author": "rentlogic",
+          "score": 391,
+          "body": "You both earn enough to pay 50/50. $1,900 would be almost 42 percent of your gross pay. Her income is not a bill you owe."
+        },
+        {
+          "author": "second_opinion",
+          "score": 122,
+          "body": "If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number."
+        },
+        {
+          "author": "oldfriend",
+          "score": -8,
+          "body": "Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say."
+        },
+        {
+          "author": "throwaway_rent_split",
+          "score": 54,
+          "isOp": true,
+          "body": "She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too."
+        }
+      ]
+    }
+  },
+  "prompts": {
+    "outline_system": "You are the Social Radio script writer. Complete the requested writing task using the supplied slot brief and story material.",
+    "script_system": "You are the Social Radio script writer. Complete the requested writing task using the supplied slot brief and story material.",
+    "formatting_note": "The prompts interpolated the slot brief, allowed speakers, complete story material, the four exact outline headers, then the outline; output-only JSON shape/schema instructions were added separately as the runtime would do."
+  },
+  "outline": "## STEP 1: HOST INTRO & HOOK\n- Nina: “Welcome back after the break. Our caller got a raise—so why does her roommate now want her to pay 70% of the rent?”\n- Sam: Set the table: a $2,700 two-bedroom, three years of 50/50, and a friendship since college. Hand to Caller.\n\n## STEP 2: CALLER NARRATIVE BEATS\n- Caller: She and Maya have shared a two-bedroom with almost equal rooms for three years. The $2,700 rent has always been split 50/50—$1,350 each—as agreed when they moved in.\n- The trigger: Caller’s promotion and raise as a veterinary technician, from $46,000 to $54,000. Maya heard from a mutual friend and demanded a new “fair” split: Caller $1,900, Maya $800.\n- Maya’s case: She earns $118,000, says this is how her sister splits with her partner, calls Caller greedy, and argues her job is more stressful and she barely uses the living room.\n- Caller’s pushback: $1,900 is more than half her take-home. Maya has never covered her rent; she once paid for a birthday dinner, and the $400 air fryer was a gift for both. “What do I say? I don’t want to move or lose the friendship.”\n\n## STEP 3: ROOM DYNAMICS & ANGLE EXTENSION\n- Nina: Anchor the call in the agreement: equal bedrooms support equal shares. A raise changes Caller’s budget, not their terms; Maya’s higher income is not a bill Caller owes.\n- Sam: Run the numbers: $1,900 is 70% of the rent and nearly 42% of Caller’s $54,000 gross pay, versus 30% at $1,350. If income were really the yardstick, $54,000 next to $118,000 points to about $850 for Caller, not $1,900. Stress and living-room habits are not a rent surcharge.\n- Nina: Note the process: Maya heard the news from a mutual friend, then arrived with a number rather than a concern. The air fryer was a shared gift, not leverage; her sister’s arrangement isn’t their lease.\n- Sam: Acknowledge income-scaled splits can suit couples, but equal-room roommates can fairly keep 50/50. A voluntary gesture would be generosity, not an obligation.\n- Caller: Reacts with relief, but still wants a way to protect the friendship.\n\n## STEP 4: VERDICT & OUTRO\n- Nina: Verdict: hold the 50/50 split and reject the $1,900 demand. If Caller freely chooses to offer more, $1,400 would be generous—never required.\n- Sam: Give Caller the words: “My raise doesn’t mean I owe 70%. I’m staying at $1,350, and I’m open to an honest conversation.” Advise an in-person talk grounded in the original agreement.\n- Caller: Agrees she can say that and will talk to Maya.\n- Nina: “A raise changes what you can afford—not what you owe.” Tease what’s next and sign off.",
+  "script": [
+    {
+      "speaker": "Nina",
+      "text": "Welcome back. Our caller got a raise—so why does her roommate want 70% of the rent?",
+      "delivery": {
+        "style": "warm",
+        "pace": "fast"
+      }
+    },
+    {
+      "speaker": "Sam",
+      "text": "$2,700 two-bedroom, three years of 50/50, college friends. Your call.",
+      "delivery": {
+        "style": "calm",
+        "pace": "fast"
+      }
+    },
+    {
+      "speaker": "Caller",
+      "text": "We've split $2,700—$1,350 each. I got a vet-tech raise, $46,000 to $54,000. Maya heard from a mutual friend and demanded $1,900 from me, $800 from her.",
+      "delivery": {
+        "style": "serious",
+        "pace": "fast"
+      }
+    },
+    {
+      "speaker": "Nina",
+      "text": "She earns $118,000?",
+      "delivery": {
+        "style": "serious",
+        "pace": "fast"
+      }
+    },
+    {
+      "speaker": "Caller",
+      "text": "Says her job's more stressful, barely uses the living room, and calls me greedy. But $1,900 is over half my take-home. She's never covered my rent; her $400 air fryer was a shared gift, not leverage.",
+      "delivery": {
+        "style": "serious",
+        "pace": "fast"
+      }
+    },
+    {
+      "speaker": "Sam",
+      "text": "$1,900 is 70% of rent and 42% of your gross; $1,350 is 30%. Income-scaled, about $850. Stress isn't a surcharge. Income-scaling suits couples; roommates can fairly keep 50/50.",
+      "delivery": {
+        "style": "serious",
+        "pace": "fast"
+      }
+    },
+    {
+      "speaker": "Nina",
+      "text": "Equal rooms, equal shares. Your raise changes your budget, not your agreement; her income isn't a bill you owe. She brought a number—not a concern. Her sister's arrangement isn't your lease.",
+      "delivery": {
+        "style": "serious",
+        "pace": "fast"
+      }
+    },
+    {
+      "speaker": "Caller",
+      "text": "I'm relieved—but I don't want to lose the friendship. What do I say?",
+      "delivery": {
+        "style": "warm",
+        "pace": "slow"
+      }
+    },
+    {
+      "speaker": "Nina",
+      "text": "Hold 50/50; reject the $1,900 demand. If you freely choose, $1,400 would be generous—never required.",
+      "delivery": {
+        "style": "calm",
+        "pace": "slow"
+      }
+    },
+    {
+      "speaker": "Sam",
+      "text": "Say: “My raise doesn't mean I owe 70%. I'm staying at $1,350, and I'm open to an honest conversation.” In person, grounded in the original agreement.",
+      "delivery": {
+        "style": "warm",
+        "pace": "slow"
+      }
+    },
+    {
+      "speaker": "Caller",
+      "text": "I can say that. I'll talk to Maya.",
+      "delivery": {
+        "style": "warm",
+        "pace": "fast"
+      }
+    },
+    {
+      "speaker": "Nina",
+      "text": "“A raise changes what you can afford—not what you owe.” More after this.",
+      "delivery": {
+        "style": "warm",
+        "pace": "slow"
+      }
+    }
+  ],
+  "measurements": {
+    "spokenWords": 225,
+    "turns": 12,
+    "medianTurnWords": 15.5,
+    "meanTurnWords": 18.75,
+    "turnsAtMost4Words": 1,
+    "questions": 3,
+    "contractions": 13,
+    "emDashes": 6,
+    "styles": {
+      "warm": 5,
+      "serious": 5,
+      "calm": 2
+    },
+    "pace": {
+      "fast": 8,
+      "slow": 4
+    }
+  },
+  "notes": [
+    "Fresh subagents; no research or quality rubric was in their context.",
+    "Second subagent received the outline from the first.",
+    "The script uses only source facts for its numbers.",
+    "A reproduction would need the same model and prompts; this is a research example, not a benchmark."
+  ]
+}

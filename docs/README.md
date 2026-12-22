@@ -21,6 +21,8 @@ Last verified against the repository: **2026-12-22**.
 | TTS quality gates | Approved structural-v1 gate, Libra terminal-frame gate, echo/comb gate, listening | [tts/quality-gates.md](tts/quality-gates.md) |
 | Multi-instance | App and pipeline workers are safe; one fetcher per egress IP; holds are scoped to the buffer claim | [operations/scaling.md](operations/scaling.md) |
 
+Research proposal (not adopted): the evidence review, quality bar and draft writer/reviewer/story-gate prompts are in [script-quality-research.md](script-quality-research.md).
+
 ## Read by task
 
 | If you are... | Read |
