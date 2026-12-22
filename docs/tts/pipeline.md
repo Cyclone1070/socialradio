@@ -163,6 +163,27 @@ reduction/kernel paths, and small logit differences can tip an autoregressive
 sample. This is not evidence that quality is worse; WER/listening are not
 measured. See `tts/renderer/benchmarks/2026-12-22-l4-batching-control.json`.
 
+### Larger-batch sweep and quality check
+
+The 64-turn run (254.8 s audio) improved from a 36.36 s per-turn baseline to
+13.34 s at a true 64-prompt batch (2.73x, 4.10 GiB peak VRAM). At 128 turns
+(509.6 s), 64 prompts took 26.75 s and 128 prompts 25.89 s (2.83x, 6.73 GiB).
+At 256 turns (1,020.6 s), 128 prompts took 52.70 s (2.78x, 4.97 GiB) while 256
+prompts took 55.92 s (2.62x, 12.31 GiB): throughput turns down before memory
+does. A 384-prompt batch succeeded (84.93 s, 17.79 GiB); 512 prompts hit CUDA
+OOM (21.34 GiB of the 22.08 GiB L4). The best measured throughput is around
+128 prompts, not the largest feasible batch. Full records:
+`tts/renderer/benchmarks/2026-12-22-l4-batching-sweep.json`.
+
+The approved structural-v1 gate was then run on eight sampled baseline/batch-256
+pairs. WER was 0% for both paths and clipping was clean. Without the invalid
+cross-take STOI comparison (different stochastic takes are not a pre-FX source),
+the absolute quality-predictor gate was not clean for either: baseline had
+2 pass / 5 warn / 1 fail, batch-256 had 2 pass / 3 warn / 3 fail. Mean UTMOS was
+4.150 vs 4.100, DNSMOS-overall 2.788 vs 2.634, and NISQA-MOS 2.134 vs 2.497 —
+mixed, not a clean win. This is not enough evidence to say batching is safe,
+so it stays **disabled** pending the listening gate and further quality work.
+
 ## Known limits
 
 - Libra terminal thump is intermittent. The online worker always applies the
@@ -195,4 +216,4 @@ measured. See `tts/renderer/benchmarks/2026-12-22-l4-batching-control.json`.
    pre-screens.
 2. Benchmark GPU memory snapshots and T4 vs L4 after production inter-arrival
    data; run the quality gates on turn batching before deciding whether to
-   enable it (speed already measured at 2.5x).
+   enable it (speed measured at 2.83x on 128 prompts; quality not cleared).

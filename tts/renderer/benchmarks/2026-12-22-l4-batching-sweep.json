@@ -1,0 +1,559 @@
+{
+  "description": "L4 batching sweep after the 32-turn pilot, capacity ceiling and structural-v1 quality comparison for batch-256.",
+  "sweep": {
+    "64": {
+      "turns": 64,
+      "audioSeconds": 254.8,
+      "loadSeconds": 10.1,
+      "baseline": {
+        "secondsTimed": [
+          37.33,
+          36.361
+        ],
+        "medianSeconds": 36.361,
+        "peakVramGiB": 1.45,
+        "rtf": 0.1427
+      },
+      "batches": {
+        "1": {
+          "secondsTimed": [
+            36.147,
+            36.098
+          ],
+          "medianSeconds": 36.098,
+          "peakVramGiB": 1.45,
+          "rtf": 0.1417,
+          "speedupVsBaseline": 1.01,
+          "comparison": {
+            "name": "batch-1",
+            "turnsSameShape": 64,
+            "turnsLengthMismatch": [],
+            "sampleCorrelationMin": 1.0
+          }
+        },
+        "8": {
+          "secondsTimed": [
+            15.75,
+            15.806
+          ],
+          "medianSeconds": 15.75,
+          "peakVramGiB": 1.76,
+          "rtf": 0.0618,
+          "speedupVsBaseline": 2.31,
+          "comparison": {
+            "name": "batch-8",
+            "turnsSameShape": 6,
+            "turnsLengthMismatch": [
+              {
+                "turn": 0,
+                "baselineSamples": 72960,
+                "batchedSamples": 80640
+              },
+              {
+                "turn": 1,
+                "baselineSamples": 101760,
+                "batchedSamples": 103680
+              },
+              {
+                "turn": 2,
+                "baselineSamples": 126720,
+                "batchedSamples": 107520
+              },
+              {
+                "turn": 3,
+                "baselineSamples": 74880,
+                "batchedSamples": 88320
+              },
+              {
+                "turn": 4,
+                "baselineSamples": 113280,
+                "batchedSamples": 117120
+              }
+            ],
+            "sampleCorrelationMin": -0.028444377898467554
+          }
+        },
+        "16": {
+          "secondsTimed": [
+            15.673,
+            15.642
+          ],
+          "medianSeconds": 15.642,
+          "peakVramGiB": 1.98,
+          "rtf": 0.0614,
+          "speedupVsBaseline": 2.32,
+          "comparison": {
+            "name": "batch-16",
+            "turnsSameShape": 8,
+            "turnsLengthMismatch": [
+              {
+                "turn": 0,
+                "baselineSamples": 72960,
+                "batchedSamples": 74880
+              },
+              {
+                "turn": 1,
+                "baselineSamples": 101760,
+                "batchedSamples": 97920
+              },
+              {
+                "turn": 2,
+                "baselineSamples": 126720,
+                "batchedSamples": 113280
+              },
+              {
+                "turn": 3,
+                "baselineSamples": 74880,
+                "batchedSamples": 67200
+              },
+              {
+                "turn": 4,
+                "baselineSamples": 113280,
+                "batchedSamples": 124800
+              }
+            ],
+            "sampleCorrelationMin": -0.046148871715007166
+          }
+        },
+        "32": {
+          "secondsTimed": [
+            14.712,
+            14.668
+          ],
+          "medianSeconds": 14.668,
+          "peakVramGiB": 2.77,
+          "rtf": 0.0576,
+          "speedupVsBaseline": 2.48,
+          "comparison": {
+            "name": "batch-32",
+            "turnsSameShape": 6,
+            "turnsLengthMismatch": [
+              {
+                "turn": 0,
+                "baselineSamples": 72960,
+                "batchedSamples": 80640
+              },
+              {
+                "turn": 2,
+                "baselineSamples": 126720,
+                "batchedSamples": 109440
+              },
+              {
+                "turn": 3,
+                "baselineSamples": 74880,
+                "batchedSamples": 72960
+              },
+              {
+                "turn": 4,
+                "baselineSamples": 113280,
+                "batchedSamples": 115200
+              },
+              {
+                "turn": 5,
+                "baselineSamples": 113280,
+                "batchedSamples": 130560
+              }
+            ],
+            "sampleCorrelationMin": 0.026293072487396058
+          }
+        },
+        "64": {
+          "secondsTimed": [
+            13.339,
+            13.395
+          ],
+          "medianSeconds": 13.339,
+          "peakVramGiB": 4.1,
+          "rtf": 0.0524,
+          "speedupVsBaseline": 2.73,
+          "comparison": {
+            "name": "batch-64",
+            "turnsSameShape": 8,
+            "turnsLengthMismatch": [
+              {
+                "turn": 0,
+                "baselineSamples": 72960,
+                "batchedSamples": 80640
+              },
+              {
+                "turn": 2,
+                "baselineSamples": 126720,
+                "batchedSamples": 107520
+              },
+              {
+                "turn": 3,
+                "baselineSamples": 74880,
+                "batchedSamples": 72960
+              },
+              {
+                "turn": 4,
+                "baselineSamples": 113280,
+                "batchedSamples": 115200
+              },
+              {
+                "turn": 5,
+                "baselineSamples": 113280,
+                "batchedSamples": 126720
+              }
+            ],
+            "sampleCorrelationMin": -0.0035657969070297187
+          }
+        }
+      }
+    },
+    "128": {
+      "turns": 128,
+      "audioSeconds": 509.6,
+      "loadSeconds": 11.16,
+      "baseline": {
+        "secondsTimed": [
+          74.82,
+          73.254
+        ],
+        "medianSeconds": 73.254,
+        "peakVramGiB": 1.45,
+        "rtf": 0.1437
+      },
+      "batches": {
+        "64": {
+          "secondsTimed": [
+            26.766,
+            26.749
+          ],
+          "medianSeconds": 26.749,
+          "peakVramGiB": 3.2,
+          "rtf": 0.0525,
+          "speedupVsBaseline": 2.74,
+          "comparison": {
+            "name": "batch-64",
+            "turnsSameShape": 22,
+            "turnsLengthMismatch": [
+              {
+                "turn": 0,
+                "baselineSamples": 72960,
+                "batchedSamples": 80640
+              },
+              {
+                "turn": 2,
+                "baselineSamples": 126720,
+                "batchedSamples": 107520
+              },
+              {
+                "turn": 3,
+                "baselineSamples": 74880,
+                "batchedSamples": 72960
+              },
+              {
+                "turn": 4,
+                "baselineSamples": 113280,
+                "batchedSamples": 115200
+              },
+              {
+                "turn": 5,
+                "baselineSamples": 113280,
+                "batchedSamples": 126720
+              }
+            ],
+            "sampleCorrelationMin": -0.0035657969070297187
+          }
+        },
+        "128": {
+          "secondsTimed": [
+            25.891,
+            25.953
+          ],
+          "medianSeconds": 25.891,
+          "peakVramGiB": 6.73,
+          "rtf": 0.0508,
+          "speedupVsBaseline": 2.83,
+          "comparison": {
+            "name": "batch-128",
+            "turnsSameShape": 23,
+            "turnsLengthMismatch": [
+              {
+                "turn": 0,
+                "baselineSamples": 72960,
+                "batchedSamples": 82560
+              },
+              {
+                "turn": 1,
+                "baselineSamples": 101760,
+                "batchedSamples": 92160
+              },
+              {
+                "turn": 2,
+                "baselineSamples": 126720,
+                "batchedSamples": 117120
+              },
+              {
+                "turn": 3,
+                "baselineSamples": 74880,
+                "batchedSamples": 72960
+              },
+              {
+                "turn": 4,
+                "baselineSamples": 113280,
+                "batchedSamples": 126720
+              }
+            ],
+            "sampleCorrelationMin": -0.0841264250833833
+          }
+        }
+      }
+    },
+    "256": {
+      "turns": 256,
+      "audioSeconds": 1020.56,
+      "loadSeconds": 10.5,
+      "baseline": {
+        "secondsTimed": [
+          147.85,
+          146.412
+        ],
+        "medianSeconds": 146.412,
+        "peakVramGiB": 1.45,
+        "rtf": 0.1435
+      },
+      "batches": {
+        "128": {
+          "secondsTimed": [
+            52.904,
+            52.703
+          ],
+          "medianSeconds": 52.703,
+          "peakVramGiB": 4.97,
+          "rtf": 0.0516,
+          "speedupVsBaseline": 2.78,
+          "comparison": {
+            "name": "batch-128",
+            "turnsSameShape": 40,
+            "turnsLengthMismatch": [
+              {
+                "turn": 0,
+                "baselineSamples": 72960,
+                "batchedSamples": 82560
+              },
+              {
+                "turn": 1,
+                "baselineSamples": 101760,
+                "batchedSamples": 92160
+              },
+              {
+                "turn": 2,
+                "baselineSamples": 126720,
+                "batchedSamples": 117120
+              },
+              {
+                "turn": 3,
+                "baselineSamples": 74880,
+                "batchedSamples": 72960
+              },
+              {
+                "turn": 4,
+                "baselineSamples": 113280,
+                "batchedSamples": 126720
+              }
+            ],
+            "sampleCorrelationMin": -0.0841264250833833
+          }
+        },
+        "256": {
+          "secondsTimed": [
+            56.043,
+            55.916
+          ],
+          "medianSeconds": 55.916,
+          "peakVramGiB": 12.31,
+          "rtf": 0.0548,
+          "speedupVsBaseline": 2.62,
+          "comparison": {
+            "name": "batch-256",
+            "turnsSameShape": 32,
+            "turnsLengthMismatch": [
+              {
+                "turn": 1,
+                "baselineSamples": 101760,
+                "batchedSamples": 99840
+              },
+              {
+                "turn": 2,
+                "baselineSamples": 126720,
+                "batchedSamples": 107520
+              },
+              {
+                "turn": 3,
+                "baselineSamples": 74880,
+                "batchedSamples": 69120
+              },
+              {
+                "turn": 4,
+                "baselineSamples": 113280,
+                "batchedSamples": 128640
+              },
+              {
+                "turn": 5,
+                "baselineSamples": 113280,
+                "batchedSamples": 107520
+              }
+            ],
+            "sampleCorrelationMin": -0.0637835413389545
+          }
+        }
+      }
+    }
+  },
+  "capacity": [
+    {
+      "batchSize": 384,
+      "dispatchedPrompts": 384,
+      "ok": true,
+      "seconds": 84.93,
+      "peakVramGiB": 17.79,
+      "deviceGiB": 22.08
+    },
+    {
+      "batchSize": 512,
+      "ok": false,
+      "error": "OutOfMemoryError",
+      "message": "CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 22.08 GiB of which 325.62 MiB is free. Process 1 has 21.76 GiB memory in use. Of the allocated memory 21.36 GiB is allocated by PyTorch, with 15.88 MiB allocated in private pools (e.g., CUDA Graphs), and 129.11 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Manageme",
+      "peakVramGiB": 21.34,
+      "deviceGiB": 22.08
+    }
+  ],
+  "qualityAt256": {
+    "sampledTurnIndices": [
+      0,
+      32,
+      64,
+      96,
+      128,
+      160,
+      192,
+      224
+    ],
+    "wer": {
+      "baseline": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "batch256": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "meanPredictors": {
+      "utmos": {
+        "baseline": 4.15,
+        "batch256": 4.0997
+      },
+      "dnsmos.ovrl": {
+        "baseline": 2.7877,
+        "batch256": 2.6343
+      },
+      "nisqa.mos": {
+        "baseline": 2.1345,
+        "batch256": 2.4971
+      }
+    },
+    "withoutSourceGate": {
+      "baseline": [
+        {
+          "id": "turn-000",
+          "status": "warn",
+          "qualityLowCount": 1
+        },
+        {
+          "id": "turn-032",
+          "status": "warn",
+          "qualityLowCount": 1
+        },
+        {
+          "id": "turn-064",
+          "status": "pass",
+          "qualityLowCount": 0
+        },
+        {
+          "id": "turn-096",
+          "status": "warn",
+          "qualityLowCount": 1
+        },
+        {
+          "id": "turn-128",
+          "status": "warn",
+          "qualityLowCount": 1
+        },
+        {
+          "id": "turn-160",
+          "status": "warn",
+          "qualityLowCount": 1
+        },
+        {
+          "id": "turn-192",
+          "status": "warn",
+          "qualityLowCount": 1
+        },
+        {
+          "id": "turn-224",
+          "status": "fail",
+          "qualityLowCount": 2
+        }
+      ],
+      "batch256": [
+        {
+          "id": "turn-000",
+          "status": "pass",
+          "qualityLowCount": 0
+        },
+        {
+          "id": "turn-032",
+          "status": "fail",
+          "qualityLowCount": 2
+        },
+        {
+          "id": "turn-064",
+          "status": "fail",
+          "qualityLowCount": 2
+        },
+        {
+          "id": "turn-096",
+          "status": "fail",
+          "qualityLowCount": 2
+        },
+        {
+          "id": "turn-128",
+          "status": "warn",
+          "qualityLowCount": 1
+        },
+        {
+          "id": "turn-160",
+          "status": "warn",
+          "qualityLowCount": 1
+        },
+        {
+          "id": "turn-192",
+          "status": "pass",
+          "qualityLowCount": 0
+        },
+        {
+          "id": "turn-224",
+          "status": "warn",
+          "qualityLowCount": 1
+        }
+      ]
+    },
+    "withSourceGate": "All batch clips fail STOI only because source is a different stochastic take of the same line; this is an expected cross-take mismatch, not a valid quality delta. Do not use as a pass/fail comparison.",
+    "conclusion": "WER is 0 for both paths. Quality predictor gate is worse for more clips after batching; baseline itself also has warnings/failure. Not a clean pass either way, so batching remains disabled and needs listening."
+  }
+}
