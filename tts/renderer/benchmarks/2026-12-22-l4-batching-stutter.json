@@ -1,0 +1,51 @@
+{
+  "promptIndex": 7,
+  "text": "That is the question that keeps this show on the air.",
+  "voice": "nina",
+  "style": "tender",
+  "pace": "fast",
+  "seed": 20261228,
+  "sourceTurnCount": 128,
+  "reproducibility": {
+    "normalMatchesOriginal": true,
+    "batch128MatchesOriginal": true
+  },
+  "variants": {
+    "per-turn": {
+      "bytes": 130604,
+      "sha256": "0a35a7aeb39056d01d24b0ffabc7141e01d19856a52d8c9d14a1c4d81793098b",
+      "transcript": "That is the question that keeps this show on the air."
+    },
+    "1": {
+      "bytes": 130604,
+      "sha256": "0a35a7aeb39056d01d24b0ffabc7141e01d19856a52d8c9d14a1c4d81793098b",
+      "transcript": "That is the question that keeps this show on the air."
+    },
+    "8": {
+      "bytes": 157484,
+      "sha256": "864da1e0bd2b8009e9f53e4608b90a3d5da99d9be25685c5df7e2fbf1d8de065",
+      "transcript": "That is the question that keeps this show on the air."
+    },
+    "16": {
+      "bytes": 145964,
+      "sha256": "804e6d5783a359ae325c1ac7253556eb7af002b0e4a4e9f71ac9acfc68b6b1a4",
+      "transcript": "That is the question that keeps this show on the air."
+    },
+    "32": {
+      "bytes": 161324,
+      "sha256": "6e5f8f53feeab7d0b7093aad4a198b47efab7103a6ce696cbfe3882cb1593e7e",
+      "transcript": "That is the question that keeps this show on the air."
+    },
+    "64": {
+      "bytes": 142124,
+      "sha256": "ff71880f2e9af0281c10529149120583b353c3fd6b4524eeaeea02feff276de3",
+      "transcript": "That is the question that keeps this show on the air."
+    },
+    "128": {
+      "bytes": 172844,
+      "sha256": "d8ab10c92464eed4abf0938975a8617e1b17c1004bbc14a072ff0a7c09004efc",
+      "transcript": "That... that is the question that keeps this show on the air."
+    }
+  },
+  "finding": "Batch 128 reproducibly inserts a separate leading That before the intended That is... sentence; normal and batch sizes 1, 8, 16, 32 and 64 do not. Every batch size above 1 changes audio bytes from the per-turn take, but only 128 broke the transcript in this probe."
+}

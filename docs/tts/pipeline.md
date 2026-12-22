@@ -184,6 +184,15 @@ the absolute quality-predictor gate was not clean for either: baseline had
 mixed, not a clean win. This is not enough evidence to say batching is safe,
 so it stays **disabled** pending the listening gate and further quality work.
 
+A targeted follow-up on prompt 7 found a real audible regression at batch 128:
+its batch clip begins “That... that is...” (the normal clip begins “That is...”).
+The full batch was rerendered and is byte-identical to the original pair. The
+same prompt at batch 1/8/16/32/64 keeps the correct transcript (audio still
+differs from per-turn for every batch size above 1). This is a reproducible
+quality regression at 128, not an argument/seed mismatch or a flaky sample.
+The 128 setting is therefore not safe to enable as-is. See
+§tts/renderer/benchmarks/2026-12-22-l4-batching-stutter.json§.
+
 ### Instrumented telemetry (2026-12-22)
 
 On 128 turns (509.6 s of audio): baseline 72.97 s; batch 32 28.99 s, batch 64
