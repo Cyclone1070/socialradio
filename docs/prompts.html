@@ -52,23 +52,18 @@ pre:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}code{font:
 .prompt-md li{margin:7px 0;padding-left:2px}.prompt-md li::marker{color:var(--accent)}
 .prompt-md strong{color:var(--ink)}.prompt-md a{color:var(--accent);text-underline-offset:2px}
 .prompt-md code{font:0.88em/1.45 var(--mono);color:#ffd8bc;background:rgba(255,255,255,.055);padding:1px 4px;border-radius:4px}
-.json-question{padding:19px 22px 22px}
-.json-type-row{display:flex;align-items:center;gap:9px;margin-bottom:17px}
-.json-key{display:block;font:700 11px/1.4 var(--mono);letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
-.json-type{display:inline-flex;align-items:center;flex:0 0 auto;padding:4px 9px;border:1px solid rgba(255,179,143,.5);border-radius:999px;color:var(--accent);font:700 11px/1.2 var(--mono);letter-spacing:.09em;text-transform:uppercase;background:rgba(255,179,143,.08)}
-.json-field+.json-field{margin-top:22px}
-.json-instructions{font-family:var(--serif);font-size:clamp(22px,2.7vw,30px);line-height:1.22;color:var(--ink);letter-spacing:-.012em;max-width:80ch;margin:6px 0 0}
-.criteria-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:9px}
-.criterion{border:1px solid var(--line-2);border-radius:11px;padding:13px 15px 14px;background:rgba(255,255,255,.023)}
-.criterion--true{border-color:rgba(88,214,176,.35);background:rgba(88,214,176,.07)}
-.criterion--false{border-color:rgba(255,143,135,.35);background:rgba(255,143,135,.07)}
-.criterion-key{display:block;font:700 11px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}
-.criterion--true .criterion-key{color:#58d6b0}.criterion--false .criterion-key{color:#ff8f87}
-.criterion p{margin:5px 0 0;font-size:14.5px;line-height:1.5;color:var(--ink-2)}
+
+.json-pre{margin:0;padding:17px 20px;overflow:auto;font:12.5px/1.55 var(--mono);color:#d6c7b4;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+.json-pre code{display:block;font:inherit}
+.json-pre .hljs-punctuation{color:#8e8070}
+.json-pre .hljs-attr{color:#8dc5ff}
+.json-pre .hljs-string{color:#ffd1a3}
+.json-pre .hljs-number{color:#d0a6ff}
+.json-pre .hljs-literal{color:#75d9b5}
 
 .raw{margin:30px 0 0;font:600 12px/1.4 var(--mono);letter-spacing:.05em}.raw a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line-2)}.raw a:hover{color:var(--accent);border-color:var(--accent)}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(max-width:700px){.criteria-grid{grid-template-columns:1fr}.prompt-md{padding:14px 15px 17px}.json-question{padding:15px 15px 18px}.prompt-md h4{font-size:22px}.page{padding:18px 16px 40px}main{margin-top:32px}h1{font-size:48px}.show-switch{gap:28px}.pstep summary{gap:10px;padding:15px 14px}.step-body{padding:0 12px 16px 46px}.step-no{flex-basis:1.8em}.pblock-head{padding:8px 10px}pre{padding:14px 13px;font-size:12px}.copy-tip{min-width:0}}
+@media(max-width:700px){.prompt-md{padding:14px 15px 17px}.prompt-md h4{font-size:22px}.page{padding:18px 16px 40px}main{margin-top:32px}h1{font-size:48px}.show-switch{gap:28px}.pstep summary{gap:10px;padding:15px 14px}.step-body{padding:0 12px 16px 46px}.step-no{flex-basis:1.8em}.pblock-head{padding:8px 10px}pre{padding:14px 13px;font-size:12px}.copy-tip{min-width:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 <noscript><style>[role=tabpanel][hidden]{display:block!important}</style></noscript>
@@ -95,7 +90,14 @@ Comment 1: You both earn enough to pay 50/50. $1,900 would be almost 42 percent 
 Comment 2: If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number.
 Comment 3: Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say.
 Comment 4 [OP]: She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.</template></div>
-<div class="pblock pblock--json"><div class="pblock-head"><h3>Question · good_seed</h3><button type="button" class="copy-btn" command="--copy" commandfor="prompt-src-2" aria-label="Copy Call-in story gate — Jev request — Question good_seed">Copy</button><span class="copy-tip" role="status"></span></div><div class="json-question"><div class="json-type-row"><span class="json-key">type</span><span class="json-type">noul</span></div><div class="json-field"><span class="json-key">instructions</span><p class="json-instructions">A Social Radio call-in is a short spoken exchange between two hosts and one caller about the caller’s problem. Could a writer turn this material into a compelling Social Radio call-in by adding context, scenes and detail?</p></div><div class="json-field"><span class="json-key">criteria</span><div class="criteria-grid"><div class="criterion criterion--true"><span class="criterion-key">true</span><p>Yes. There is a promising idea, person, situation or story here that a writer could build a compelling call-in from, with expansion.</p></div><div class="criterion criterion--false"><span class="criterion-key">false</span><p>No. There is no plausible way to build a compelling call-in from this material, even with expansion.</p></div></div></div></div><template id="prompt-src-2">{
+<div class="pblock pblock--json"><div class="pblock-head"><h3>Question · good_seed</h3><button type="button" class="copy-btn" command="--copy" commandfor="prompt-src-2" aria-label="Copy Call-in story gate — Jev request — Question good_seed">Copy</button><span class="copy-tip" role="status"></span></div><pre class="json-pre"><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;noul&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;instructions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;A Social Radio call-in is a short spoken exchange between two hosts and one caller about the caller’s problem. Could a writer turn this material into a compelling Social Radio call-in by adding context, scenes and detail?&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;criteria&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;true&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Yes. There is a promising idea, person, situation or story here that a writer could build a compelling call-in from, with expansion.&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;false&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;No. There is no plausible way to build a compelling call-in from this material, even with expansion.&quot;</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre><template id="prompt-src-2">{
   &quot;type&quot;: &quot;noul&quot;,
   &quot;instructions&quot;: &quot;A Social Radio call-in is a short spoken exchange between two hosts and one caller about the caller’s problem. Could a writer turn this material into a compelling Social Radio call-in by adding context, scenes and detail?&quot;,
   &quot;criteria&quot;: {
@@ -469,7 +471,14 @@ Apply the same standard every round. Earlier reviews are context only; report ev
 Title: Harbor bridge closes Monday
 Summary: Complete article summary about the harbor bridge closure.
 Content: Complete article content with the late detail about extra ferry boats.</template></div>
-<div class="pblock pblock--json"><div class="pblock-head"><h3>Question · good_seed</h3><button type="button" class="copy-btn" command="--copy" commandfor="prompt-src-10" aria-label="Copy News story gate — Jev request — Question good_seed">Copy</button><span class="copy-tip" role="status"></span></div><div class="json-question"><div class="json-type-row"><span class="json-key">type</span><span class="json-type">noul</span></div><div class="json-field"><span class="json-key">instructions</span><p class="json-instructions">A Social Radio news roundup is Bob’s short single-voice rundown of current news stories. Could a writer turn this material into a compelling Social Radio news roundup by adding context, scenes and detail?</p></div><div class="json-field"><span class="json-key">criteria</span><div class="criteria-grid"><div class="criterion criterion--true"><span class="criterion-key">true</span><p>Yes. There is a promising idea, person, situation or story here that a writer could build a compelling news roundup from, with expansion.</p></div><div class="criterion criterion--false"><span class="criterion-key">false</span><p>No. There is no plausible way to build a compelling news roundup from this material, even with expansion.</p></div></div></div></div><template id="prompt-src-10">{
+<div class="pblock pblock--json"><div class="pblock-head"><h3>Question · good_seed</h3><button type="button" class="copy-btn" command="--copy" commandfor="prompt-src-10" aria-label="Copy News story gate — Jev request — Question good_seed">Copy</button><span class="copy-tip" role="status"></span></div><pre class="json-pre"><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;noul&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;instructions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;A Social Radio news roundup is Bob’s short single-voice rundown of current news stories. Could a writer turn this material into a compelling Social Radio news roundup by adding context, scenes and detail?&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;criteria&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;true&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Yes. There is a promising idea, person, situation or story here that a writer could build a compelling news roundup from, with expansion.&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;false&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;No. There is no plausible way to build a compelling news roundup from this material, even with expansion.&quot;</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre><template id="prompt-src-10">{
   &quot;type&quot;: &quot;noul&quot;,
   &quot;instructions&quot;: &quot;A Social Radio news roundup is Bob’s short single-voice rundown of current news stories. Could a writer turn this material into a compelling Social Radio news roundup by adding context, scenes and detail?&quot;,
   &quot;criteria&quot;: {
