@@ -47,16 +47,6 @@ class BatchFakeSynth(FakeSynth):
         self.last_deadline = deadline_at_epoch_ms
         return [tone(0.2 + 0.01 * i) for i, _ in enumerate(turns)]
 
-
-class FakeGuard:
-    def __init__(self, rejects: set[str]) -> None:
-        self.rejects = rejects
-        self.calls: list[str] = []
-
-    def accepts(self, text: str, samples: np.ndarray) -> bool:
-        self.calls.append(text)
-        return text not in self.rejects
-
 class FakeConverter:
     sample_rate = 16000
 
@@ -196,15 +186,6 @@ class EngineTests(unittest.TestCase):
         payload["deadlineAtEpochMs"] = 4102444800000
         engine.render(SpeechRenderJob.model_validate(payload))
         self.assertEqual(synth.last_deadline, 4102444800000)
-
-    def test_guard_rejects_one_turn_and_retries_only_that_turn_per_turn(self) -> None:
-        synth = BatchFakeSynth()
-        guard = FakeGuard({"Welcome back."})
-        engine = RenderEngine(synth, self.converter, self.bank, guard)
-        engine.render(SpeechRenderJob.model_validate(job_payload(self.sha)))
-        self.assertEqual(guard.calls, ["Welcome back.", "Hi Nina."])
-        self.assertEqual([call["text"] for call in synth.calls], ["Welcome back."])
-        self.assertEqual(len(synth.many_calls), 1)
 
     def test_expired_deadline_stops_before_any_model_call(self) -> None:
         payload = job_payload(self.sha)

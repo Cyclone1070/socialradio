@@ -41,7 +41,7 @@ image = (
         "pip install torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu124",
         "pip install numpy==1.26.4 scipy==1.13.1 librosa==0.10.2 soundfile==0.12.1 pydub==0.25.1 webrtcvad==2.0.10 tqdm==4.66.4 eng-to-ipa inflect unidecode pypinyin==0.50.0 cn2an==0.5.22 jieba==0.42.1 langid==1.1.6 wavmark==0.0.3 tokenizers==0.20.3 \"setuptools<81\"",
         f"pip install 'libra-tts[cuda] @ git+https://github.com/ekambrar100/Libra-TTS@{LIBRA_COMMIT}'",
-        "pip install 'fastapi==0.118.0' 'pydantic==2.12.5' 'faster-whisper==1.2.1'",
+        "pip install 'fastapi==0.118.0' 'pydantic==2.12.5'",
     )
     .run_commands(
         f"git clone https://github.com/myshell-ai/OpenVoice.git /opt/OpenVoice",
@@ -90,6 +90,4 @@ def renderer():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     from tts.renderer.api import create_api
     from tts.renderer.engine import RenderEngine
-    from tts.renderer.transcript_guard import WhisperTranscriptGuard
-
-    return create_api(RenderEngine(transcript_guard=WhisperTranscriptGuard()))
+    return create_api(RenderEngine())

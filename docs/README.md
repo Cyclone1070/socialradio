@@ -2,7 +2,7 @@
 
 **Main docs:** open [index.html](index.html) for the docs home. The locked content-pipeline decisions are in [content-pipeline-decisions.md](content-pipeline-decisions.md), the explainer in [content-pipeline.html](content-pipeline.html), and the low-level design plus implementation status in [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
 
-Last verified against the repository: **2026-12-21**.
+Last verified against the repository: **2026-12-22**.
 
 **Field reporter — removed from the MVP code on 2026-12-20 (script contract v2).** It is a v2 idea only: no reporter field, speaker, story choice, voice map or voice continuity remains. See [content-pipeline-decisions.md](content-pipeline-decisions.md).
 
@@ -64,7 +64,7 @@ Last verified against the repository: **2026-12-21**.
 | [operations/scaling.md](operations/scaling.md) | `src/infrastructure/lease/claim-lease.ts`, `src/channel/pipeline-worker.service.ts`, `src/channel/queue.service.ts`, `src/channel/slot-filler.service.ts`, `src/story/story-cleanup.service.ts`, `src/story/story.constants.ts`, `src/content/rss-collector.service.ts`, `src/content/link-snapshot.service.ts` |
 | [operations/roadmap.md](operations/roadmap.md) | Controllers, `src/main.ts`, `voice-service`, `.env.example`, `deployment/`, CI |
 
-**Known validation gaps (2026-12-21):**
+**Known validation gaps (2026-12-22):**
 
 - `npm run gate` is green (128 suites / 1,257 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
@@ -80,8 +80,8 @@ Last verified against the repository: **2026-12-21**.
   only `reddit-contract.ts` and `voice-contract.ts`.
 - The locked Libra-TTS + OpenVoice V2 renderer is wired into `voice-service` through
   `VOICE_RENDERER=libra-openvoice-v2` and the authenticated Modal worker. The voice-service
-  gate is green (11 suites / 94 tests) and Python renderer tests pass (38, in CI); a live
-  four-turn smoke produced a 13.728 s MP3 and returned a caller voice id. An independent
+  gate is green (11 suites / 94 tests) and Python renderer tests pass (33, in CI); live four-turn smokes at batch64 succeeded and
+  returned the typed voice cast; batch64 is the worker path. An independent
   audit and its fixes are in [tts/audit-2026-12-21.md](tts/audit-2026-12-21.md); measured
   cold/warm costs are in [tts/pipeline.md](tts/pipeline.md#cost). Tier 1 still mocks
   the speech endpoint with `deployment/mocks/voice-server.mts` and its recordings, so it does
@@ -168,4 +168,4 @@ sh deployment/tests/run-contract-tests.sh     # Tier 2: reddit and voice probes 
 For docs-only changes, at minimum verify every referenced path still exists and every code symbol
 still exists. TTS gates are separate from `npm run gate`; see
 [tts/quality-gates.md](tts/quality-gates.md). The current docs were checked against the code on
-2026-12-21.
+2026-12-22.

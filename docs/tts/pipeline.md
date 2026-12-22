@@ -1,6 +1,6 @@
 # TTS pipeline
 
-Last verified: **2026-12-21**. Status: **locked and implemented**. The
+Last verified: **2026-12-22**. Status: **locked and implemented**. The
 provider/worker boundary is described in [provider-boundary.md](provider-boundary.md).
 
 **MVP scope — 2026-12-20: the field reporter was removed from the MVP code in the script contract v2 rework.** The locked pipeline's MVP derived voices are guest/caller only.
@@ -214,17 +214,16 @@ There is no broad accuracy collapse: the mean WER is effectively flat (the
 baseline itself includes ASR number/spelling mismatches). But 1/128 at 64 and
 2/128 at 128 are changed-word regressions, so even the official 64 setting is
 not lossless. The existing structural gate would only warn on prompt 7's
-0.091 WER (its fail threshold needs WER>0.15), so a dedicated text guardrail
-must use a stricter calibrated check. It would also not cover prosody, timbre
-or naturalness.
+0.091 WER (its fail threshold needs WER>0.15). A dedicated text guardrail would
+have to use a stricter calibrated check; we tried one and removed it (see the
+decision below).
 
 Modal lists the L4 at $0.000206/s. Using the 128-turn timing: GPU time costs
 $0.106 per audio-hour per-turn, $0.0388 at batch 64 and $0.0376 at batch 128
-(before CPU/memory and guardrail cost). Batch 64 takes 63% off GPU time; the
-step to 128 adds only ~3% and adds the observed regressions. If batch 64 is
-adopted, it should sit behind a per-clip transcript verifier with a
-per-turn fallback, then shadow-tested and listened to. Batch 128 should not
-be the production setting. The 128-turn audit record is
+(before CPU/memory costs). Batch 64 takes 63% off GPU time; the
+step to 128 adds only ~3% and adds the observed regressions. Batch 64 is the production setting without a runtime transcript guard; the
+sparse word-change risk is accepted. Batch 128 should not be the production
+setting. The 128-turn audit record is
 `tts/renderer/benchmarks/2026-12-22-l4-batching-quality-all128.json`.
 
 
@@ -261,20 +260,18 @@ single-turn path. Jobs with more prompts use multiple groups; the model is
 constructed with batch_size=64. The library documents this range (up to 64
 utterances); 128 stays disabled.
 
-After a batch, `RenderEngine` runs `WhisperTranscriptGuard` (faster-whisper
-small.en on the L4): the clip's transcript must be within 0.05 normalized WER
-of the script after removing stage tags. A rejected clip is re-rendered alone
-through the ordinary per-turn path, then accepted. `render_timing` reports
-batchUsed, guardChecks, guardRetries, guardMs and guardFallbackMs. The guard
-is deliberately stricter than structural-v1 so it catches the 0.091-WER
-prompt-7 repeat; ordinary ASR number/spelling noise may also cause a harmless
-single-turn retry.
+There is **no runtime transcript guard**. We tried one at a 5% WER threshold;
+it would have re-rendered 17 of 128 baseline clips (mostly ASR number/spelling
+differences such as forty -> 40 and neighbourhood -> neighborhood), and its warm
+cost was ~0.32 s for a 4-turn 12.7 s-audio job (roughly 13 s for 128 turns).
+The product decision accepts the small measured word-change risk instead of
+that cost and complexity. The official structural/listening gates for the
+derived pool are still not signed off.
 
-Live check after deploy: a 4-turn job ran with batchUsed=true, guardChecks=4,
-guardRetries=0. Warm back-to-back calls took 1.7-1.8 s total for 12.7 s of
-audio, of which the guard was ~0.32 s per call (first call also paid the
-Whisper model load). The listening gate is still unverified; the product owner
-accepted the residual risk for batch 64 with this guard.
+Live check after the guard-free redeploy: a 4-turn job ran with
+batchUsed=true and no guard fields. Warm `render_timing` total was 1,245 ms for
+12.08 s of audio; the first job after deployment was 45.6 s worker time
+(includes ~15.9 s Libra load and ~5.1 s OpenVoice load).
 
 ## Known limits
 

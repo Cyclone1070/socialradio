@@ -53,9 +53,6 @@ class BatchLibraSynthesizer(Protocol):
     ) -> list[np.ndarray]: ...
 
 
-class TranscriptGuard(Protocol):
-    def accepts(self, text: str, samples: np.ndarray) -> bool: ...
-
 
 class LibraSynthesizer(Protocol):
     def synthesize(
@@ -326,12 +323,10 @@ class RenderEngine:
         synthesizer: LibraSynthesizer | None = None,
         converter: VoiceConverter | None = None,
         references: ReferenceBank | None = None,
-        transcript_guard: TranscriptGuard | None = None,
     ) -> None:
         self.synthesizer = synthesizer or LibraBackend()
         self.converter = converter or OpenVoiceBackend()
         self.references = references or ReferenceBank()
-        self.transcript_guard = transcript_guard
 
     def _synthesize(self, turn: SpeechTurnPlan) -> np.ndarray:
         voice = turn.voice
@@ -385,31 +380,6 @@ class RenderEngine:
                     )
                 samples_by_turn.append(self._synthesize(turn))
         synthesize_seconds = time.perf_counter() - synth_started
-
-        guard_checks = 0
-        guard_retries = 0
-        guard_seconds = 0.0
-        guard_fallback_seconds = 0.0
-        if (
-            callable(batch_call)
-            and self.transcript_guard is not None
-            and len(job.turns) > 1
-        ):
-            for index, turn in enumerate(job.turns):
-                guard_started = time.perf_counter()
-                accepted = self.transcript_guard.accepts(
-                    turn.text, samples_by_turn[index]
-                )
-                guard_seconds += time.perf_counter() - guard_started
-                guard_checks += 1
-                if accepted:
-                    continue
-                guard_retries += 1
-                fallback_started = time.perf_counter()
-                samples_by_turn[index] = self._synthesize(turn)
-                fallback_seconds = time.perf_counter() - fallback_started
-                guard_fallback_seconds += fallback_seconds
-                synthesize_seconds += fallback_seconds
 
         clips: list[RenderedClip] = []
         convert_seconds = 0.0
@@ -477,10 +447,6 @@ class RenderEngine:
                     "libraLoadMs": round(getattr(self.synthesizer, "load_seconds", 0.0) * 1000),
                     "openVoiceLoadMs": round(getattr(self.converter, "load_seconds", 0.0) * 1000),
                     "batchUsed": callable(batch_call),
-                    "guardChecks": guard_checks,
-                    "guardRetries": guard_retries,
-                    "guardMs": round(guard_seconds * 1000),
-                    "guardFallbackMs": round(guard_fallback_seconds * 1000),
                 },
                 separators=(",", ":"),
             ),
