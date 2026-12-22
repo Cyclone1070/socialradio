@@ -47,7 +47,7 @@ There is no shared writer prompt anymore. Each job has its own system instructio
 
 Writer files: `src/script/writers/writer-prompts.ts`. Reviewer: `src/script/reviewer/reviewer-prompts.ts`. Gate: `src/story/prompts/story-gate.prompt.ts`. Prompt versions are now v3.
 
-The blocks below record the adopted design wording. The source strings are the authority; they are slightly condensed versions of these drafts.
+The blocks below record the adopted design wording. The source strings are the authority; they are slightly condensed versions of these drafts. **For the actual complete system instructions and user message, generated from the real builder functions with the synthetic blind-control story, see [script-quality-prompt-messages.md](script-quality-prompt-messages.md).**
 
 ## 1.1 Writer system instructions — three separate prompts
 
