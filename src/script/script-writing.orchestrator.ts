@@ -411,6 +411,7 @@ export class ScriptWritingOrchestrator {
             attempt,
             problem,
             slotId: request.slot.id,
+            writerPromptVersion: CALL_IN_OUTLINE_PROMPT_VERSION,
           },
           'Call-in outline failed hard validation',
         );

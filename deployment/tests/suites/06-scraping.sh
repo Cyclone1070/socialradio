@@ -100,7 +100,7 @@ echo "  ✓ prepared $REDDIT_ITEMS Reddit + $RSS_ITEMS RSS items into $STORY_COU
 assert_status GET "$BASE_URL/admin/channels/$CHAN_ID/stories?kind=call_in&status=approved" 200 \
   -H "Authorization: Bearer $TOKEN"
 assert_jq 'length > 0 and all(.[]; .story.kind == "call_in" and .story.status == "approved")' 'call-in story filter returns approved call-in stories'
-assert_jq 'all(.[]; .story.qualityVerdict == "good" and .story.qualityScore == null and .story.gatedAt != null)' 'gated call-in stories have good verdict, no score and timestamp'
+assert_jq 'all(.[]; .story.qualityVerdict == "good" and (.story | has("qualityScore") | not) and .story.gatedAt != null)' 'gated call-in stories have good verdict, no score field and timestamp'
 assert_jq 'all(.[]; (.items | length) > 0 and all(.items[]; .itemKind == "reddit_post" and .sourceKind == "reddit" and .sourceId == "'"$SUB_ID"'"))' 'call-in stories carry Reddit item snapshots from the source'
 assert_jq '[.[] | .items[] | select(.title == "Letting agent says the deposit was never protected" and .payload.linkSnapshot.status == "ok" and .payload.linkSnapshot.canonicalUrl != null)] | length == 1' 'link post snapshot captured through safe fetch'
 assert_jq '[.[] | .items[] | select(.title == "Can I claim for the weeks the deposit was held") | .payload.media[] | select(.fetchStatus == "stored" and .storedPath != null and .sha256 != null)] | length >= 1' 'image post bytes stored with hash and path'
@@ -109,7 +109,7 @@ assert_jq '[.[] | .items[] | select((.payload.comments | type == "array") and (.
 assert_status GET "$BASE_URL/admin/channels/$CHAN_ID/stories?kind=news_roundup&status=approved" 200 \
   -H "Authorization: Bearer $TOKEN"
 assert_jq 'length > 0 and all(.[]; .story.kind == "news_roundup" and .story.status == "approved")' 'news filter returns approved news stories'
-assert_jq 'all(.[]; .story.qualityVerdict == "good" and .story.qualityScore == null)' 'gated news stories have good verdict and no score'
+assert_jq 'all(.[]; .story.qualityVerdict == "good" and (.story | has("qualityScore") | not))' 'gated news stories have good verdict and no score field'
 assert_jq '[.[] | .items[] | select(.itemKind == "rss_article" and .sourceKind == "rss" and .sourceId == "'"$RSS_ID"'" and (.payload.content | length) > 0)] | length == 3' 'news stories carry all three RSS article snapshots'
 
 echo "43. Video-only posts are excluded from story preparation"

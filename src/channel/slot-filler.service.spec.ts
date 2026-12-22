@@ -46,7 +46,6 @@ function makeStory(
     id,
     kind: 'call_in',
     title: id,
-    score: 80,
     items: [],
     ...overrides,
   };

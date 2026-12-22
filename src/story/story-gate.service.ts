@@ -142,13 +142,13 @@ export class StoryGateService {
     await claimGuard?.assertHeld();
 
     const stories = await this.storyRepo.find(
-      { channelId, status: 'open' },
+      { channelId, status: { $in: ['open', 'approved'] } },
       { orderBy: { useByAt: 'asc' } },
     );
     const dueStories = stories.filter(
       (story) =>
         story.channelId === channelId &&
-        story.status === 'open' &&
+        (story.status === 'open' || story.status === 'approved') &&
         (story.gatedVersion !== story.materialVersion ||
           story.gatePromptVersion !== STORY_GATE_PROMPT_VERSION),
     );
@@ -183,7 +183,7 @@ export class StoryGateService {
       );
       const guard = {
         id: story.id,
-        status: 'open' as const,
+        status: story.status,
         materialVersion: story.materialVersion,
       };
 
@@ -229,10 +229,7 @@ export class StoryGateService {
       const affected = await this.storyRepo.nativeUpdate(guard, {
         status: approved ? 'approved' : 'parked',
         parkedReason: approved ? null : 'gate_failed',
-        qualityScore: null,
         qualityVerdict: decision.verdict,
-        qualityReason: null,
-        qualityReasonCodes: null,
         gatePromptVersion: STORY_GATE_PROMPT_VERSION,
         gatedAt: evaluatedAt,
         gatedVersion: story.materialVersion,

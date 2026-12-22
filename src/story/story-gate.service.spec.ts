@@ -339,7 +339,7 @@ describe('StoryGateService', () => {
       skipped: 0,
     });
     expect(storyRepo.find).toHaveBeenCalledWith(
-      { channelId: CHANNEL, status: 'open' },
+      { channelId: CHANNEL, status: { $in: ['open', 'approved'] } },
       expect.anything(),
     );
     expect(storyItemRepo.find).toHaveBeenCalledWith(
@@ -376,10 +376,7 @@ describe('StoryGateService', () => {
     expect(data).toMatchObject({
       status: 'approved',
       parkedReason: null,
-      qualityScore: null,
       qualityVerdict: 'good',
-      qualityReason: null,
-      qualityReasonCodes: null,
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
       gatedVersion: 1,
@@ -416,7 +413,6 @@ describe('StoryGateService', () => {
     expect(data).toMatchObject({
       status: 'approved',
       parkedReason: null,
-      qualityScore: null,
       qualityVerdict: 'good',
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
@@ -451,10 +447,7 @@ describe('StoryGateService', () => {
     expect(data).toMatchObject({
       status: 'parked',
       parkedReason: 'gate_failed',
-      qualityScore: null,
       qualityVerdict: 'bad',
-      qualityReason: null,
-      qualityReasonCodes: null,
       gatePromptVersion: STORY_GATE_PROMPT_VERSION,
       gatedAt: NOW,
       gatedVersion: 1,
@@ -624,6 +617,7 @@ describe('StoryGateService', () => {
 
   it('re-gates an apparently current story when its stored prompt version is old', async () => {
     const outdated = makeStory({
+      status: 'approved',
       materialVersion: 2,
       gatedVersion: 2,
       gatePromptVersion: 'story-gate-v4',
@@ -637,6 +631,20 @@ describe('StoryGateService', () => {
     expect(result.approved).toBe(1);
     expect(gateClient.decide).toHaveBeenCalledTimes(1);
     expect(lastUpdate().data.gatePromptVersion).toBe(STORY_GATE_PROMPT_VERSION);
+  });
+
+  it('does not re-gate an approved story whose material and gate prompt versions are current', async () => {
+    storyRepo.find.mockResolvedValue([
+      makeStory({
+        status: 'approved',
+        materialVersion: 2,
+        gatedVersion: 2,
+        gatePromptVersion: STORY_GATE_PROMPT_VERSION,
+      }),
+    ]);
+    const result = await service.gateDueStories(CHANNEL, NOW);
+    expect(result.due).toBe(0);
+    expect(gateClient.decide).not.toHaveBeenCalled();
   });
 
   it('leaves the story unchanged and does not throw when a conditional gate write affects zero rows', async () => {

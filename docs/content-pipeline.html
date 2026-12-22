@@ -486,7 +486,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <ul class="how-list">
     <li>Quick, deterministic checks come first: a usable link, fresh enough, substantial enough and the right item kinds. Only stories that pass reach the decision model.</li>
     <li>The gate receives only the post or article title, its text and every collected comment body — never an excerpt, a top-comments subset or an AI-written digest. No source, author, timestamp, URL, ID, link snapshot or media metadata is included. Comment bodies keep their reply-tree order (indented) and an [OP] tag marks the original poster. It sends this state to Jev and asks one yes/no question (a Noul) with instructions and true/false criteria. Jev returns one probability; code turns that into a good/bad verdict at a 0.7 threshold. There is no score, written reason or reason-code list, and the gate does not send images. There is no reporter suitability field.</li>
-    <li>One answer is stored per material version. A story that grows is judged again only when it changes meaningfully or its answer is missing. A failed story is set aside; a provider or malformed-answer outage backs off and retries without guessing.</li>
+    <li>One answer is stored per material version. A story that grows — or whose gate prompt version is old — is judged again when it changes meaningfully or its answer is missing. A failed story is set aside; a provider or malformed-answer outage backs off and retries without guessing.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
@@ -537,7 +537,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>How it works</h3>
   <ul class="how-list">
     <li>It only considers stories that fit the slot: they must come from the sources chosen for that slot, be recent enough, and have not already gone out, been held for another slot, or been used too recently.</li>
-    <li><strong>Call-in:</strong> it takes one story. Fresher stories are more likely to be chosen, with some randomness so the show stays varied, and the picker tries not to repeat the same source or theme. It also tries not to repeat the same source or theme in consecutive slots.</li>
+    <li><strong>Call-in:</strong> it takes one story. Fresher stories are more likely to be chosen, with some randomness so the show stays varied, and the picker tries not to repeat the same source or theme in consecutive slots.</li>
     <li><strong>News roundup:</strong> it takes the fresh RSS stories it needs for this roundup: one is enough, a few make it fuller. Reporter selection is deferred to v2. Stories are ordered by simple rules: how recent they are and how well they mix when several feeds are configured.</li>
     <li>The chosen stories are held for this slot and marked as in use, so no other slot can pick them. No AI is called. If the script is later rejected, the next attempt can choose again without judging the stories a second time.</li>
   </ul>

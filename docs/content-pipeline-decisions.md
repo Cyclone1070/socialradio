@@ -18,7 +18,7 @@ This page is the source of truth for what was decided. The low-level design carr
 - Sources are watched origins collected once globally; the same source can feed several slots.
 - Stories are raw source material, not literal scripts. The writer synthesizes the segment.
 - A story is approved once per material version, held under the channel buffer claim, and aired once transactionally.
-- No AI picker and no 20-story shortlist. Code picks from eligible stories using weighted score/freshness and anti-repeat rules.
+- No AI picker and no 20-story shortlist. Code picks from eligible stories using weighted freshness and anti-repeat rules.
 
 ## Line-up and loop
 
@@ -66,9 +66,9 @@ This page is the source of truth for what was decided. The low-level design carr
 
 ## Quality gate and lifecycle
 
-- The quality gate runs once per material version at the end of a pass; the Jev Noul probability must be at least 0.7 for a good verdict. Deterministic prechecks come first; provider/format errors leave the story open with backoff.
+- The quality gate runs at the end of a pass for a new material version or an old gate prompt version; the Jev Noul probability must be at least 0.7 for a good verdict. Deterministic prechecks come first; provider/format errors leave the story open with backoff.
 - The gate is a Jev (System One) decision-model call, not a prose LLM call. `buildStoryGatePrompt` sends one `state` plus one `questions.good_seed` Noul with instructions and true/false criteria. Jev returns a probability; `parseGateDecision` maps it to a good/bad `StoryGateDecision`. There is no score, reason or reason-code list. `JevGateDecisionClient` is the backend adapter. There is no reporter suitability field.
-- The gate state is only the post/article title, its text and all collected comment bodies — reply-tree indentation and an [OP] tag are kept; no source, author name, timestamp, URL, ID, link snapshot or media metadata. It does not send images. Gate results and prompt/schema versions are stored per material version. Writer/reviewer images require an explicit role vision model (`WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL`).
+- The gate state is only the post/article title, its text and all collected comment bodies — reply-tree indentation and an [OP] tag are kept; no source, author name, timestamp, URL, ID, link snapshot or media metadata. It does not send images. Gate verdict and gate prompt version are stored per material version. Writer/reviewer images require an explicit role vision model (`WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL`).
 - Gate failure parks the story as `gate_failed`; precheck failure parks it as `precheck_failed`; stale stories park as `stale`.
 - After two script rejections across picks, a story parks as `writer_rejected` (no re-gating). A script rejection is a writer-loop failure, not a provider outage.
 - No production database: disposable schema, one freshly generated migration, no stacked migrations or backfills.

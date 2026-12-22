@@ -29,16 +29,9 @@ export const StorySchema = new EntitySchema<Story>({
     materialVersion: { type: 'integer', default: 1, accessor: true },
     gatedVersion: { type: 'integer', default: 0, accessor: true },
     gateAttempts: { type: 'integer', default: 0, accessor: true },
-    qualityScore: { type: 'integer', nullable: true, accessor: true },
     qualityVerdict: {
       type: 'string',
       length: 16,
-      nullable: true,
-      accessor: true,
-    },
-    qualityReason: { type: 'text', nullable: true, accessor: true },
-    qualityReasonCodes: {
-      type: 'json',
       nullable: true,
       accessor: true,
     },
@@ -115,11 +108,6 @@ export const StorySchema = new EntitySchema<Story>({
     {
       name: 'story_gate_attempts_non_negative',
       expression: 'gate_attempts >= 0',
-    },
-    {
-      name: 'story_quality_score_bounds',
-      expression:
-        'quality_score is null or (quality_score >= 0 and quality_score <= 100)',
     },
     {
       name: 'story_quality_verdict_check',

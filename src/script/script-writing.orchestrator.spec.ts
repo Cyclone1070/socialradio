@@ -33,7 +33,6 @@ function callInStory(): StoryMaterial {
     id: 'story-call-1',
     kind: 'call_in',
     title: 'Roommate rent split',
-    score: 77,
     items: [
       {
         itemKind: 'reddit_post',
@@ -63,7 +62,6 @@ function newsStory(): StoryMaterial {
     id: 'story-news-1',
     kind: 'news_roundup',
     title: 'Harbor bridge closure',
-    score: 88,
     items: [
       {
         itemKind: 'rss_article',

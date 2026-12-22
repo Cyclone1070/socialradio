@@ -18,7 +18,6 @@ export function callInStory(): StoryMaterial {
     id: 'story-call-1',
     kind: 'call_in',
     title: 'Roommate rent split',
-    score: 81,
     items: [
       {
         itemKind: 'reddit_post',
@@ -48,7 +47,6 @@ export function newsStory(id = 'story-news-1'): StoryMaterial {
     id,
     kind: 'news_roundup',
     title: 'Harbor bridge closure',
-    score: 90,
     items: [
       {
         itemKind: 'rss_article',

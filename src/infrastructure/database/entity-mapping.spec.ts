@@ -235,7 +235,7 @@ describe('Database mapping round trips', () => {
     expect(payload(segment)).toContain(OTHER_CHANNEL_ID);
   });
 
-  it('maps story rows with scalar trace keys, gate state and reason codes', () => {
+  it('maps story rows with scalar trace keys and gate state', () => {
     const slotId = SLOT_ID;
     const segmentId = SEGMENT_ID;
     const story = fork().map(Story, {
@@ -247,10 +247,7 @@ describe('Database mapping round trips', () => {
       material_version: 2,
       gated_version: 2,
       gate_attempts: 1,
-      quality_score: 82,
       quality_verdict: 'good',
-      quality_reason: 'Clear stakes and concrete details',
-      quality_reason_codes: ['clear_stakes', 'concrete_details'],
       gate_prompt_version: 'gate-v1',
       gated_at: when,
       use_by_at: when,
@@ -272,13 +269,7 @@ describe('Database mapping round trips', () => {
     expect(story.status).toBe('aired');
     expect(story.materialVersion).toBe(2);
     expect(story.gatedVersion).toBe(2);
-    expect(story.qualityScore).toBe(82);
     expect(story.qualityVerdict).toBe('good');
-    expect(story.qualityReason).toBe('Clear stakes and concrete details');
-    expect(story.qualityReasonCodes).toEqual([
-      'clear_stakes',
-      'concrete_details',
-    ]);
     expect(story.gatePromptVersion).toBe('gate-v1');
     expect(story.gatedAt).toEqual(when);
     expect(story.useByAt).toEqual(when);

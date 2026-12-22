@@ -289,7 +289,6 @@ interface StoryOverrides {
   title?: string;
   materialVersion?: number;
   gatedVersion?: number;
-  qualityScore?: number | null;
   useByAt?: Date;
   parkedReason?: ParkedReason | null;
   heldBySlotId?: string | null;
@@ -322,8 +321,6 @@ function makeStory(overrides: StoryOverrides): Story {
   } else if (status === 'approved' || status === 'held' || status === 'aired') {
     story.gatedVersion = materialVersion;
   }
-  story.qualityScore =
-    'qualityScore' in overrides ? (overrides.qualityScore ?? null) : 50;
   if (overrides.parkedReason !== undefined) {
     story.parkedReason = overrides.parkedReason;
   }
@@ -535,7 +532,6 @@ describe('StoryPickerService', () => {
       const eligible = makeStory({
         id: 'story-1',
         title: 'Council vote splits residents',
-        qualityScore: 83,
         useByAt: new Date(NOW.getTime() + 7 * 24 * HOUR_MS),
         updatedAt: new Date(NOW.getTime() - HOUR_MS),
       });
@@ -602,7 +598,6 @@ describe('StoryPickerService', () => {
             id: 'story-1',
             kind: 'call_in',
             title: 'Council vote splits residents',
-            score: 83,
             items: [
               {
                 itemKind: 'reddit_post',
@@ -862,7 +857,7 @@ describe('StoryPickerService', () => {
   });
 
   describe('pickForSlot call-in anti-repeat and weights', () => {
-    it('prefers a clean candidate over a higher-scoring source repeat', async () => {
+    it('prefers a clean candidate over a source repeat', async () => {
       const aired = makeStory({
         id: 'aired-1',
         status: 'aired',
@@ -872,12 +867,10 @@ describe('StoryPickerService', () => {
       const repeat = makeStory({
         id: 'repeat',
         title: 'Harbour ferry schedule',
-        qualityScore: 100,
       });
       const clean = makeStory({
         id: 'clean',
         title: 'Museum funding debate',
-        qualityScore: 0,
       });
       storyRepo.rows.push(aired, repeat, clean);
       itemRepo.rows.push(
@@ -892,7 +885,7 @@ describe('StoryPickerService', () => {
       expect(result.stories.map((story) => story.id)).toEqual(['clean']);
     });
 
-    it('prefers a clean candidate over a higher-scoring theme repeat', async () => {
+    it('prefers a clean candidate over a theme repeat', async () => {
       const aired = makeStory({
         id: 'aired-1',
         status: 'aired',
@@ -902,12 +895,10 @@ describe('StoryPickerService', () => {
       const repeat = makeStory({
         id: 'repeat',
         title: 'oak river bridge tonight',
-        qualityScore: 100,
       });
       const clean = makeStory({
         id: 'clean',
         title: 'school board election',
-        qualityScore: 0,
       });
       storyRepo.rows.push(aired, repeat, clean);
       itemRepo.rows.push(
@@ -933,12 +924,10 @@ describe('StoryPickerService', () => {
       const atThreshold = makeStory({
         id: 'at-threshold',
         title: 'oak river budget',
-        qualityScore: 99,
       });
       const clean = makeStory({
         id: 'clean',
         title: 'school board election',
-        qualityScore: 0,
       });
       storyRepo.rows.push(aired, atThreshold, clean);
       itemRepo.rows.push(
@@ -963,12 +952,10 @@ describe('StoryPickerService', () => {
       const aboveThreshold = makeStory({
         id: 'above-threshold',
         title: 'oak river bridge tonight',
-        qualityScore: 99,
       });
       const clean = makeStory({
         id: 'clean',
         title: 'school board election',
-        qualityScore: 0,
       });
       storyRepo.rows.push(aired, aboveThreshold, clean);
       itemRepo.rows.push(
@@ -1005,12 +992,10 @@ describe('StoryPickerService', () => {
       const candidate = makeStory({
         id: 'candidate',
         title: 'oak river bridge',
-        qualityScore: 90,
       });
       const clean = makeStory({
         id: 'clean',
         title: 'library roof repairs',
-        qualityScore: 0,
       });
       storyRepo.rows.push(thirdLast, secondLast, last, candidate, clean);
       itemRepo.rows.push(
@@ -1044,12 +1029,10 @@ describe('StoryPickerService', () => {
       const both = makeStory({
         id: 'story-a',
         title: 'oak river bridge tonight',
-        qualityScore: 50,
       });
       const sourceOnly = makeStory({
         id: 'story-b',
         title: 'school board election',
-        qualityScore: 50,
       });
       storyRepo.rows.push(aired, both, sourceOnly);
       itemRepo.rows.push(
@@ -1077,13 +1060,11 @@ describe('StoryPickerService', () => {
       const high = makeStory({
         id: 'high',
         title: 'High quality story',
-        qualityScore: 90,
         useByAt: new Date(NOW.getTime() + STORY_USE_BY_HOURS.call_in * HOUR_MS),
       });
       const low = makeStory({
         id: 'low',
         title: 'Low quality story',
-        qualityScore: 10,
         useByAt: new Date(NOW.getTime() + STORY_USE_BY_HOURS.call_in * HOUR_MS),
       });
       storyRepo.rows.push(high, low);
@@ -1111,13 +1092,11 @@ describe('StoryPickerService', () => {
       const fresh = makeStory({
         id: 'fresh',
         title: 'Fresh story',
-        qualityScore: 50,
         useByAt: new Date(NOW.getTime() + STORY_USE_BY_HOURS.call_in * HOUR_MS),
       });
       const nearlyStale = makeStory({
         id: 'nearly-stale',
         title: 'Nearly stale story',
-        qualityScore: 50,
         useByAt: new Date(NOW.getTime() + HOUR_MS),
       });
       storyRepo.rows.push(fresh, nearlyStale);
@@ -1173,25 +1152,21 @@ describe('StoryPickerService', () => {
       const freshest = makeStory({
         id: 'freshest',
         kind: 'news_roundup',
-        qualityScore: 10,
         useByAt: new Date(NOW.getTime() + 40 * HOUR_MS),
       });
       const highQuality = makeStory({
         id: 'high-quality',
         kind: 'news_roundup',
-        qualityScore: 95,
         useByAt: new Date(NOW.getTime() + 30 * HOUR_MS),
       });
       const older = makeStory({
         id: 'older',
         kind: 'news_roundup',
-        qualityScore: 99,
         useByAt: new Date(NOW.getTime() + 20 * HOUR_MS),
       });
       const tiedQualityLow = makeStory({
         id: 'tied-quality-low',
         kind: 'news_roundup',
-        qualityScore: 20,
         useByAt: new Date(NOW.getTime() + 10 * HOUR_MS),
       });
       storyRepo.rows.push(freshest, highQuality, older, tiedQualityLow);
@@ -1227,25 +1202,21 @@ describe('StoryPickerService', () => {
       const feedA1 = makeStory({
         id: 'story-1',
         kind: 'news_roundup',
-        qualityScore: 50,
         useByAt: new Date(NOW.getTime() + 24 * HOUR_MS),
       });
       const feedA2 = makeStory({
         id: 'story-2',
         kind: 'news_roundup',
-        qualityScore: 50,
         useByAt: new Date(NOW.getTime() + 24 * HOUR_MS),
       });
       const feedB = makeStory({
         id: 'story-3',
         kind: 'news_roundup',
-        qualityScore: 50,
         useByAt: new Date(NOW.getTime() + 24 * HOUR_MS),
       });
       const higherQuality = makeStory({
         id: 'story-4',
         kind: 'news_roundup',
-        qualityScore: 90,
         useByAt: new Date(NOW.getTime() + 24 * HOUR_MS),
       });
       storyRepo.rows.push(feedA1, feedA2, feedB, higherQuality);
@@ -1272,25 +1243,21 @@ describe('StoryPickerService', () => {
       const a1 = makeStory({
         id: 'a-1',
         kind: 'news_roundup',
-        qualityScore: 90,
         useByAt: new Date(NOW.getTime() + 40 * HOUR_MS),
       });
       const a2 = makeStory({
         id: 'a-2',
         kind: 'news_roundup',
-        qualityScore: 80,
         useByAt: new Date(NOW.getTime() + 39 * HOUR_MS),
       });
       const b1 = makeStory({
         id: 'b-1',
         kind: 'news_roundup',
-        qualityScore: 10,
         useByAt: new Date(NOW.getTime() + 10 * HOUR_MS),
       });
       const c1 = makeStory({
         id: 'c-1',
         kind: 'news_roundup',
-        qualityScore: 5,
         useByAt: new Date(NOW.getTime() + 5 * HOUR_MS),
       });
       storyRepo.rows.push(a1, a2, b1, c1);
@@ -1332,19 +1299,16 @@ describe('StoryPickerService', () => {
       const shared = makeStory({
         id: 'shared',
         kind: 'news_roundup',
-        qualityScore: 90,
         useByAt: new Date(NOW.getTime() + 40 * HOUR_MS),
       });
       const feedAOnly = makeStory({
         id: 'a-only',
         kind: 'news_roundup',
-        qualityScore: 80,
         useByAt: new Date(NOW.getTime() + 30 * HOUR_MS),
       });
       const feedBOnly = makeStory({
         id: 'b-only',
         kind: 'news_roundup',
-        qualityScore: 70,
         useByAt: new Date(NOW.getTime() + 20 * HOUR_MS),
       });
       storyRepo.rows.push(shared, feedAOnly, feedBOnly);

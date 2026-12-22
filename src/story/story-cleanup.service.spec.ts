@@ -185,7 +185,6 @@ interface StoryOverrides {
   title?: string;
   materialVersion?: number;
   gatedVersion?: number;
-  qualityScore?: number | null;
   useByAt?: Date;
   parkedReason?: ParkedReason | null;
   heldBySlotId?: string | null;
@@ -218,8 +217,6 @@ function makeStory(overrides: StoryOverrides): Story {
   } else if (status === 'approved' || status === 'held' || status === 'aired') {
     story.gatedVersion = materialVersion;
   }
-  story.qualityScore =
-    'qualityScore' in overrides ? (overrides.qualityScore ?? null) : 50;
   if (overrides.parkedReason !== undefined) {
     story.parkedReason = overrides.parkedReason;
   }
@@ -348,7 +345,6 @@ describe('StoryCleanupService', () => {
       useByAt: new Date(NOW.getTime()),
       materialVersion: 3,
       gatedVersion: 3,
-      qualityScore: 88,
     });
     const freshOpen = makeStory({
       id: 'fresh-open',
@@ -404,7 +400,6 @@ describe('StoryCleanupService', () => {
     }
     expect(staleApproved.materialVersion).toBe(3);
     expect(staleApproved.gatedVersion).toBe(3);
-    expect(staleApproved.qualityScore).toBe(88);
     expect(staleOpen.gatedVersion).toBe(0);
     expect(freshOpen.status).toBe('open');
     expect(freshApproved.status).toBe('approved');
@@ -439,7 +434,6 @@ describe('StoryCleanupService', () => {
       heldAt: new Date(NOW.getTime() - HOUR_MS),
       materialVersion: 2,
       gatedVersion: 2,
-      qualityScore: 77,
     });
     const staleMissingSlot = makeStory({
       id: 'stale-missing-slot',
@@ -487,7 +481,6 @@ describe('StoryCleanupService', () => {
     expect(freshMissingSlot.heldAt).toBeNull();
     expect(freshMissingSlot.materialVersion).toBe(2);
     expect(freshMissingSlot.gatedVersion).toBe(2);
-    expect(freshMissingSlot.qualityScore).toBe(77);
     expect(freshMissingSlot.updatedAt.getTime()).toBe(NOW.getTime());
 
     expect(staleMissingSlot.status).toBe('parked');

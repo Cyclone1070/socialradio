@@ -557,12 +557,7 @@ describe('EntitySchema Database Constraint Specifications', () => {
         (props as unknown as Record<string, unknown>).reporterPiece,
       ).toBeUndefined();
       expect(props.scriptRejectionCount.default).toBe(0);
-      expect(props.qualityScore.nullable).toBe(true);
       expect(props.qualityVerdict.nullable).toBe(true);
-      expect(props.qualityReason.nullable).toBe(true);
-      expect(props.qualityReasonCodes.type).toBe('json');
-      expect(props.qualityReasonCodes.nullable).toBe(true);
-      expect(props.qualityReasonCodes.accessor).toBe(true);
       expect(props.useByAt.nullable).not.toBe(true);
       expect(props.useByAt.accessor).toBe(true);
       expect(props.createdAt.defaultRaw).toBe('now()');
@@ -574,9 +569,7 @@ describe('EntitySchema Database Constraint Specifications', () => {
         'materialVersion',
         'gatedVersion',
         'gateAttempts',
-        'qualityScore',
         'qualityVerdict',
-        'qualityReason',
         'gatePromptVersion',
         'gatedAt',
         'parkedReason',
@@ -619,7 +612,6 @@ describe('EntitySchema Database Constraint Specifications', () => {
           'story_status_check',
           'story_material_version_positive',
           'story_gated_version_bounds',
-          'story_quality_score_bounds',
           'story_quality_verdict_check',
           'story_parked_reason_check',
           'story_approved_requires_gated_version',
@@ -638,11 +630,6 @@ describe('EntitySchema Database Constraint Specifications', () => {
       expect(
         checkByName(StorySchema, 'story_gated_version_bounds')?.expression,
       ).toBe('gated_version >= 0 and gated_version <= material_version');
-      expect(
-        checkByName(StorySchema, 'story_quality_score_bounds')?.expression,
-      ).toBe(
-        'quality_score is null or (quality_score >= 0 and quality_score <= 100)',
-      );
       expect(
         checkByName(StorySchema, 'story_quality_verdict_check')?.expression,
       ).toBe("quality_verdict is null or quality_verdict in ('good', 'bad')");

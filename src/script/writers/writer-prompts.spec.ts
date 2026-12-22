@@ -14,7 +14,6 @@ const story: StoryMaterial = {
   id: 'story-writer-1',
   kind: 'call_in',
   title: 'Roommate rent split',
-  score: 91,
   items: [
     {
       itemKind: 'reddit_post',
@@ -88,7 +87,6 @@ const newsStory: StoryMaterial = {
   id: 'story-news-writer-1',
   kind: 'news_roundup',
   title: 'Harbor bridge closure',
-  score: 80,
   items: [
     {
       itemKind: 'rss_article',

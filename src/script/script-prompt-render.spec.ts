@@ -11,7 +11,6 @@ const story: StoryMaterial = {
   id: 'story-1',
   kind: 'call_in',
   title: 'Roommate rent split',
-  score: null,
   items: [
     {
       itemKind: 'reddit_post',

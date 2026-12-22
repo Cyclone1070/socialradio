@@ -98,7 +98,7 @@ describe('Migration schema snapshot', () => {
       expect(sql).toContain('create table "story"');
       expect(sql).toContain('create table "story_item"');
       expect(sql).toContain('create table "story_match"');
-      expect(sql).toContain('"quality_reason_codes" jsonb null');
+      expect(sql).not.toContain('"quality_reason_codes"');
       expect(sql).toContain('"payload" jsonb not null');
       expect(sql).toContain('"use_by_at" timestamptz not null');
       expect(sql).toContain('story_approved_requires_gated_version');

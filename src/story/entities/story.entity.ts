@@ -1,9 +1,4 @@
-import {
-  QUALITY_VERDICTS,
-  STORY_GATE_REASON_CODES,
-  type QualityVerdict,
-  type StoryGateReasonCode,
-} from '../story-gate.schema';
+import { QUALITY_VERDICTS, type QualityVerdict } from '../story-gate.schema';
 import {
   PARKED_REASONS,
   STORY_KINDS,
@@ -59,10 +54,7 @@ export class Story {
   private _materialVersion = 1;
   private _gatedVersion = 0;
   private _gateAttempts = 0;
-  private _qualityScore: number | null = null;
   private _qualityVerdict: QualityVerdict | null = null;
-  private _qualityReason: string | null = null;
-  private _qualityReasonCodes: StoryGateReasonCode[] | null = null;
   private _gatePromptVersion: string | null = null;
   private _gatedAt: Date | null = null;
   private _useByAt!: Date;
@@ -180,23 +172,6 @@ export class Story {
     this._gateAttempts = value;
   }
 
-  get qualityScore(): number | null {
-    return this._qualityScore;
-  }
-
-  set qualityScore(value: number | null) {
-    if (value === null || value === undefined) {
-      this._qualityScore = null;
-      return;
-    }
-    if (!Number.isInteger(value) || value < 0 || value > 100) {
-      throw new Error(
-        'qualityScore must be an integer between 0 and 100 or null',
-      );
-    }
-    this._qualityScore = value;
-  }
-
   get qualityVerdict(): QualityVerdict | null {
     return this._qualityVerdict;
   }
@@ -210,34 +185,6 @@ export class Story {
       throw new Error('Invalid story quality verdict');
     }
     this._qualityVerdict = value;
-  }
-
-  get qualityReason(): string | null {
-    return this._qualityReason;
-  }
-
-  set qualityReason(value: string | null) {
-    this._qualityReason = normalizeNullableText(value);
-  }
-
-  get qualityReasonCodes(): readonly StoryGateReasonCode[] | null {
-    return this._qualityReasonCodes
-      ? Object.freeze([...this._qualityReasonCodes])
-      : null;
-  }
-
-  set qualityReasonCodes(value: readonly StoryGateReasonCode[] | null) {
-    if (value === null || value === undefined) {
-      this._qualityReasonCodes = null;
-      return;
-    }
-    const codes: readonly StoryGateReasonCode[] = value;
-    for (const code of codes) {
-      if (!(STORY_GATE_REASON_CODES as readonly string[]).includes(code)) {
-        throw new Error(`Invalid story gate reason code: ${code}`);
-      }
-    }
-    this._qualityReasonCodes = [...codes];
   }
 
   get gatePromptVersion(): string | null {

@@ -10,7 +10,7 @@ import type {
   StoryItemComment,
 } from '../types/story.types';
 
-export const STORY_GATE_PROMPT_VERSION = 'story-gate-v5';
+export const STORY_GATE_PROMPT_VERSION = 'story-gate-v6';
 export const STORY_GATE_MIN_TITLE_CHARS = 20;
 export const STORY_GATE_MIN_MATERIAL_CHARS: Readonly<
   Record<StoryKind, number>

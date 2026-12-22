@@ -266,7 +266,6 @@ export class StoryPickerService {
         id: candidate.story.id,
         kind: candidate.story.kind,
         title: candidate.story.title,
-        score: candidate.story.qualityScore,
         items: candidate.items.map(itemMaterial),
       }));
 

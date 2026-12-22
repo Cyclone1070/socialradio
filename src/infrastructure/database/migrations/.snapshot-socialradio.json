@@ -3740,22 +3740,6 @@
           "enumItems": [],
           "mappedType": "integer"
         },
-        "quality_score": {
-          "name": "quality_score",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "integer"
-        },
         "quality_verdict": {
           "name": "quality_verdict",
           "type": "varchar(16)",
@@ -3771,38 +3755,6 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "string"
-        },
-        "quality_reason": {
-          "name": "quality_reason",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
-        "quality_reason_codes": {
-          "name": "quality_reason_codes",
-          "type": "jsonb",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "json"
         },
         "gate_prompt_version": {
           "name": "gate_prompt_version",
@@ -4094,11 +4046,6 @@
           "name": "story_gate_attempts_non_negative",
           "expression": "gate_attempts >= 0",
           "definition": "check ((gate_attempts >= 0))"
-        },
-        {
-          "name": "story_quality_score_bounds",
-          "expression": "quality_score is null or (quality_score >= 0 and quality_score <= 100)",
-          "definition": "check ((quality_score is null or (quality_score >= 0 and quality_score <= 100)))"
         },
         {
           "name": "story_quality_verdict_check",

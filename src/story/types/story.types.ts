@@ -3,7 +3,7 @@ import type { LinkSnapshot } from '../../content/types/link-snapshot.types';
 import type { PostMediaData } from '../../content/types/post-media.types';
 import type { RedditPostKind } from '../../content/types/post.types';
 import type { SourceKind, SourceRef } from '../../content/types/source.types';
-import type { QualityVerdict, StoryGateReasonCode } from '../story-gate.schema';
+import type { QualityVerdict } from '../story-gate.schema';
 
 /** The two slot kinds. A story has the kind of the slot whose sources seeded it. */
 export const STORY_KINDS = ['call_in', 'news_roundup'] as const;
@@ -80,10 +80,7 @@ export interface StoryData {
   materialVersion: number;
   gatedVersion: number;
   gateAttempts: number;
-  qualityScore: number | null;
   qualityVerdict: QualityVerdict | null;
-  qualityReason: string | null;
-  qualityReasonCodes: StoryGateReasonCode[] | null;
   gatePromptVersion: string | null;
   gatedAt: Date | null;
   useByAt: Date;
@@ -164,14 +161,13 @@ export interface RssStoryItemMaterial extends StoryItemMaterialBase {
 export type StoryItemMaterial = RedditStoryItemMaterial | RssStoryItemMaterial;
 
 /**
- * The complete material for one picked story: story identity and quality score
- * plus its included items with full stored payloads and media references.
+ * The complete material for one picked story: story identity and included items
+ * with full stored payloads and media references.
  */
 export interface StoryMaterial {
   id: string;
   kind: StoryKind;
   title: string;
-  score: number | null;
   items: StoryItemMaterial[];
 }
 

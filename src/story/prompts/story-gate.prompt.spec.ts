@@ -197,7 +197,7 @@ function runPrecheck(
 describe('story gate prompt helpers and prechecks', () => {
   describe('constants', () => {
     it('exports the locked version, title minimum and kind minimums', () => {
-      expect(STORY_GATE_PROMPT_VERSION).toBe('story-gate-v5');
+      expect(STORY_GATE_PROMPT_VERSION).toBe('story-gate-v6');
       expect(STORY_GATE_MIN_TITLE_CHARS).toBe(20);
       expect(STORY_GATE_MIN_MATERIAL_CHARS).toEqual({
         news_roundup: 400,
@@ -776,6 +776,7 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(commentsText).toContain('Comment 1 [OP]: root comment');
       expect(commentsText).toContain('\n  Comment 2: first reply');
       expect(commentsText).toContain('\n    Comment 3: nested reply');
+      expect(commentsText).toContain('\n    continued reply line');
       expect(commentsText).toContain('\nComment 4: second root');
       expect(commentsText.indexOf('Comment 1')).toBeLessThan(
         commentsText.indexOf('Comment 2'),

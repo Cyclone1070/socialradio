@@ -12,7 +12,6 @@ const story: StoryMaterial = {
   id: 'story-review-1',
   kind: 'call_in',
   title: 'Roommate rent split',
-  score: 84,
   items: [
     {
       itemKind: 'reddit_post',

@@ -48,12 +48,7 @@ function toStoryData(story: Story): StoryData {
     materialVersion: story.materialVersion,
     gatedVersion: story.gatedVersion,
     gateAttempts: story.gateAttempts,
-    qualityScore: story.qualityScore,
     qualityVerdict: story.qualityVerdict,
-    qualityReason: story.qualityReason,
-    qualityReasonCodes: story.qualityReasonCodes
-      ? [...story.qualityReasonCodes]
-      : null,
     gatePromptVersion: story.gatePromptVersion,
     gatedAt: copyNullableDate(story.gatedAt),
     useByAt: copyDate(story.useByAt),

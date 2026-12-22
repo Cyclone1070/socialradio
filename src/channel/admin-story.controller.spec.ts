@@ -50,7 +50,7 @@ describe('AdminStoryController', () => {
       mockChannelRepo.findOne.mockResolvedValue(channel);
       const rows = [
         {
-          story: { id: 'story-1', status: 'approved', qualityScore: 80 },
+          story: { id: 'story-1', status: 'approved' },
           items: [],
         },
       ] as unknown as StoryListItem[];

@@ -9,10 +9,7 @@ describe('Story entity', () => {
     expect(story.materialVersion).toBe(1);
     expect(story.gatedVersion).toBe(0);
     expect(story.gateAttempts).toBe(0);
-    expect(story.qualityScore).toBeNull();
     expect(story.qualityVerdict).toBeNull();
-    expect(story.qualityReason).toBeNull();
-    expect(story.qualityReasonCodes).toBeNull();
     expect(story.gatePromptVersion).toBeNull();
     expect(story.gatedAt).toBeNull();
     expect(story.parkedReason).toBeNull();
@@ -114,18 +111,6 @@ describe('Story entity', () => {
       }).toThrow('scriptRejectionCount must be an integer >= 0');
     }
 
-    story.qualityScore = 0;
-    expect(story.qualityScore).toBe(0);
-    story.qualityScore = 100;
-    expect(story.qualityScore).toBe(100);
-    story.qualityScore = null;
-    expect(story.qualityScore).toBeNull();
-    for (const bad of [-1, 101, 60.5]) {
-      expect(() => {
-        story.qualityScore = bad;
-      }).toThrow('qualityScore must be an integer between 0 and 100 or null');
-    }
-
     story.qualityVerdict = 'good';
     story.qualityVerdict = 'bad';
     story.qualityVerdict = null;
@@ -133,39 +118,6 @@ describe('Story entity', () => {
     expect(() => {
       story.qualityVerdict = 'maybe' as never;
     }).toThrow('Invalid story quality verdict');
-
-    story.qualityReason = '  Concrete dilemma  ';
-    expect(story.qualityReason).toBe('Concrete dilemma');
-    story.qualityReason = '   ';
-    expect(story.qualityReason).toBeNull();
-    story.qualityReason = null;
-    expect(story.qualityReason).toBeNull();
-
-    story.qualityReasonCodes = ['clear_stakes', 'concrete_details'];
-    expect(story.qualityReasonCodes).toEqual([
-      'clear_stakes',
-      'concrete_details',
-    ]);
-    expect(() => {
-      story.qualityReasonCodes = ['made_up' as never];
-    }).toThrow('Invalid story gate reason code');
-    story.qualityReasonCodes = null;
-    expect(story.qualityReasonCodes).toBeNull();
-  });
-
-  it('clones the JSON reason-code array and never exposes a mutable copy', () => {
-    const story = new Story();
-    const codes = ['clear_stakes'] as ('clear_stakes' | 'recent')[];
-    story.qualityReasonCodes = codes;
-    codes.push('recent');
-    expect(story.qualityReasonCodes).toEqual(['clear_stakes']);
-
-    const leaked = story.qualityReasonCodes;
-    expect(Object.isFrozen(leaked)).toBe(true);
-    expect(() => {
-      (leaked as string[]).push('recent');
-    }).toThrow();
-    expect(story.qualityReasonCodes).toEqual(['clear_stakes']);
   });
 
   it('validates and trims gate, parked and hold fields', () => {

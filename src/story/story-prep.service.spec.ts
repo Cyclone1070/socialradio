@@ -235,7 +235,6 @@ interface StorySeedOptions {
   updatedAt?: Date;
   cooldownUntil?: Date | null;
   airedAt?: Date | null;
-  qualityScore?: number | null;
   qualityVerdict?: 'good' | 'bad' | null;
 }
 
@@ -260,9 +259,6 @@ function makeStory(options: StorySeedOptions = {}): Story {
     story.cooldownUntil = options.cooldownUntil;
   }
   if (options.airedAt !== undefined) story.airedAt = options.airedAt;
-  if (options.qualityScore !== undefined) {
-    story.qualityScore = options.qualityScore;
-  }
   if (options.qualityVerdict !== undefined) {
     story.qualityVerdict = options.qualityVerdict;
   }
@@ -318,10 +314,7 @@ function cloneStory(story: Story): Story {
   clone.materialVersion = story.materialVersion;
   clone.gatedVersion = story.gatedVersion;
   clone.gateAttempts = story.gateAttempts;
-  clone.qualityScore = story.qualityScore;
   clone.qualityVerdict = story.qualityVerdict;
-  clone.qualityReason = story.qualityReason;
-  clone.qualityReasonCodes = story.qualityReasonCodes;
   clone.gatePromptVersion = story.gatePromptVersion;
   clone.gatedAt = story.gatedAt;
   clone.parkedReason = story.parkedReason;
@@ -1709,7 +1702,6 @@ describe('StoryPrepService', () => {
       gatedVersion: 2,
       useByAt: expectedUseBy('call_in', oldPublished),
       updatedAt: new Date(NOW.getTime() - 2 * HOUR_MS),
-      qualityScore: 77,
       qualityVerdict: 'good',
     });
     const existingItem = redditItem({
@@ -1746,7 +1738,6 @@ describe('StoryPrepService', () => {
     expect(story.materialVersion).toBe(3);
     expect(story.gatedVersion).toBe(2);
     expect(story.title).toBe('Approved call-in title');
-    expect(story.qualityScore).toBe(77);
     expect(story.qualityVerdict).toBe('good');
     expect(story.useByAt).toEqual(expectedUseBy('call_in', incomingPublished));
     expect(story.updatedAt).toEqual(NOW);

@@ -20,7 +20,6 @@ import type {
   PrepareStoriesInput,
   ReleaseHoldsInput,
 } from './story.contract';
-import type { StoryGateReasonCode } from './story-gate.schema';
 import type {
   RedditStoryItemPayload,
   SlotPick,
@@ -82,10 +81,7 @@ function makeStory(options: StoryFixtureOptions): Story {
   story.materialVersion = 2;
   story.gatedVersion = 2;
   story.gateAttempts = 3;
-  story.qualityScore = 78;
   story.qualityVerdict = 'good';
-  story.qualityReason = 'clear stakes and concrete details';
-  story.qualityReasonCodes = ['clear_stakes', 'recent'];
   story.gatePromptVersion = 'story-gate-v2';
   story.gatedAt = new Date('2026-12-17T09:00:00.000Z');
   story.parkedReason = null;
@@ -389,10 +385,7 @@ describe('StoryService', () => {
         materialVersion: 2,
         gatedVersion: 2,
         gateAttempts: 3,
-        qualityScore: 78,
         qualityVerdict: 'good',
-        qualityReason: 'clear stakes and concrete details',
-        qualityReasonCodes: ['clear_stakes', 'recent'],
         gatePromptVersion: 'story-gate-v2',
         gatedAt: new Date('2026-12-17T09:00:00.000Z'),
         useByAt: USE_BY,
@@ -430,10 +423,6 @@ describe('StoryService', () => {
       };
       expect(result[0].items[0]).toEqual(expectedItem);
 
-      const mappedCodes = result[0].story
-        .qualityReasonCodes as StoryGateReasonCode[];
-      mappedCodes.push('clear');
-      expect(newer.qualityReasonCodes).toEqual(['clear_stakes', 'recent']);
       const mappedUseBy = result[0].story.useByAt;
       mappedUseBy.setUTCFullYear(1999);
       expect(newer.useByAt).toEqual(USE_BY);
