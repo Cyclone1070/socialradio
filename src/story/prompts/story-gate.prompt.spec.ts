@@ -578,7 +578,10 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(news.questions.good_seed.criteria.false).toMatch(/rumour/i);
       for (const prompt of [news, callIn]) {
         expect(prompt.questions.good_seed.instructions).toContain(
-          'supplied state',
+          'strong seed',
+        );
+        expect(prompt.questions.good_seed.instructions).toContain(
+          'writer can add',
         );
         expect(prompt.questions.good_seed.criteria.true.length).toBeGreaterThan(
           0,

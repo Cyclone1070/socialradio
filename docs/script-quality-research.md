@@ -453,7 +453,7 @@ Apply the same standard every round. Earlier reviews are context only; report ev
 ### State
 
 ```text
-Social Radio story-gate state. Judge only this state; do not use outside facts, other stories or rejected items.
+Social Radio story-gate state. Judge whether this material is a strong seed for a Social Radio story.
 
 Kind: call_in
 Story title: Roommate rent split after a raise
@@ -518,10 +518,10 @@ She has never paid my share of rent. She paid for dinner on my birthday once. Th
 ```json
 {
   "type": "noul",
-  "instructions": "Using only the supplied state, is this a strong seed for a Social Radio call-in? The writer can add context, scenes and lines, so judge whether there is something worth building, not whether the material is already a finished script.",
+  "instructions": "Does this material offer a strong seed for a Social Radio call-in? The writer can add context, scenes and lines, so judge the potential to make a compelling call-in, not whether the material is already a finished script.",
   "criteria": {
-    "true": "An identifiable person with a real stake; a genuine dilemma or disagreement; vivid human detail; a question a host can ask and a caller can answer. An unexpected angle in the comments can count.",
-    "false": "Outrage bait with no substance; a one-line joke; a duplicate; no human situation worth exploring; or too little material to judge."
+    "true": "A recognisable person or situation with real stakes, a genuine dilemma or disagreement, vivid human detail, or a question a host can ask and a caller can answer. The seed may be brief; what matters is whether the writer can build a compelling, coherent call-in from it. An unexpected angle in the comments can count.",
+    "false": "No real story to build: only outrage bait without substance, a one-line joke, a vague complaint, or a topic label with no human situation. There is no plausible way to turn it into a quality segment, even with expansion."
   }
 }
 ```
@@ -533,7 +533,7 @@ This state and question are the whole request. Jev answers `answers.good_seed.no
 ### State
 
 ```text
-Social Radio story-gate state. Judge only this state; do not use outside facts, other stories or rejected items.
+Social Radio story-gate state. Judge whether this material is a strong seed for a Social Radio story.
 
 Kind: news_roundup
 Story title: Harbor bridge closure
@@ -564,10 +564,10 @@ Complete article content with the late detail about extra ferry boats.
 ```json
 {
   "type": "noul",
-  "instructions": "Using only the supplied state, is this a strong seed for a Social Radio news roundup?",
+  "instructions": "Does this material offer a strong seed for a Social Radio news roundup? The writer can add context and detail, so judge the potential to make a compelling item, not whether the material is already finished.",
   "criteria": {
-    "true": "Recent and consequential; a clear change a listener can state in one sentence; a named, credit-worthy publication; why it matters now.",
-    "false": "Rumour; an old event; unclear sourcing; a duplicate; or too thin to build on."
+    "true": "A current, consequential story with a clear change and a real public stake, concrete detail and room to build. A named, credit-worthy publication can support it, but the underlying story matters most. The seed may be brief if there is clear potential to expand.",
+    "false": "No real story to build: a rumour, an old event, an unclear or empty item with no clear change or stake, or a subject with no plausible way to make a quality item, even with expansion."
   }
 }
 ```
