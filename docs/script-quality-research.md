@@ -518,7 +518,7 @@ She has never paid my share of rent. She paid for dinner on my birthday once. Th
 ```json
 {
   "type": "noul",
-  "instructions": "Does this material offer a good enough seed for a Social Radio call-in? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.",
+  "instructions": "A Social Radio call-in is a short spoken exchange between two hosts and one caller about the caller’s problem. The writer can add context, scenes and detail. Does this material offer a good enough seed for a Social Radio call-in? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.",
   "criteria": {
     "true": "Yes. There is a promising idea, person, situation or story here that a writer could build a compelling call-in from, with expansion.",
     "false": "No. There is no plausible way to build a compelling call-in from this material, even with expansion."
@@ -564,7 +564,7 @@ Complete article content with the late detail about extra ferry boats.
 ```json
 {
   "type": "noul",
-  "instructions": "Does this material offer a good enough seed for a Social Radio news roundup? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.",
+  "instructions": "A Social Radio news roundup is Bob’s short single-voice rundown of current news stories. The writer can add context, scenes and detail. Does this material offer a good enough seed for a Social Radio news roundup? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.",
   "criteria": {
     "true": "Yes. There is a promising idea, person, situation or story here that a writer could build a compelling news roundup from, with expansion.",
     "false": "No. There is no plausible way to build a compelling news roundup from this material, even with expansion."

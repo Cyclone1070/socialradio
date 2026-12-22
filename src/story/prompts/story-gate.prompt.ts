@@ -48,9 +48,18 @@ function formatNullableNumber(value: number | null | undefined): string {
 
 export function storyGateQuestionFor(kind: StoryKind): GateNoulQuestion {
   const label = kind === 'call_in' ? 'call-in' : 'news roundup';
+  const target =
+    kind === 'call_in'
+      ? 'a short spoken exchange between two hosts and one caller about the caller’s problem'
+      : 'Bob’s short single-voice rundown of current news stories';
   return {
     type: 'noul',
     instructions:
+      'A Social Radio ' +
+      label +
+      ' is ' +
+      target +
+      '. The writer can add context, scenes and detail. ' +
       'Does this material offer a good enough seed for a Social Radio ' +
       label +
       '? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.',
