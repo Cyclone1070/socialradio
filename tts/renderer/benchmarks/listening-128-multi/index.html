@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Batch-128 listening check · Late Line</title>
+  <style>
+    :root {
+      --bg: #f4f0e8; --card: #fffdf8; --ink: #1d2429; --muted: #56616a;
+      --line: #c9c1b4; --accent: #8a3d16; --soft: #ebe4d7; --player: #f8f4eb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #17191b; --card: #222529; --ink: #f1ede4; --muted: #b9b8b0;
+               --line: #4c5055; --accent: #f0ad76; --soft: #303338; --player: #282c31; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink);
+      font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width: min(100% - 2rem, 70rem); margin: 0 auto; padding: 3rem 0 4rem; }
+    .eyebrow { margin: 0 0 .5rem; color: var(--accent); font-size: .8rem;
+      font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.3rem); line-height: 1.08; }
+    .lede { max-width: 52rem; margin: 1rem 0 0; color: var(--muted); font-size: 1.06rem; }
+    .facts { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.25rem 0 2rem; padding: 0; list-style: none; }
+    .facts li { border: 1px solid var(--line); border-radius: 999px; padding: .35rem .8rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 1.25rem; }
+    .prompt-card { display: grid; gap: .9rem; padding: 1.25rem; background: var(--card);
+      border: 1px solid var(--line); border-radius: 1rem; }
+    h2 { margin: 0; font-size: 1.22rem; line-height: 1.32; }
+    .index { display: inline-block; margin-right: .4rem; color: var(--accent);
+      font: 700 .8rem/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .meta { margin: 0; color: var(--muted); font-size: .94rem; }
+    .players { display: grid; gap: .7rem; }
+    .player { display: grid; gap: .4rem; padding: .8rem; border: 1px solid var(--line);
+      border-radius: .75rem; background: var(--player); }
+    .batch-player { border-color: var(--accent); }
+    h3 { margin: 0; font-size: .98rem; }
+    .role { color: var(--muted); font-weight: 400; }
+    audio { width: 100%; min-height: 2.5rem; }
+    .duration { margin: 0; color: var(--muted); font-size: .85rem; }
+    .transcript { border-top: 1px solid var(--line); padding-top: .7rem; }
+    summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+    .transcript p { margin: .55rem 0 0; font-size: .9rem; color: var(--muted); }
+    .page-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line);
+      color: var(--muted); font-size: .9rem; }
+    .page-footer a { color: var(--accent); }
+    @media (pointer: coarse) { summary { min-block-size: 2.75rem; display: flex; align-items: center; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Late Line · listening check</p>
+    <h1>Batch-128 listening check</h1>
+    <p class="lede">Eight prompts, rendered twice with the same text, voice, style and seed. The only difference is the rendering path: normal per-turn calls versus one 128-prompt batch. Listen for the difference in delivery, not the words.</p>
+    <ul class="facts" aria-label="Test facts">
+      <li>8 matched pairs</li><li>128 prompts in the batch</li><li>L4 · 24 kHz mono</li><li>~2.83× faster</li>
+    </ul>
+  </header>
+  <div class="grid">
+  <article class="prompt-card" aria-labelledby="prompt-0-title">
+  <h2 id="prompt-0-title"><span class="index">00</span> The city doesn&#x27;t really go quiet at night.</h2>
+  <p class="meta">Nina · warm · seed 20261221</p>
+  <div class="players">
+    <section class="player normal-player" aria-label="Normal per-turn rendering">
+      <h3>Normal <span class="role">per-turn</span></h3>
+      <audio controls preload="none" src="turn-00-normal.wav" aria-label="Normal per-turn rendering of prompt 0"></audio>
+      <p class="duration">3.04 s</p>
+    </section>
+    <section class="player batch-player" aria-label="Batch-128 rendering">
+      <h3>Batch 128</h3>
+      <audio controls loading="lazy" preload="none" src="turn-00-batch-128.wav" aria-label="Batch-128 rendering of prompt 0"></audio>
+      <p class="duration">3.44 s</p>
+    </section>
+  </div>
+  <details class="transcript"><summary>Machine transcripts</summary><p><strong>Normal:</strong> The city doesn&#x27;t really go quiet at night.</p><p><strong>Batch-128:</strong> The city doesn&#x27;t really go quiet at night.</p></details>
+</article><article class="prompt-card" aria-labelledby="prompt-1-title">
+  <h2 id="prompt-1-title"><span class="index">01</span> It just changes hands, block by block.</h2>
+  <p class="meta">Sam · serious · slow · seed 20261222</p>
+  <div class="players">
+    <section class="player normal-player" aria-label="Normal per-turn rendering">
+      <h3>Normal <span class="role">per-turn</span></h3>
+      <audio controls loading="lazy" preload="none" src="turn-01-normal.wav" aria-label="Normal per-turn rendering of prompt 1"></audio>
+      <p class="duration">4.24 s</p>
+    </section>
+    <section class="player batch-player" aria-label="Batch-128 rendering">
+      <h3>Batch 128</h3>
+      <audio controls loading="lazy" preload="none" src="turn-01-batch-128.wav" aria-label="Batch-128 rendering of prompt 1"></audio>
+      <p class="duration">3.84 s</p>
+    </section>
+  </div>
+  <details class="transcript"><summary>Machine transcripts</summary><p><strong>Normal:</strong> It just changes hands, block by block.</p><p><strong>Batch-128:</strong> It just changes hands, block by block.</p></details>
+</article><article class="prompt-card" aria-labelledby="prompt-2-title">
+  <h2 id="prompt-2-title"><span class="index">02</span> Listeners call in with the small stories that make a neighbourhood.</h2>
+  <p class="meta">Nina · documentary · seed 20261223</p>
+  <div class="players">
+    <section class="player normal-player" aria-label="Normal per-turn rendering">
+      <h3>Normal <span class="role">per-turn</span></h3>
+      <audio controls loading="lazy" preload="none" src="turn-02-normal.wav" aria-label="Normal per-turn rendering of prompt 2"></audio>
+      <p class="duration">5.28 s</p>
+    </section>
+    <section class="player batch-player" aria-label="Batch-128 rendering">
+      <h3>Batch 128</h3>
+      <audio controls loading="lazy" preload="none" src="turn-02-batch-128.wav" aria-label="Batch-128 rendering of prompt 2"></audio>
+      <p class="duration">4.88 s</p>
+    </section>
+  </div>
+  <details class="transcript"><summary>Machine transcripts</summary><p><strong>Normal:</strong> Listeners call in with the small stories that make a neighborhood.</p><p><strong>Batch-128:</strong> Listeners call in with the small stories that make a neighborhood.</p></details>
+</article><article class="prompt-card" aria-labelledby="prompt-3-title">
+  <h2 id="prompt-3-title"><span class="index">03</span> A bus driver knows which street floods first.</h2>
+  <p class="meta">Sam · wry · fast · seed 20261224</p>
+  <div class="players">
+    <section class="player normal-player" aria-label="Normal per-turn rendering">
+      <h3>Normal <span class="role">per-turn</span></h3>
+      <audio controls loading="lazy" preload="none" src="turn-03-normal.wav" aria-label="Normal per-turn rendering of prompt 3"></audio>
+      <p class="duration">3.12 s</p>
+    </section>
+    <section class="player batch-player" aria-label="Batch-128 rendering">
+      <h3>Batch 128</h3>
+      <audio controls loading="lazy" preload="none" src="turn-03-batch-128.wav" aria-label="Batch-128 rendering of prompt 3"></audio>
+      <p class="duration">3.04 s</p>
+    </section>
+  </div>
+  <details class="transcript"><summary>Machine transcripts</summary><p><strong>Normal:</strong> A bus driver knows which street floods first.</p><p><strong>Batch-128:</strong> A bus driver knows which street floods first.</p></details>
+</article><article class="prompt-card" aria-labelledby="prompt-4-title">
+  <h2 id="prompt-4-title"><span class="index">04</span> The night crew sees a different city from the rest of us.</h2>
+  <p class="meta">Bob · calm · seed 20261225</p>
+  <div class="players">
+    <section class="player normal-player" aria-label="Normal per-turn rendering">
+      <h3>Normal <span class="role">per-turn</span></h3>
+      <audio controls loading="lazy" preload="none" src="turn-04-normal.wav" aria-label="Normal per-turn rendering of prompt 4"></audio>
+      <p class="duration">4.72 s</p>
+    </section>
+    <section class="player batch-player" aria-label="Batch-128 rendering">
+      <h3>Batch 128</h3>
+      <audio controls loading="lazy" preload="none" src="turn-04-batch-128.wav" aria-label="Batch-128 rendering of prompt 4"></audio>
+      <p class="duration">5.28 s</p>
+    </section>
+  </div>
+  <details class="transcript"><summary>Machine transcripts</summary><p><strong>Normal:</strong> The night crew sees a different city from the rest of us.</p><p><strong>Batch-128:</strong> The night crew sees a different city from the rest of us.</p></details>
+</article><article class="prompt-card" aria-labelledby="prompt-5-title">
+  <h2 id="prompt-5-title"><span class="index">05</span> Someone left a light on over the corner shop again.</h2>
+  <p class="meta">Nina · excited · slow · seed 20261226</p>
+  <div class="players">
+    <section class="player normal-player" aria-label="Normal per-turn rendering">
+      <h3>Normal <span class="role">per-turn</span></h3>
+      <audio controls loading="lazy" preload="none" src="turn-05-normal.wav" aria-label="Normal per-turn rendering of prompt 5"></audio>
+      <p class="duration">4.72 s</p>
+    </section>
+    <section class="player batch-player" aria-label="Batch-128 rendering">
+      <h3>Batch 128</h3>
+      <audio controls loading="lazy" preload="none" src="turn-05-batch-128.wav" aria-label="Batch-128 rendering of prompt 5"></audio>
+      <p class="duration">4.72 s</p>
+    </section>
+  </div>
+  <details class="transcript"><summary>Machine transcripts</summary><p><strong>Normal:</strong> Someone left a light on over the corner shop again.</p><p><strong>Batch-128:</strong> Someone left a light on over the corner shop again.</p></details>
+</article><article class="prompt-card" aria-labelledby="prompt-6-title">
+  <h2 id="prompt-6-title"><span class="index">06</span> We should hear what the people on the late shift have to say.</h2>
+  <p class="meta">Sam · sad · seed 20261227</p>
+  <div class="players">
+    <section class="player normal-player" aria-label="Normal per-turn rendering">
+      <h3>Normal <span class="role">per-turn</span></h3>
+      <audio controls loading="lazy" preload="none" src="turn-06-normal.wav" aria-label="Normal per-turn rendering of prompt 6"></audio>
+      <p class="duration">3.68 s</p>
+    </section>
+    <section class="player batch-player" aria-label="Batch-128 rendering">
+      <h3>Batch 128</h3>
+      <audio controls loading="lazy" preload="none" src="turn-06-batch-128.wav" aria-label="Batch-128 rendering of prompt 6"></audio>
+      <p class="duration">3.52 s</p>
+    </section>
+  </div>
+  <details class="transcript"><summary>Machine transcripts</summary><p><strong>Normal:</strong> We should hear what the people on the late shift have to say.</p><p><strong>Batch-128:</strong> We should hear what the people on the late shift have to say.</p></details>
+</article><article class="prompt-card" aria-labelledby="prompt-7-title">
+  <h2 id="prompt-7-title"><span class="index">07</span> That is the question that keeps this show on the air.</h2>
+  <p class="meta">Nina · tender · fast · seed 20261228</p>
+  <div class="players">
+    <section class="player normal-player" aria-label="Normal per-turn rendering">
+      <h3>Normal <span class="role">per-turn</span></h3>
+      <audio controls loading="lazy" preload="none" src="turn-07-normal.wav" aria-label="Normal per-turn rendering of prompt 7"></audio>
+      <p class="duration">2.72 s</p>
+    </section>
+    <section class="player batch-player" aria-label="Batch-128 rendering">
+      <h3>Batch 128</h3>
+      <audio controls loading="lazy" preload="none" src="turn-07-batch-128.wav" aria-label="Batch-128 rendering of prompt 7"></audio>
+      <p class="duration">3.60 s</p>
+    </section>
+  </div>
+  <details class="transcript"><summary>Machine transcripts</summary><p><strong>Normal:</strong> That is the question that keeps this show on the air.</p><p><strong>Batch-128:</strong> That... that is the question that keeps this show on the air.</p></details>
+</article>
+  </div>
+  <footer class="page-footer">
+    <p>All eight batch clips were rendered in the same 128-prompt call. The normal clips were rendered one turn at a time. These are different stochastic takes, so timings and prosody vary. Not blinded.</p>
+    <p><a href="manifest.json">Download the manifest</a> for exact filenames, durations and machine transcripts.</p>
+  </footer>
+</main>
+</body>
+</html>
