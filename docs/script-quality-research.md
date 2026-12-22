@@ -14,6 +14,17 @@
 
 The previous report had two serious errors: its transcripts were cut at 100,000 characters, and its sample was too narrow. The numbers above are from the re-fetched complete pages and a wider sample (see section 3). A blind AI script is also analysed in section 2.
 
+## Research verdict: separate the two layers, but split the jobs
+
+No public A/B evidence says that separating standing instructions (the “system prompt”) from a task message makes writing better by itself. Both are just parts of the prompt. The documented reasons to keep them separate are:
+
+- **OpenAI:** “Put overall tone or role guidance in the system message; keep task-specific details and examples in user messages.” OpenAI also says developer messages are “prioritized ahead of user messages.” Source: [OpenAI Prompting](https://developers.openai.com/api/docs/guides/prompting), [Prompt engineering](https://developers.openai.com/api/docs/guides/prompt-engineering).
+- **Anthropic:** “Setting a role in the system prompt focuses Claude's behavior and tone for your use case.” It also advises putting long documents above the query/instructions, and placing static content first for prompt caching. Source: [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices), [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
+- **Instruction priority:** source story text is user-supplied data. Keeping the writer/reviewer rules in the higher-priority instruction layer is safer than mixing them with the story in one message. This is not a substitute for prompt-injection defenses.
+- **Cost/latency:** a stable instruction block can be a cached prefix. Merging everything into a changing user message would make caching less likely. None of this is a substitute for testing.
+
+**Recommendation:** keep two layers, but give each job its own standing prompt: call-in outline, call-in dialogue, news roundup, and the reviewer/gate roles should not share a generic writer prompt. This document still labels where the shared code currently puts things; the proposed design is separate prompts per job.
+
 ---
 
 # 1. Prompt drafts — first
