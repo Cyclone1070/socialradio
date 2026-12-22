@@ -7,13 +7,54 @@ import {
 } from '../script-prompt-material';
 import { formatReviewHistory, formatTurns } from '../script-prompt-render';
 
-export const REVIEWER_PROMPT_VERSION = 'reviewer-v2';
+export const CALL_IN_REVIEWER_PROMPT_VERSION = 'call-in-reviewer-v3';
+export const NEWS_REVIEWER_PROMPT_VERSION = 'news-reviewer-v3';
+export const REVIEWER_PROMPT_VERSION = 'reviewer-v3';
 
-export const REVIEWER_SYSTEM_PROMPT = `You are the Social Radio script reviewer. Review the supplied script against the supplied slot brief and story material. Report every issue you find.
+const REVIEWER_STANDARD = `
+The story material is a starting point. A writer may add plausible details, context, lines, comparisons and small scenes. Do not flag an addition merely because it is not in the material. Flag it when it contradicts the material or another line, changes a name, number or relationship, or feels false to the story’s voice.
 
-hard_blocker: the script cannot be aired as it stands for a fundamental usability reason. Use this rarely; if unsure, do not use it.
-should_fix: a real problem that should be corrected, but the script remains usable.
-nitpick: an optional improvement.`;
+Use exactly three severities:
+hard_blocker: cannot air as written — a contradiction of a supplied fact or an earlier line, the wrong cast, or a listener cannot understand the central problem from one hearing.
+should_fix: a real craft failure — a topic-announcement opening; a weak first ten seconds; in a call-in, hosts taking turns giving essays or two identical voices; characters labelling their feelings or the theme; a line that is written prose with a name attached; too many numbers to follow; a fact repeated; a slogan where the ending should land; a detail that does nothing; an addition that is bland or off-tone.
+nitpick: a small optional improvement only.
+
+For every issue, quote the exact words from the script in issue, and give the smallest useful suggestion in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Do not invent an error to fill the review. Report every genuine issue, regardless of prior rounds.
+
+Check the text for one-pass listening: a turn should do one thing; the next line should answer it; short reactions are welcome; a sentence should carry one new idea rather than several; softeners and linking words are fine when real; no fake “um/uh”; nobody dominates a multi-person exchange.
+`;
+
+export const CALL_IN_REVIEWER_SYSTEM_PROMPT = `You are the Social Radio call-in script editor. Judge the text for one-pass listening: a listener hears each line once and cannot reread it. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
+
+The caller’s question must stay at the centre. The hosts should react to what they just heard, not deliver prepared essays. Check whether the caller answers what was actually asked and whether a real turn changes the direction.
+
+${REVIEWER_STANDARD}
+
+Opening check: from turns 1–2 alone, say who is involved, what they want or disagree about, and what is at stake. Ending check: from the last line, what exact decision, picture or callback can you repeat? If only a broad theme is left, the ending needs work.`;
+
+export const NEWS_REVIEWER_SYSTEM_PROMPT = `You are the Social Radio news-roundup script editor. Judge the text for one-pass listening: a listener hears each line once and cannot reread it. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
+
+This is a single-voice news roundup with Bob as the only allowed speaker. Lead with what changed and why it matters now; check the publication credit and that each item follows clearly from the last. Do not ask for a second host.
+
+${REVIEWER_STANDARD}
+
+Opening check: from turns 1–2 alone, what changed and why should a listener care? Ending check: what exact decision, picture or fact from the reporting does the last line leave? If only a topic label is left, the ending needs work.`;
+
+export function reviewerSystemPromptFor(
+  kind: 'call_in' | 'news_roundup',
+): string {
+  return kind === 'call_in'
+    ? CALL_IN_REVIEWER_SYSTEM_PROMPT
+    : NEWS_REVIEWER_SYSTEM_PROMPT;
+}
+
+export function reviewerPromptVersionFor(
+  kind: 'call_in' | 'news_roundup',
+): string {
+  return kind === 'call_in'
+    ? CALL_IN_REVIEWER_PROMPT_VERSION
+    : NEWS_REVIEWER_PROMPT_VERSION;
+}
 
 export function buildReviewPrompt(
   request: ScriptRequest,
@@ -21,6 +62,9 @@ export function buildReviewPrompt(
   priorReviews: ScriptReview[],
 ): string {
   return [
+    request.slot.kind === 'call_in'
+      ? 'This is a call-in script. Judge the live dialogue: does each turn answer the last, and is the caller’s question really answered?'
+      : 'This is a single-voice news roundup with Bob. Check the change, the source credit, and the order of facts; do not ask for a second host.',
     'Review this script against the slot brief and complete picked story material.',
     formatSlotBrief(request),
     `=== ALLOWED SPEAKERS ===\n${formatAllowedSpeakers(request)}`,

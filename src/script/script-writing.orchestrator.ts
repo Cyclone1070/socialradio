@@ -14,8 +14,9 @@ import {
   buildOutlinePrompt,
   buildScriptPrompt,
   type WriterRepairNote,
+  CALL_IN_OUTLINE_SYSTEM_PROMPT,
+  writerSystemPromptFor,
   writerPromptVersionFor,
-  WRITER_SYSTEM_PROMPT,
 } from './writers/writer-prompts';
 import {
   REVIEW_SCHEMA_VERSION,
@@ -24,8 +25,8 @@ import {
   type ScriptReview,
 } from './reviewer/review.schema';
 import {
-  REVIEWER_PROMPT_VERSION,
-  REVIEWER_SYSTEM_PROMPT,
+  reviewerPromptVersionFor,
+  reviewerSystemPromptFor,
   buildReviewPrompt,
 } from './reviewer/reviewer-prompts';
 import {
@@ -107,7 +108,8 @@ export class ScriptWritingOrchestrator {
     const startedAt = this.clock.now();
     const pickedIds = request.stories.map((story) => story.id);
     const writerPromptVersion = writerPromptVersionFor(request.slot.kind);
-    const reviewerPromptVersion = REVIEWER_PROMPT_VERSION;
+    const reviewerPromptVersion = reviewerPromptVersionFor(request.slot.kind);
+    const reviewerSystemPrompt = reviewerSystemPromptFor(request.slot.kind);
     const reviewerSchemaVersion = REVIEW_SCHEMA_VERSION;
 
     const requestProblems = describeRequestProblems(request);
@@ -219,6 +221,7 @@ export class ScriptWritingOrchestrator {
     const promptWriter = async <T>(
       prompt: string,
       schema: ZodType<T>,
+      systemPrompt: string,
     ): Promise<ScriptModelReply<T>> => {
       checkBeforeCall();
       const images = await imagesFor(this.scriptModel.supportsImages('writer'));
@@ -226,7 +229,7 @@ export class ScriptWritingOrchestrator {
       try {
         reply = await this.scriptModel.generateStructured({
           role: 'writer',
-          systemPrompt: WRITER_SYSTEM_PROMPT,
+          systemPrompt,
           prompt,
           schema,
           ...(images.length > 0 ? { images } : {}),
@@ -235,7 +238,7 @@ export class ScriptWritingOrchestrator {
         if (error instanceof ScriptModelFormatError) {
           charge(
             error.usage,
-            WRITER_SYSTEM_PROMPT,
+            systemPrompt,
             prompt,
             images,
             error.rejectedText?.length ?? 0,
@@ -246,7 +249,7 @@ export class ScriptWritingOrchestrator {
       }
       charge(
         reply.usage,
-        WRITER_SYSTEM_PROMPT,
+        systemPrompt,
         prompt,
         images,
         JSON.stringify(reply.value).length,
@@ -263,7 +266,7 @@ export class ScriptWritingOrchestrator {
       try {
         reply = await this.scriptModel.generateStructured({
           role: 'reviewer',
-          systemPrompt: REVIEWER_SYSTEM_PROMPT,
+          systemPrompt: reviewerSystemPrompt,
           prompt,
           schema: scriptReviewSchema,
           ...(images.length > 0 ? { images } : {}),
@@ -272,7 +275,7 @@ export class ScriptWritingOrchestrator {
         if (error instanceof ScriptModelFormatError) {
           charge(
             error.usage,
-            REVIEWER_SYSTEM_PROMPT,
+            reviewerSystemPrompt,
             prompt,
             images,
             error.rejectedText?.length ?? 0,
@@ -299,7 +302,7 @@ export class ScriptWritingOrchestrator {
       }
       charge(
         reply.usage,
-        REVIEWER_SYSTEM_PROMPT,
+        reviewerSystemPrompt,
         prompt,
         images,
         JSON.stringify(reply.value).length,
@@ -372,7 +375,11 @@ export class ScriptWritingOrchestrator {
         );
         let reply: ScriptModelReply<WriterOutlineReply>;
         try {
-          reply = await promptWriter(prompt, writerOutlineSchema);
+          reply = await promptWriter(
+            prompt,
+            writerOutlineSchema,
+            CALL_IN_OUTLINE_SYSTEM_PROMPT,
+          );
         } catch (error) {
           if (error instanceof ScriptModelFormatError) {
             problem = `outline answer was invalid: ${error.message}`;
@@ -437,7 +444,11 @@ export class ScriptWritingOrchestrator {
         });
         let reply: ScriptModelReply<WriterScriptReply>;
         try {
-          reply = await promptWriter(prompt, writerScriptSchema);
+          reply = await promptWriter(
+            prompt,
+            writerScriptSchema,
+            writerSystemPromptFor(request.slot.kind),
+          );
         } catch (error) {
           if (error instanceof ScriptModelFormatError) {
             problem = `script answer was invalid: ${error.message}`;

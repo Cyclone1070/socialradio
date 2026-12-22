@@ -17,10 +17,15 @@ import {
   SCRIPT_LOOP_LIMITS,
 } from './script-writing.orchestrator';
 import {
-  REVIEWER_PROMPT_VERSION,
-  REVIEWER_SYSTEM_PROMPT,
+  CALL_IN_REVIEWER_SYSTEM_PROMPT,
+  NEWS_REVIEWER_SYSTEM_PROMPT,
+  reviewerPromptVersionFor,
 } from './reviewer/reviewer-prompts';
-import { WRITER_SYSTEM_PROMPT } from './writers/writer-prompts';
+import {
+  CALL_IN_OUTLINE_SYSTEM_PROMPT,
+  CALL_IN_WRITER_SYSTEM_PROMPT,
+  NEWS_WRITER_SYSTEM_PROMPT,
+} from './writers/writer-prompts';
 import { ScriptRequestError } from './types/script.types';
 
 function callInStory(): StoryMaterial {
@@ -305,9 +310,9 @@ describe('ScriptWritingOrchestrator', () => {
     expect(h.reviewerPrompts[0]).toContain('Nina (style warm):');
     expect(h.reviewerPrompts[0]).not.toContain('OUTLINE_SECRET_MARKER');
     expect(h.modelRequests.map((r) => r.systemPrompt)).toEqual([
-      WRITER_SYSTEM_PROMPT,
-      WRITER_SYSTEM_PROMPT,
-      REVIEWER_SYSTEM_PROMPT,
+      CALL_IN_OUTLINE_SYSTEM_PROMPT,
+      CALL_IN_WRITER_SYSTEM_PROMPT,
+      CALL_IN_REVIEWER_SYSTEM_PROMPT,
     ]);
   });
 
@@ -324,6 +329,8 @@ describe('ScriptWritingOrchestrator', () => {
     expect(h.writerPrompts).toHaveLength(1);
     expect(h.writerPrompts[0]).not.toContain('Reporter');
     expect(h.reviewerPrompts[0]).toContain('Bob (style documentary):');
+    expect(h.modelRequests[0].systemPrompt).toBe(NEWS_WRITER_SYSTEM_PROMPT);
+    expect(h.modelRequests[1].systemPrompt).toBe(NEWS_REVIEWER_SYSTEM_PROMPT);
     expect(h.generateStructured).toHaveBeenCalledTimes(2);
   });
 
@@ -654,7 +661,8 @@ describe('ScriptWritingOrchestrator', () => {
       metas.some(
         (meta) =>
           meta['reviewerSchemaVersion'] === 'script-review-v2' &&
-          meta['reviewerPromptVersion'] === REVIEWER_PROMPT_VERSION,
+          meta['reviewerPromptVersion'] ===
+            reviewerPromptVersionFor('news_roundup'),
       ),
     ).toBe(true);
     expect(metas.some((meta) => 'score' in meta || 'verdict' in meta)).toBe(

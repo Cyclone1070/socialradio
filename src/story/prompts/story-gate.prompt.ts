@@ -13,7 +13,7 @@ import type {
   StoryKind,
 } from '../types/story.types';
 
-export const STORY_GATE_PROMPT_VERSION = 'story-gate-v2';
+export const STORY_GATE_PROMPT_VERSION = 'story-gate-v3';
 export const STORY_GATE_MIN_TITLE_CHARS = 20;
 export const STORY_GATE_MIN_MATERIAL_CHARS: Readonly<
   Record<StoryKind, number>
@@ -48,21 +48,41 @@ function formatNullableNumber(value: number | null | undefined): string {
   return String(value);
 }
 
-function buildSystemPrompt(): string {
+function storyGateCommonRules(): string {
   return [
-    'You are the Social Radio story gate. Judge the supplied story using the supplied story kind and material.',
+    'Judge only the complete supplied material for this one story. Never use outside facts, other stories, rejected items or model-written digests. Do not invent quotes or details.',
     '',
-    'Judge only the complete supplied material for this one story. Never use outside facts, other stories, rejected items, excerpts or model-written digests. Do not invent quotes, facts or details.',
+    'The material is a seed, not a finished script. The writer can add context, scenes and lines. Do not reject a story just because it has little material; judge whether there is something worth building.',
     '',
-    'For a call-in story, good means the story has real stakes, a clear dilemma or disagreement, concrete details, and a caller could carry it as a live call-in. It is bad when it is outrage bait, a one-line joke, or too thin or unclear to carry.',
+    'A highly upvoted post is not automatically good. A dry public-service item can be excellent if it is clear and consequential. Judge the seed, not its popularity.',
     '',
-    'For a news roundup story, good means the story is recent, important, clear, from a named publication and safe to credit. It is bad when it is rumour, an old event, a duplicate, unclear, thin or unsafe to credit.',
-    '',
-    'Choose the answer the rubric supports, using only the vocabulary supplied with the response. Give a brief explanation grounded in the supplied material.',
+    'Choose the answer the rubric supports, using only the allowed answer words supplied with the response. Give a brief explanation grounded in the supplied material.',
   ].join('\n');
 }
 
-export const STORY_GATE_SYSTEM_PROMPT = buildSystemPrompt();
+export const CALL_IN_STORY_GATE_SYSTEM_PROMPT = [
+  'You are the Social Radio call-in story gate. Decide whether this story is a strong seed for a live call-in.',
+  '',
+  'Good means: an identifiable person with a real stake; a genuine dilemma or disagreement; vivid human detail; a question a host can ask and a caller can answer. An unexpected angle in the comment thread is a good sign. Bad means: outrage bait with no substance, a one-line joke, a duplicate, or a topic label with no human situation underneath.',
+  '',
+  storyGateCommonRules(),
+].join('\n');
+
+export const NEWS_STORY_GATE_SYSTEM_PROMPT = [
+  'You are the Social Radio news-roundup story gate. Decide whether this story is a strong seed for a single-voice news roundup.',
+  '',
+  'Good means: recent and consequential; a clear change a listener can state in one sentence; a named, credit-worthy publication; why it matters now. Bad means: rumour, an old event, unclear sourcing, a duplicate, or something too thin to build on.',
+  '',
+  storyGateCommonRules(),
+].join('\n');
+
+export function storyGateSystemPromptFor(
+  kind: 'call_in' | 'news_roundup',
+): string {
+  return kind === 'call_in'
+    ? CALL_IN_STORY_GATE_SYSTEM_PROMPT
+    : NEWS_STORY_GATE_SYSTEM_PROMPT;
+}
 
 function appendLinkSnapshot(
   lines: string[],
@@ -216,7 +236,7 @@ export function buildStoryGatePrompt(
   request: StoryGateRequest,
 ): GateDecisionRequest<StoryGateDecision> {
   return {
-    systemPrompt: STORY_GATE_SYSTEM_PROMPT,
+    systemPrompt: storyGateSystemPromptFor(request.kind),
     userPrompt: buildStoryGateUserPrompt(request),
     imagePaths: storyImagePaths(request.items),
     responseSchema: storyGateDecisionSchema,

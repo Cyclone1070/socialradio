@@ -1,9 +1,11 @@
 import type { StoryMaterial } from '../../story/types/story.types';
 import type { ScriptRequest, ScriptTurn } from '../types/script.types';
 import {
+  CALL_IN_REVIEWER_SYSTEM_PROMPT,
+  NEWS_REVIEWER_SYSTEM_PROMPT,
   REVIEWER_PROMPT_VERSION,
-  REVIEWER_SYSTEM_PROMPT,
   buildReviewPrompt,
+  reviewerSystemPromptFor,
 } from './reviewer-prompts';
 
 const story: StoryMaterial = {
@@ -105,14 +107,30 @@ const turns: ScriptTurn[] = [
 ];
 
 describe('reviewer prompts', () => {
-  it('uses the agreed issues-only reviewer system prompt and a bumped version', () => {
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('Report every issue you find.');
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('hard_blocker:');
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('should_fix:');
-    expect(REVIEWER_SYSTEM_PROMPT).toContain('nitpick:');
-    expect(REVIEWER_SYSTEM_PROMPT).not.toContain('satisfied');
-    expect(REVIEWER_SYSTEM_PROMPT).not.toContain('"issues"');
-    expect(REVIEWER_PROMPT_VERSION).toContain('v2');
+  it('uses separate call-in and news reviewer prompts with the same issue severities', () => {
+    expect(CALL_IN_REVIEWER_SYSTEM_PROMPT).not.toBe(
+      NEWS_REVIEWER_SYSTEM_PROMPT,
+    );
+    expect(CALL_IN_REVIEWER_SYSTEM_PROMPT).toContain('call-in script editor');
+    expect(NEWS_REVIEWER_SYSTEM_PROMPT).toContain('news-roundup script editor');
+    expect(reviewerSystemPromptFor('call_in')).toBe(
+      CALL_IN_REVIEWER_SYSTEM_PROMPT,
+    );
+    expect(reviewerSystemPromptFor('news_roundup')).toBe(
+      NEWS_REVIEWER_SYSTEM_PROMPT,
+    );
+    for (const prompt of [
+      CALL_IN_REVIEWER_SYSTEM_PROMPT,
+      NEWS_REVIEWER_SYSTEM_PROMPT,
+    ]) {
+      expect(prompt).toContain('Report every genuine issue');
+      expect(prompt).toContain('hard_blocker:');
+      expect(prompt).toContain('should_fix:');
+      expect(prompt).toContain('nitpick:');
+      expect(prompt).not.toContain('satisfied');
+      expect(prompt).not.toContain('"issues"');
+    }
+    expect(REVIEWER_PROMPT_VERSION).toContain('v3');
   });
 
   it('includes slot brief, complete material, readable script with delivery and prior findings', () => {

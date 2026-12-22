@@ -204,7 +204,7 @@ function runPrecheck(
 describe('story gate prompt helpers and prechecks', () => {
   describe('constants', () => {
     it('exports the locked version, title minimum and kind minimums', () => {
-      expect(STORY_GATE_PROMPT_VERSION).toBe('story-gate-v2');
+      expect(STORY_GATE_PROMPT_VERSION).toBe('story-gate-v3');
       expect(STORY_GATE_MIN_TITLE_CHARS).toBe(20);
       expect(STORY_GATE_MIN_MATERIAL_CHARS).toEqual({
         news_roundup: 400,
@@ -571,52 +571,53 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(prompt.userPrompt).toContain('reddit/images/linked.png');
     });
 
-    it('builds the rubric and policy prose without restating the response schema', () => {
-      const { systemPrompt, responseSchema } = buildStoryGatePrompt(
+    it('builds distinct call-in and news gate prose without restating the response schema', () => {
+      const news = buildStoryGatePrompt(
         makeRequest('news_roundup', [rssItem()]),
       );
+      const callIn = buildStoryGatePrompt(makeRequest('call_in', []));
+      const { systemPrompt, responseSchema } = news;
 
-      expect(systemPrompt).toContain(
-        'You are the Social Radio story gate. Judge the supplied story using the supplied story kind and material.',
-      );
+      expect(systemPrompt).toContain('news-roundup story gate');
+      expect(callIn.systemPrompt).toContain('call-in story gate');
+      expect(systemPrompt).not.toBe(callIn.systemPrompt);
       for (const phrase of [
-        'call-in',
-        'news roundup',
-        'real stakes',
-        'clear dilemma',
-        'concrete details',
-        'caller could carry',
-        'outrage bait',
-        'one-line joke',
         'recent',
-        'important',
-        'named publication',
-        'safe to credit',
-        'rumour',
-        'old event',
+        'consequential',
+        'named, credit-worthy publication',
         'duplicate',
-        'unclear',
-        'thin',
-        'unsafe to credit',
+        'rumour',
+        'unclear sourcing',
       ]) {
         expect(systemPrompt).toContain(phrase);
       }
-      for (const code of STORY_GATE_REASON_CODES.filter((code) =>
-        code.includes('_'),
-      )) {
-        expect(systemPrompt).not.toContain(code);
+      for (const phrase of [
+        'real stake',
+        'genuine dilemma',
+        'vivid human detail',
+        'outrage bait',
+        'one-line joke',
+      ]) {
+        expect(callIn.systemPrompt).toContain(phrase);
       }
-      for (const code of STORY_GATE_REASON_CODES) {
-        expect(systemPrompt).not.toContain('`' + code + '`');
-        expect(systemPrompt).not.toContain('"' + code + '"');
+      for (const prompt of [systemPrompt, callIn.systemPrompt]) {
+        for (const code of STORY_GATE_REASON_CODES.filter((code) =>
+          code.includes('_'),
+        )) {
+          expect(prompt).not.toContain(code);
+        }
+        for (const code of STORY_GATE_REASON_CODES) {
+          expect(prompt).not.toContain('`' + code + '`');
+          expect(prompt).not.toContain('"' + code + '"');
+        }
+        expect(prompt).not.toMatch(
+          /\b(verdict|score|reasonCodes|reason|reporterSuitable)\b/,
+        );
+        expect(prompt).not.toContain(String(STORY_GATE_PASS_SCORE));
+        expect(prompt).not.toContain('JSON');
+        expect(prompt).not.toContain('{');
+        expect(prompt).not.toMatch(/reporter/i);
       }
-      expect(systemPrompt).not.toMatch(
-        /\b(verdict|score|reasonCodes|reason|reporterSuitable)\b/,
-      );
-      expect(systemPrompt).not.toContain(String(STORY_GATE_PASS_SCORE));
-      expect(systemPrompt).not.toContain('JSON');
-      expect(systemPrompt).not.toContain('{');
-      expect(systemPrompt).not.toMatch(/reporter/i);
 
       expect(responseSchema).toBe(storyGateDecisionSchema);
       const valid = {

@@ -114,16 +114,11 @@ an explicit vision model configured: `WRITER_LLM_VISION_MODEL` or
 `REVIEWER_LLM_VISION_MODEL` (falling back to `LLM_VISION_MODEL`). Without one,
 the role is text-only and stored image bytes are not loaded for it.
 
-The prompt does not carry a word-budget target or a copy of the response schema.
-The slot brief carries duration and focus; the structured request carries the
-schema. Allowed speakers are supplied as data, not as a rules essay.
+The system prompt does not carry the duration-derived word target; `buildScriptPrompt` adds the target/range in its user message. The structured request carries the response schema. Allowed speakers are supplied as data. Prompt instructions say material is a seed and may be expanded while staying consistent.
 
 ## Writer prompts and independent calls
 
-`src/script/writers/writer-prompts.ts` exports `WRITER_SYSTEM_PROMPT`,
-`CALL_IN_WRITER_PROMPT_VERSION` = `call-in-writer-v2`,
-`NEWS_WRITER_PROMPT_VERSION` = `news-writer-v2`, `buildOutlinePrompt` and the
-shared `buildScriptPrompt`.
+`src/script/writers/writer-prompts.ts` exports separate `CALL_IN_OUTLINE_SYSTEM_PROMPT`, `CALL_IN_WRITER_SYSTEM_PROMPT` and `NEWS_WRITER_SYSTEM_PROMPT`, plus `CALL_IN_WRITER_PROMPT_VERSION` = `call-in-writer-v3`, `NEWS_WRITER_PROMPT_VERSION` = `news-writer-v3`, `buildOutlinePrompt` and the shared builder `buildScriptPrompt` (the builder chooses system prompt and task by kind).
 
 - **Call-in**: `buildOutlinePrompt` asks for the four `STEP 1`–`STEP 4` sections.
   Its structured answer is `WriterOutlineReply`. `describeOutlineProblem` checks

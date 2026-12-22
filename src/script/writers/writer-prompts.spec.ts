@@ -1,9 +1,12 @@
 import type { StoryMaterial } from '../../story/types/story.types';
 import type { ScriptRequest } from '../types/script.types';
 import {
-  WRITER_SYSTEM_PROMPT,
+  CALL_IN_OUTLINE_SYSTEM_PROMPT,
+  CALL_IN_WRITER_SYSTEM_PROMPT,
+  NEWS_WRITER_SYSTEM_PROMPT,
   buildOutlinePrompt,
   buildScriptPrompt,
+  writerSystemPromptFor,
   writerPromptVersionFor,
 } from './writer-prompts';
 
@@ -144,14 +147,20 @@ const review = {
 };
 
 describe('writer prompts', () => {
-  it('uses the one agreed writer system prompt for both kinds', () => {
-    expect(WRITER_SYSTEM_PROMPT).toBe(
-      'You are the Social Radio script writer. Complete the requested writing task using the supplied slot brief and story material.',
+  it('uses a different complete instruction set for outline, call-in dialogue and news', () => {
+    expect(CALL_IN_OUTLINE_SYSTEM_PROMPT).not.toBe(
+      CALL_IN_WRITER_SYSTEM_PROMPT,
     );
-    expect(WRITER_SYSTEM_PROMPT).not.toContain('Nina');
-    expect(WRITER_SYSTEM_PROMPT).not.toContain('word budget');
-    expect(writerPromptVersionFor('call_in')).toContain('v2');
-    expect(writerPromptVersionFor('news_roundup')).toContain('v2');
+    expect(CALL_IN_WRITER_SYSTEM_PROMPT).not.toBe(NEWS_WRITER_SYSTEM_PROMPT);
+    expect(CALL_IN_OUTLINE_SYSTEM_PROMPT).toContain('call-in outline');
+    expect(CALL_IN_WRITER_SYSTEM_PROMPT).toContain('call-in dialogue');
+    expect(NEWS_WRITER_SYSTEM_PROMPT).toContain('Bob is the only speaker');
+    expect(writerSystemPromptFor('call_in')).toBe(CALL_IN_WRITER_SYSTEM_PROMPT);
+    expect(writerSystemPromptFor('news_roundup')).toBe(
+      NEWS_WRITER_SYSTEM_PROMPT,
+    );
+    expect(writerPromptVersionFor('call_in')).toContain('v3');
+    expect(writerPromptVersionFor('news_roundup')).toContain('v3');
   });
 
   it('builds a call-in outline task with the four sections and no schema JSON or cast rules', () => {
@@ -186,6 +195,8 @@ describe('writer prompts', () => {
     });
 
     expect(prompt).toContain('# OUTLINE\n## STEP 1: Intro\nHIDDEN_OUTLINE');
+    expect(prompt).toContain('Target 150 spoken words for 60 seconds');
+    expect(prompt).toContain('allowed 75-225');
     expect(prompt).toContain(
       'Complete post body with the late paragraph about the espresso machine.',
     );
