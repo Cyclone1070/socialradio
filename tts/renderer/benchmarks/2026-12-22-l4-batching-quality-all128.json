@@ -1,0 +1,76 @@
+{
+  "workload": "128 prompts from sample_turns(128); 16 distinct texts repeated 8 times with varied voices/styles/seeds",
+  "method": "Whisper small.en, beam 5, no VAD, float32 data; normalize neighbourhood->neighborhood and punctuation; compare to script",
+  "baseline": {
+    "meanWER": 0.0088,
+    "clipsAnyWER": 9,
+    "clipsWERover5pct": 9,
+    "maxWER": 0.2222
+  },
+  "batch64": {
+    "meanWER": 0.008,
+    "clipsAnyWER": 9,
+    "clipsWERover5pct": 9,
+    "maxWER": 0.2222
+  },
+  "batch128": {
+    "meanWER": 0.0077,
+    "clipsAnyWER": 10,
+    "clipsWERover5pct": 10,
+    "maxWER": 0.1
+  },
+  "changesFromBaseline": {
+    "64": [
+      {
+        "index": 77,
+        "baselineWER": 0.2222,
+        "batchWER": 0.0,
+        "batchTranscript": "Caller after caller tells us the same thing tonight."
+      },
+      {
+        "index": 107,
+        "baselineWER": 0.2,
+        "batchWER": 0.1,
+        "batchTranscript": "She has lived on the same corner for 40 years."
+      },
+      {
+        "index": 109,
+        "baselineWER": 0.0,
+        "batchWER": 0.2222,
+        "batchTranscript": "Collar after Collar tells us the same thing tonight."
+      }
+    ],
+    "128": [
+      {
+        "index": 7,
+        "baselineWER": 0.0,
+        "batchWER": 0.0909,
+        "batchTranscript": "That... that is the question that keeps this show on the air."
+      },
+      {
+        "index": 23,
+        "baselineWER": 0.0,
+        "batchWER": 0.0909,
+        "batchTranscript": "That is the question that keeps this show in the air."
+      },
+      {
+        "index": 77,
+        "baselineWER": 0.2222,
+        "batchWER": 0.0,
+        "batchTranscript": "Caller after caller tells us the same thing tonight."
+      },
+      {
+        "index": 107,
+        "baselineWER": 0.2,
+        "batchWER": 0.1,
+        "batchTranscript": "She has lived on the same corner for 40 years."
+      }
+    ]
+  },
+  "notes": [
+    "Baseline WER mismatches are mostly ASR formatting: forty -> 40, and rare mishearing of Caller.",
+    "At 64: one new regression (index 109, Caller -> Collar), two baseline ASR mismatches improved.",
+    "At 128: two new regressions (index 7 repeats That; index 23 on -> in), two baseline mismatches improved.",
+    "This is a single synthetic repeated-text corpus; all numbers are descriptive, not a confidence interval."
+  ]
+}

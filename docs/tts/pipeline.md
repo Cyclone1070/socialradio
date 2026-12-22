@@ -191,7 +191,42 @@ same prompt at batch 1/8/16/32/64 keeps the correct transcript (audio still
 differs from per-turn for every batch size above 1). This is a reproducible
 quality regression at 128, not an argument/seed mismatch or a flaky sample.
 The 128 setting is therefore not safe to enable as-is. See
-§tts/renderer/benchmarks/2026-12-22-l4-batching-stutter.json§.
+`tts/renderer/benchmarks/2026-12-22-l4-batching-stutter.json`.
+
+### All-prompt quality audit, official support and cost (2026-12-22)
+
+Libra's README documents batched synthesis as "Long text is split at sentence
+ends and read up to 64 utterances at a time" and its default is
+`batch_size=64`. So batching is an official feature, but our 128/256/384
+settings are beyond the documented 64-prompt range. A public issue search
+for "batch" returned no reports; that is not a guarantee.
+
+We rendered all 128 prompts at per-turn, batch 64 and batch 128 (509.6 s audio)
+and transcribed all 384 clips with Whisper small.en:
+
+| Path | mean WER | clips with WER>0 | new clips vs baseline |
+|---|---:|---:|---:|
+| per-turn | 0.88% | 9 | — |
+| batch 64 | 0.80% | 9 | 1 (index 109, Caller -> Collar) |
+| batch 128 | 0.77% | 10 | 2 (index 7 repeated "That"; index 23 on -> in) |
+
+There is no broad accuracy collapse: the mean WER is effectively flat (the
+baseline itself includes ASR number/spelling mismatches). But 1/128 at 64 and
+2/128 at 128 are changed-word regressions, so even the official 64 setting is
+not lossless. The existing structural gate would only warn on prompt 7's
+0.091 WER (its fail threshold needs WER>0.15), so a dedicated text guardrail
+must use a stricter calibrated check. It would also not cover prosody, timbre
+or naturalness.
+
+Modal lists the L4 at $0.000206/s. Using the 128-turn timing: GPU time costs
+$0.106 per audio-hour per-turn, $0.0388 at batch 64 and $0.0376 at batch 128
+(before CPU/memory and guardrail cost). Batch 64 takes 63% off GPU time; the
+step to 128 adds only ~3% and adds the observed regressions. If batch 64 is
+adopted, it should sit behind a per-clip transcript verifier with a
+per-turn fallback, then shadow-tested and listened to. Batch 128 should not
+be the production setting. The 128-turn audit record is
+`tts/renderer/benchmarks/2026-12-22-l4-batching-quality-all128.json`.
+
 
 ### Instrumented telemetry (2026-12-22)
 
