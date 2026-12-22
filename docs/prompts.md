@@ -1,35 +1,48 @@
-# What makes a script sound spoken — and the full prompts
+# Prompt system
 
-**Implemented, 2026-12-22.** The per-job prompts are wired into the app; exact text lives in the named source files. Listening/A-B evaluation is still pending.
+**Current, verified 2026-12-22.** The app builds these prompts in code; this page is the human-readable reference for them. Source of truth: `src/script/writers/writer-prompts.ts`, `src/script/reviewer/reviewer-prompts.ts`, `src/story/prompts/story-gate.prompt.ts`, `src/script/script-writing.orchestrator.ts`.
 
-## The short version
+## How the prompt calls fit together
 
-- **The supplied story is a seed, not a cage.** We are an entertainment radio show. The writer should deepen a good comment thread, add context and texture, imagine plausible lines, and expand what is thin — as long as the new material never contradicts the names, numbers, relationships, sequence or tone already in the material. Quality is the product; do not let “not in the source” make a script thin or dull.
-- **Real talk is made of small moves.** People ask, answer, react, object, joke, correct themselves and hand the floor back. They do not take turns reading paragraphs.
-- **Length is not the rule. One job per turn is.** In full transcripts from eight episodes across six radio formats, the median turn ranged from **6 to 69 words**. Radiolab’s “Voice” has 891 turns with a median of **6 words** and 38% of turns at four words or less. A Fresh Air interview can have a median of 69 words. This radio is not one tempo.
-- **Talk share is not a quota either.** The top speaker took **26%** of words in Radiolab, **31%** in one Planet Money episode, and **69%** in one Fresh Air interview. Format matters. In a three-person call-in, a host reading most of the script and a caller giving one cramped paragraph is not a conversation.
-- **Speech comes in thought-sized bursts.** Research finds about one burst per second, roughly five words in a substantive English burst, usually one new idea at a time. That explains why written sentences feel dense on the radio: they pack several ideas into one breath.
-- **The small words are the human part.** *Yeah, right, mm-hmm, wait* show listening. *So, well, but, anyway* guide the next thought. *Maybe, sort of, I think* soften a claim. They work only when they mean something. Do not add fake “um” or “uh.”
-- **People tailor talk to their listener.** They ask about what they do not know, say “the woman at my office” if the name is unknown, and correct themselves mid-sentence so the listener can follow.
+Each job has its own instructions. Writer and reviewer calls are ordinary structured model calls: a system message with the instructions and a user message with this job’s brief, complete picked material and task. The story gate is different: it is a TypeSafe Jev decision-model call with a content-only `state` and one `questions.good_seed` Noul question. Jev returns a probability; 0.70 or higher is good, otherwise bad.
 
-The previous report had two serious errors: its transcripts were cut at 100,000 characters, and its sample was too narrow. The numbers above are from the re-fetched complete pages and a wider sample (see section 3). A blind AI script is also analysed in section 2.
+### Call-in
 
-## Research verdict: separate the two layers, but split the jobs
+1. **Story gate** — `storyGateQuestionFor('call_in')` via Jev: is this a good enough seed for a call-in, allowing the writer to expand it?
+2. **Outline writer** — `CALL_IN_OUTLINE_SYSTEM_PROMPT`: plan the four-part live conversation from the story material.
+3. **Dialogue writer** — `CALL_IN_WRITER_SYSTEM_PROMPT`: write the completed hosts-and-caller dialogue. Rewrites reuse this prompt with the current draft and revision brief.
+4. **Reviewer** — `CALL_IN_REVIEWER_SYSTEM_PROMPT`: audit the script as a whole. The code applies the review outcome.
+5. **Ready / rewrite / rejected** — the accepted script goes on to TTS.
 
-No public A/B evidence says that separating standing instructions (the “system prompt”) from a task message makes writing better by itself. Both are just parts of the prompt. The documented reasons to keep them separate are:
+### News roundup
 
-- **OpenAI:** “Put overall tone or role guidance in the system message; keep task-specific details and examples in user messages.” OpenAI also says developer messages are “prioritized ahead of user messages.” Source: [OpenAI Prompting](https://developers.openai.com/api/docs/guides/prompting), [Prompt engineering](https://developers.openai.com/api/docs/guides/prompt-engineering).
-- **Anthropic:** “Setting a role in the system prompt focuses Claude's behavior and tone for your use case.” It also advises putting long documents above the query/instructions, and placing static content first for prompt caching. Source: [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices), [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
-- **Instruction priority:** source story text is user-supplied data. Keeping the writer/reviewer rules in the higher-priority instruction layer is safer than mixing them with the story in one message. This is not a substitute for prompt-injection defenses.
-- **Cost/latency:** a stable instruction block can be a cached prefix. Merging everything into a changing user message would make caching less likely. None of this is a substitute for testing.
+1. **Story gate** — `storyGateQuestionFor('news_roundup')` via Jev: is this a good enough seed for a news-roundup item?
+2. **News writer** — `NEWS_WRITER_SYSTEM_PROMPT`: write Bob’s single-voice roundup. There is no outline step.
+3. **Reviewer** — `NEWS_REVIEWER_SYSTEM_PROMPT`: audit the script as a whole.
+4. **Ready / rewrite / rejected** — the accepted script goes on to TTS.
 
-**Recommendation:** keep two layers, but give each job its own standing prompt: call-in outline, call-in dialogue, news roundup, and the reviewer/gate roles should not share a generic writer prompt. The code now implements separate prompts per job.
+### Review loop
 
----
+The loop has at most three review rounds. Use exactly two severities: `hard_blocker` (the script cannot air as written) and `should_fix` (a real quality problem, but the script is usable). Before the last round, either severity sends the script back for a rewrite. On the last round, only a `hard_blocker` rejects; otherwise the script is accepted with any remaining `should_fix` issues. If nothing is wrong, the reviewer returns no issues.
 
-# 1. Full prompts
+The reviewer sees the slot brief, the complete picked material, the script and earlier reviews. It is asked for an open-ended quality audit, not a fixed checklist. The supplied story is a seed, not a fence: added context, scenes, lines and detail are allowed; contradictions or additions that feel false to the story’s voice can be flagged.
 
-These are the complete prompts used by the app. This example is generated from the synthetic blind-control story; no text is trimmed. Writer and reviewer calls each have two text blocks: the instructions (system message) and the message for that job (user message). The story-gate entries in 6–7 are a Jev request instead: one state and one Noul question. The structured-output schema for writer/reviewer is sent separately and is not in these strings.
+### Versions and re-gating
+
+| Prompt | Version |
+|---|---|
+| Call-in outline | `call-in-outline-v3` |
+| Call-in dialogue | `call-in-writer-v3` |
+| News roundup | `news-writer-v4` |
+| Call-in reviewer | `call-in-reviewer-v5` |
+| News reviewer | `news-reviewer-v6` |
+| Story gate | `story-gate-v6` |
+
+An approved or open story is re-gated when its material version or its gate prompt version is old. The gate write is conditional on the status it loaded (`open` or `approved`) and the expected material version. The gate prompt is Jev-shaped: `state` is only post/article title, text and comment bodies; `questions.good_seed` carries the show-format description, one yes/no proposition, and loose true/false criteria.
+
+## Full prompt text
+
+These are the complete prompts used by the app. The examples use a constructed sample story; no text is trimmed. Writer and reviewer calls each have two text blocks: the instructions (system message) and the message for that job (user message). The story-gate entries in 6–7 are a Jev request instead: one state and one Noul question. The structured-output schema for writer/reviewer is sent separately and is not in these strings.
 
 ## 1. Call-in outline
 
@@ -512,108 +525,3 @@ Content: Complete article content with the late detail about extra ferry boats.
 ```
 
 This state and question are the whole request. Jev answers `answers.good_seed.noul` (0–1); code maps 0.70 or higher to good, otherwise bad. There is no score, written reason or reason-code list.
-
-
-# 2. What actually happens in the transcripts
-
-After catching the truncation, I measured **eight complete transcripts across six shows**:
-
-| Episode | Turns | Median words/turn | Turns ≤4 words | Top speaker share |
-|---|---:|---:|---:|---:|
-| Radiolab — “Voice” | 891 | 6 | 38% | 26% |
-| This American Life 870 | 273 | 17 | 10% | 39% |
-| This American Life 903 | 193 | 27 | 5% | 58% |
-| Fresh Air — Yiyun Li | 132 | 29 | 15% | 51% |
-| Fresh Air — tech in schools | 58 | 69 | 5% | 69% |
-| Planet Money — Valentines | 335 | 7 | 39% | 64% |
-| Planet Money — data-center debt | 107 | 29 | 6% | 31% |
-| Hidden Brain — “Check Yourself” | 157 | 43 | 4% | 54% |
-
-A single-voice example also exists: The Moth’s “Attachment” is one unbroken spoken story. So “conversation” is not the only valid radio form.
-
-**What this shows**
-
-- There is no universal ideal turn length. A lively ensemble show has 6-word turns; an interview can have 70-word answers. The common thing is that every turn does a clear job.
-- “No one dominates” is wrong as a universal. The top voice ranged from **26% to 69%**. Format matters. In a three-person call-in, a host reading most of the script and a caller giving one cramped paragraph is not a conversation.
-- Short reactions are common in the most conversational shows — 38–39% of turns in Radiolab/Planet Money — but rare in long interviews. They are a resource, not a quota.
-- Turn lengths in seconds: at 150 wpm, a 6-word turn is 2.4 s and a 69-word turn is 27.6 s.
-
-**The hidden speech rules**
-
-- People answer **the line that was just said** — not an imagined topic. They say “wait”, repeat a key word, or ask the next question.
-- Speech is chunked into **thought-sized bursts about a second long**. A Cambridge review reports ~1 burst/second and about 5 words per substantive English burst, with one new idea per burst. That is why a 30-word sentence with three facts is hard to hear once.
-- **Backchannels** — “yeah”, “right”, “mm-hmm”, “okay” — show listening without taking the floor.
-- **Linking words** do jobs: *so* starts a new stretch, *well* changes the focus, *right* acknowledges, *anyway* moves on.
-- **Softeners** (“maybe”, “sort of”, “I think”) signal real uncertainty or care.
-- People **tailor wording to what the listener knows** (“the woman at my office” if “Jane” means nothing to them) and **repair** mid-sentence when needed: “I was talking to Jane — the woman at my office — and she said…”.
-- People respond quickly; a ten-language study finds a universal avoidance of overlap and of long silences between turns.
-- Do not fake the messy parts. The Washington Post’s AI podcasts were criticised for “fake podcast tics, such as ums, uhs, and prolonged pauses.”
-
----
-
-# 3. What the blind AI script got wrong
-
-A fresh writer got only the old prompt and a concrete 60-second call-in story about a roommate rent dispute. It produced a valid outline and a 12-turn script.
-
-It followed the numbers and cast. The trouble was voice:
-
-> “$1,900 is 70% of rent and 42% of your gross; $1,350 is 30%. Income-scaled, about $850. Stress isn’t a surcharge. Income-scaling suits couples; roommates can fairly keep 50/50.”
-
-> “$2,700 two-bedroom, three years of 50/50, college friends. Your call.”
-
-> “A raise changes what you can afford—not what you owe.”
-
-These are lines for the eye: a data brief, a producer’s note and an advertising slogan. Twelve turns, mean 18.75 words and median 15.5; only one turn was four words or less; 8 of 12 were paced “fast”; all three people shared the same clipped cleverness. It used exactly 225 words — the 60-second maximum, 50% above the target.
-
-The old prompt said almost nothing about any of this. That is the gap this proposal fills.
-
----
-
-# 4. What the reviewer is asked to do
-
-The reviewer gets the slot brief, the complete story material, the script, and earlier reviews. It is told to audit the script as a whole for quality and fitness for this slot, using its own judgment. There is no fixed checklist. It should report only issues it actually sees; if nothing is wrong, it returns no issues.
-
-The prompt keeps two severities:
-
-- **hard_blocker** — the script cannot air as written; a serious problem that makes it unusable.
-- **should_fix** — a real quality problem that should be fixed, but the script is still usable.
-
-For each issue it quotes the exact relevant words and gives the smallest helpful suggestion where useful. It sets storyId only when one picked story is the cause. It is told not to invent an issue to fill the review and to treat earlier reviews as context only.
-
-This is deliberately open-ended: we have not yet run enough reviews to know which detailed rules would be real LLM failure modes. Adding a long list of pet issues would just give the reviewer tunnel vision. If real reviews later show repeated, concrete failures, those can be added then.
-
-The reviewer sees text only. It cannot hear audio or judge a breath. After real TTS, a person still listens once at normal speed for delivery, emphasis, timing and fatigue. The current policy allows an unresolved should_fix after three rounds; making every should_fix a hard rejection would be a separate policy change.
-
-# 5. News roundups are not call-ins
-
-I checked three actual multi-story newscasts: CNN 5 Things (17 Dec 2026, one anchor plus actualities), CBS News Roundup (14 May 2026, one anchor plus correspondent pieces), and NPR Up First (18 Dec 2026, two hosts with reporter interviews).
-
-Rough transcript counts with speaker labels stripped:
-
-| Transcript | Words | Sentences | Median words / sentence | 90th percentile |
-|---|---:|---:|---:|---:|
-| CNN 5 Things | 891 | 55 | 16 | 27 |
-| CBS News Roundup | 1,266 | 91 | 10 | 28 |
-| NPR Up First | 2,253 | 170 | 11 | 28 |
-
-What those newscasts do:
-
-- **They start with the news.** CNN: “Congress has dealt President Donald Trump a rare bipartisan rebuke…” CBS: “Good morning. I’m Steve Kathan. With the CBS News Roundup, President Trump met today in China…” NPR: “I’m Steve Inskeep with Michel Martin, and this is UP FIRST from NPR News.” A short greeting, date or top-story preview is fine; a topic announcement is not.
-- **They order by importance, not by a narrative arc.** The lead is the fact. Later items can be much shorter. There is no forced reversal or personal-turn structure.
-- **They name the source before the claim.** “Chinese state media says…”, “The White House says…”, “CBS’s Carter Evans reports…”. This is not a conversation between equally informed people.
-- **They move with plain signposts.** “Now to Utah, CBS’s Carter Evans reports…”, “Overseas…”, “And the Epstein files weren’t the only issue…”. No three-part arc and no “and in other news.”
-- **They close with a sign-off.** “That’s the Roundup. I’m Steve Kathan, CBS News.” / “All right, that’s all for now.” Not a slogan or moral.
-- **There are no listener-reaction turns in a single-voice roundup.** A turn in our JSON is only a break in Bob’s copy. The call-in rules (“answer the previous line”, “one move per turn” and reactions) do not belong in the news prompt.
-
-Guides: [News Writing for Television and Radio](https://ask.ifas.ufl.edu/publication/wc193) (one idea per sentence; lead with the important facts; attribution before the claim; active voice; round numbers) and [Media Helping Media’s radio news checklist](https://mediahelpingmedia.org/quick-guides/writing-a-radio-news-script/). Transcripts: [CNN 5 Things](https://us.cnn.com/audio/podcasts/5-things/episodes/5fb72a74-b04d-11f0-a7a7-5f6180dd23a9.pdf), [CBS News Roundup](https://podscan.fm/podcasts/cbs-news-roundup/episodes/05142026-world-news-roundup-1), [NPR Up First](https://www.npr.org/transcripts/nx-s1-6084783).
-
-## Sources I used
-
-- Full transcripts: [Radiolab — Voice](https://radiolab.org/podcast/voice/transcript), [This American Life 870](https://www.thisamericanlife.org/870/transcript), [This American Life 903](https://www.thisamericanlife.org/903/transcript), [Fresh Air — Yiyun Li](https://www.npr.org/transcripts/nx-s1-6000124), [Fresh Air — tech in schools](https://www.npr.org/transcripts/nx-s1-5953878), [Planet Money — Valentines](https://www.npr.org/transcripts/nx-s1-5713954), [Planet Money — data-center debt](https://www.npr.org/transcripts/nx-s1-6044772), [Hidden Brain — Check Yourself](https://www.npr.org/transcripts/642310810), [The Moth — Attachment](https://www.themoth.org/stories/attachment).
-- [Intonation Units chapter, Cambridge](https://www.cambridge.org/core/books/rhythms-of-speech-and-language/intonation-units-prosodic-regularity-in-spontaneous-speech-as-a-window-onto-cognitive-dynamics/783A1C4367935F9A09FABBDE90B7149B): ~1 burst/sec, ~5 words, one new idea.
-- [Stivers et al. 2009, PNAS](https://www.pnas.org/doi/10.1073/pnas.0903616106): rapid turn transitions across 10 languages.
-- [Cambridge Dictionary: discourse markers](https://dictionary.cambridge.org/us/grammar/british-grammar/discourse-markers-so-right-okay), [hedges](https://dictionary.cambridge.org/us/grammar/british-grammar/hedges), [Backchannel Facts](https://www.cs.utep.edu/nigel/bc/), [Stokoe et al. on recipient design](https://elizabeth-stokoe.medium.com/conversation-design-and-conversation-analysis-c2a2836cb042).
-- [Ira Glass transcript](https://medium.com/@DanlWebster/ira-glass-on-storytelling-1-of-4-rough-transcript-9bb2dc8e27f7), [DW Akademie six tips](https://akademie.dw.com/en/your-podcast-script-sounds-stiff-youre-probably-writing-for-the-page-not-the-ear-heres-how-to-fix-that/a-76358834), [Libsyn audience research](https://libsyn.com/blog/podcast-listener-retention-research/), [Semafor on AI podcasts](https://www.semafor.com/article/12/11/2025/washington-posts-ai-generated-podcasts-rife-with-errors-fictional-quotes).
-- [Blind-control record](script-quality-blind-control.json).
-
-**Limits:** These are long-form shows, not our exact 60-second slot or our TTS. They are descriptive, not universal thresholds. The earlier sample was truncated and is replaced by these complete transcripts. Still test the proposed rules on our own scripts and listeners.

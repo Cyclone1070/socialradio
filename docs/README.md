@@ -11,6 +11,7 @@ Last verified against the repository: **2026-12-22**.
 | Topic | Decision | Canonical doc |
 |---|---|---|
 | Runtime architecture | Nest app, fetcher and voice sidecars, durable scrape worker, poll-only pipeline worker | [architecture.md](architecture.md) |
+| Prompt system | Current writer, reviewer and Jev story-gate prompts, versions, review loop and gate state | [prompts.md](prompts.md) |
 | Script format | v2 strict turn schema with delivery; AI SDK writer/reviewer loop with independent structured calls; call-in cast Nina/Sam/Caller; news cast Bob only; 5-turn minimum and duration word budget; version-2 stored document | [script-format.md](script-format.md) |
 | Reddit ingestion | Rendered browser DOM by default; per-source Top/Controversial comment order; experimental embed behind a flag | [reddit.md](reddit.md) |
 | Content pipeline decisions | Locked: exact identity → MinHash/LSH + SimHash → image matching; no embeddings, rerankers or LLM close-call judge in v1 (deferred research recorded); AI SDK writer/reviewer; media and video policy | [content-pipeline-decisions.md](content-pipeline-decisions.md) |
@@ -21,7 +22,7 @@ Last verified against the repository: **2026-12-22**.
 | TTS quality gates | Approved structural-v1 gate, Libra terminal-frame gate, echo/comb gate, listening | [tts/quality-gates.md](tts/quality-gates.md) |
 | Multi-instance | App and pipeline workers are safe; one fetcher per egress IP; holds are scoped to the buffer claim | [operations/scaling.md](operations/scaling.md) |
 
-Spoken-language research and the implemented writer/reviewer/story-gate prompts are in [script-quality-research.md](script-quality-research.md).
+The complete current writer, reviewer and Jev story-gate prompts are in [prompts.md](prompts.md), with an interactive HTML version at [prompts.html](prompts.html).
 
 ## Read by task
 
@@ -32,7 +33,7 @@ Spoken-language research and the implemented writer/reviewer/story-gate prompts 
 | Understanding the content flow and slot kinds | [content-pipeline.html](content-pipeline.html) (interactive) |
 | Checking what the content pipeline built or what remains | [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md) |
 | Changing a feature slice or adding a file | [architecture.md](architecture.md) |
-| Touching the script prompts or validation | [script-format.md](script-format.md) |
+| Touching the script prompts or validation | [prompts.md](prompts.md) · [prompts.html](prompts.html) · [script-format.md](script-format.md) |
 | Changing Reddit scraping | [reddit.md](reddit.md) and [../reddit-fetcher/README.md](../reddit-fetcher/README.md) |
 | Working on TTS or listening to voices | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md), [tts/pipeline.md](tts/pipeline.md), [tts/provider-boundary.md](tts/provider-boundary.md) |
 | Running or changing TTS quality gates | [tts/quality-gates.md](tts/quality-gates.md) |
@@ -55,6 +56,7 @@ Spoken-language research and the implemented writer/reviewer/story-gate prompts 
 | Doc | Verified against |
 |---|---|
 | [architecture.md](architecture.md) | `src/architecture.spec.ts`, `src/channel/*`, `src/story/*`, `src/script/*`, `deployment/docker/docker-compose.yml` |
+| [prompts.md](prompts.md) | `src/script/writers/writer-prompts.ts`, `src/script/reviewer/reviewer-prompts.ts`, `src/story/prompts/story-gate.prompt.ts`, `src/script/script-writing.orchestrator.ts` |
 | [script-format.md](script-format.md) | `src/script/types/script.schema.ts`, `src/script/script-validator.ts`, `src/script/script-writing.orchestrator.ts`, `src/script/script-review-policy.ts`, `src/script/script-document.ts`, `src/script/writers/writer-prompts.ts`, `src/script/reviewer/*`, `src/infrastructure/llm/script-model.ts`, `src/story/types/story.types.ts` |
 | [reddit.md](reddit.md) | `reddit-fetcher/src/*`, `reddit-fetcher/README.md`, `src/content/content.controller.ts`, compose env |
 | [content-pipeline-decisions.md](content-pipeline-decisions.md) | Locked design record, with implementation status and gaps noted against `src/story/*`, `src/script/*`, `src/channel/*` |
