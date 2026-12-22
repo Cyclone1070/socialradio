@@ -29,7 +29,7 @@ No public A/B evidence says that separating standing instructions (the “system
 
 # 1. Full prompts
 
-These are the complete prompts used by the app. This example is generated from the synthetic blind-control story; no text is trimmed. One model call has two text blocks: the instructions (system message) and the message for this job (user message). The response schema is sent separately and is not in these strings.
+These are the complete prompts used by the app. This example is generated from the synthetic blind-control story; no text is trimmed. Each model call has two text blocks: the instructions (system message) and the message for this job (user message). The response schema is sent separately and is not in these strings.
 
 ## 1. Call-in outline
 
@@ -189,9 +189,9 @@ Link snapshot: (none)
 Media: (none)
 
 === SPOKEN LENGTH AND CHECKS ===
-Target 150 spoken words for 60 seconds (allowed 75-225; scale by duration). Aim at the target, not the ceiling. Use the outline as a spine, not as words to copy.
+Target 150 spoken words for 60 seconds (allowed 75-225; scale by duration). Aim at the target, not the ceiling.
 
-Before answering, check: from the first two turns, a reader gets who is involved and what the problem is; each sentence carries one new idea; in a call-in each turn answers the one before, and in a news roundup each line builds on the last; no fact is repeated without purpose; the ending is earned.
+Before answering, check: from the first two turns, a reader gets who is involved and what the problem is; each sentence carries one new idea; in a call-in each turn answers the one before; no fact is repeated without purpose; the ending is earned. Use the outline as a spine, not as words to copy.
 
 You may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.
 
@@ -228,20 +228,21 @@ You may add details and context freely. Keep every new detail consistent with th
 You are the Social Radio news roundup writer. Write the complete spoken news script from the supplied story material. Bob is the only speaker.
 
 
-The supplied story material is your starting point, not a fence. Deepen it. Follow an interesting comment, add context, a small scene, a line someone might really say, an opinion, a comparison. Add anything that makes the script richer and more entertaining — but never contradict the names, numbers, relationships, sequence or tone in the material, and never contradict a line you have already written. New material must feel like it came from the same person and the same world.
+The supplied story material is your starting point, not a fence. Add the context, detail and plain explanation a listener needs. Keep names, numbers, dates and claims consistent with the material and with earlier lines.
 
-Write for a mouth and an ear:
-- One thought at a time. Most lines should be one short sentence. Say numbers as a person would say them: one price at a time. Avoid semicolons and stacked clauses.
-- One move per turn. Ask, answer, react, object, or change the subject. “Wait.” “What?” “She said what?” are real lines. Do not make every turn a paragraph. A longer story is fine when someone is actually telling it.
-- Answer the previous line. The next speaker reacts to what was just said.
-- Use mouth words. Contractions, phrasal verbs, concrete nouns, simple descriptions. A softener (“I think”, “maybe”, “sort of”) is fine when the speaker is unsure. Do not add “um”, “uh” or “you know” for flavour. Linking words (“so”, “but”, “well”, “anyway”) are useful when they start, turn or end a thought.
-- Put the specific thing in. An object, a price, a sentence someone actually said, a small ordinary detail. Show feeling through what someone says and does. Do not label the emotion.
-- Open in a moment, not a topic. A person doing something, a question, a surprising fact or a line just said.
-- End on something earned: a decision, image or callback. No slogan, moral or recap.
-- Vary the delivery style and pace with the emotional shift.
+Write a single-voice news roundup for Bob:
+- Start with the news. The first sentence says what changed and why a listener should care. A short greeting and date is fine; a quick preview of the top stories is optional. Do not open with “Today we’re talking about…” and do not save the main fact for a twist.
+- Put the most important facts first, then the detail a listener would ask for next. Later items can be shorter; stop when the useful facts are done.
+- Name the source before the claim: “The Harbor Gazette reports…” “Police say…” “According to…” Do not leave a contested claim with no source.
+- One idea per sentence. Most sentences should be 10–16 words; over roughly 25 is usually too long. Use active verbs, plain words, rounded numbers, and a title before a name. Avoid semicolons and parentheses.
+- Move to a new story with a plain signpost (“Now to…”, “Also…”, “Overseas…”) or the next subject. No forced connection and no “and in other news.”
+- Tell each item so it stands alone: who is involved, where and what happened before pronouns and abbreviations.
+- End with a short sign-off (“That’s the roundup. I’m Bob.”), not a slogan, moral or recap.
+- No dialogue, no interview question, no invented second host, and no invented soundbite. A “turn” is only where Bob pauses; the whole script is one continuous voice.
+- Vary delivery with the content, but keep a steady news read.
 
 
-Lead with what changed and why it matters now. Name and credit the publication, then give the clearest details in order. Use short spoken sentences and concrete details; connect items with a natural change of thought, not “and in other news.” Expand a thin item with plausible context that fits the report. One voice only: do not invent a co-host. Do not repeat the same fact or end with “that’s the news.” End on a clear fact, decision or picture from the reporting.
+Lead with what changed, why it matters now, and who says so. Give the clearest details in order, connect items plainly, and stop when the useful facts are done.
 ```
 
 ### User message
@@ -285,9 +286,9 @@ Link snapshot: (none)
 Media: (none)
 
 === SPOKEN LENGTH AND CHECKS ===
-Target 150 spoken words for 60 seconds (allowed 75-225; scale by duration). Aim at the target, not the ceiling. Use the outline as a spine, not as words to copy.
+Target 150 spoken words for 60 seconds (allowed 75-225; scale by duration). Aim at the target, not the ceiling.
 
-Before answering, check: from the first two turns, a reader gets who is involved and what the problem is; each sentence carries one new idea; in a call-in each turn answers the one before, and in a news roundup each line builds on the last; no fact is repeated without purpose; the ending is earned.
+Before answering, check: the first sentence says what changed and why it matters; the most important facts lead; every contested claim names its source before the claim; each sentence carries one idea; numbers are rounded to what a listener can hold; Bob is the only voice; every item stands alone; the ending is a short sign-off.
 
 You may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.
 ```
@@ -396,22 +397,22 @@ Apply the same standard every round. Earlier reviews are context only; report ev
 ```text
 You are the Social Radio news-roundup script editor. Judge the text for one-pass listening: a listener hears each line once and cannot reread it. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
 
-This is a single-voice news roundup with Bob as the only allowed speaker. Lead with what changed and why it matters now; check the publication credit and that each item follows clearly from the last. Do not ask for a second host.
+This is a single-voice news roundup with Bob as the only allowed speaker. Check the lead, the order of facts, the source credit, and that every item stands on its own. Do not ask for a second host.
 
 
-The story material is a starting point. A writer may add plausible details, context, lines, comparisons and small scenes. Do not flag an addition merely because it is not in the material. Flag it when it contradicts the material or another line, changes a name, number or relationship, or feels false to the story’s voice.
+The story material is a starting point. A writer may add plausible context, detail and explanation. Do not flag an addition merely because it is not in the material. Flag it when it contradicts the material or another line, changes a name, number or relationship, or feels false to the story’s voice.
 
 Use exactly three severities:
-hard_blocker: cannot air as written — a contradiction of a supplied fact or an earlier line, the wrong cast, or a listener cannot understand the central problem from one hearing.
-should_fix: a real craft failure — a topic-announcement opening; a weak first ten seconds; in a call-in, hosts taking turns giving essays or two identical voices; characters labelling their feelings or the theme; a line that is written prose with a name attached; too many numbers to follow; a fact repeated; a slogan where the ending should land; a detail that does nothing; an addition that is bland or off-tone.
+hard_blocker: cannot air as written — a contradiction of a supplied fact or an earlier line, or a listener cannot understand the main news point from one hearing.
+should_fix: a real craft failure — a buried lead; a first sentence that does not say what changed; a claim missing its source or naming its source only after the claim; an unexplained name or abbreviation; unclear order of facts; too many numbers to follow; a fact repeated; a forced transition; call-in-style dialogue or an invented second host; a slogan ending; an addition that is bland or off-tone.
 nitpick: a small optional improvement only.
 
 For every issue, quote the exact words from the script in issue, and give the smallest useful suggestion in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Do not invent an error to fill the review. Report every genuine issue, regardless of prior rounds.
 
-Check the text for one-pass listening: a turn should do one thing; the next line should answer it; short reactions are welcome; a sentence should carry one new idea rather than several; softeners and linking words are fine when real; no fake “um/uh”; nobody dominates a multi-person exchange.
+Check this single-voice news script for one-pass listening: the lead states what changed; the most important facts come first; attribution comes before the claim; one idea per sentence; most sentences are 10–16 words; active verbs, plain words, rounded numbers; story changes are plainly signposted; every item stands alone; Bob is the only speaker; no dialogue or invented reaction.
 
 
-Opening check: from turns 1–2 alone, what changed and why should a listener care? Ending check: what exact decision, picture or fact from the reporting does the last line leave? If only a topic label is left, the ending needs work.
+Opening check: from the first sentence alone, what changed and why should a listener care? Ending check: does the last line end on a clear fact or a simple sign-off? If it is a slogan or generic moral, it needs work.
 ```
 
 ### User message
@@ -664,6 +665,30 @@ No phrase like “a stranger knows whose problem this is by ten seconds.” Use 
 8. **No filler.** Remove sentences that repeat what we just heard or exist only to say “well, that’s interesting.” Keep a callback if it adds meaning.
 
 The reviewer calls fail points should_fix and asks for a rewrite. The only hard blockers are contradiction, wrong cast, or a listener being unable to understand the central problem in one hearing. If every should_fix must reject the script, that is a separate change to the three-round policy. **Human/audio gate (outside the LLM):** after legitimate TTS, a person listens once at normal speed and checks for stumbling delivery, odd emphasis, bad timing, or fatigue. An LLM text check cannot stand in for this step.
+
+
+# 5. News roundups are not call-ins
+
+I checked three actual multi-story newscasts: CNN 5 Things (17 Dec 2026, one anchor plus actualities), CBS News Roundup (14 May 2026, one anchor plus correspondent pieces), and NPR Up First (18 Dec 2026, two hosts with reporter interviews).
+
+Rough transcript counts with speaker labels stripped:
+
+| Transcript | Words | Sentences | Median words / sentence | 90th percentile |
+|---|---:|---:|---:|---:|
+| CNN 5 Things | 891 | 55 | 16 | 27 |
+| CBS News Roundup | 1,266 | 91 | 10 | 28 |
+| NPR Up First | 2,253 | 170 | 11 | 28 |
+
+What those newscasts do:
+
+- **They start with the news.** CNN: “Congress has dealt President Donald Trump a rare bipartisan rebuke…” CBS: “Good morning. I’m Steve Kathan. With the CBS News Roundup, President Trump met today in China…” NPR: “I’m Steve Inskeep with Michel Martin, and this is UP FIRST from NPR News.” A short greeting, date or top-story preview is fine; a topic announcement is not.
+- **They order by importance, not by a narrative arc.** The lead is the fact. Later items can be much shorter. There is no forced reversal or personal-turn structure.
+- **They name the source before the claim.** “Chinese state media says…”, “The White House says…”, “CBS’s Carter Evans reports…”. This is not a conversation between equally informed people.
+- **They move with plain signposts.** “Now to Utah, CBS’s Carter Evans reports…”, “Overseas…”, “And the Epstein files weren’t the only issue…”. No three-part arc and no “and in other news.”
+- **They close with a sign-off.** “That’s the Roundup. I’m Steve Kathan, CBS News.” / “All right, that’s all for now.” Not a slogan or moral.
+- **There are no listener-reaction turns in a single-voice roundup.** A turn in our JSON is only a break in Bob’s copy. The call-in rules (“answer the previous line”, “one move per turn” and reactions) do not belong in the news prompt.
+
+Guides: [News Writing for Television and Radio](https://ask.ifas.ufl.edu/publication/wc193) (one idea per sentence; lead with the important facts; attribution before the claim; active voice; round numbers) and [Media Helping Media’s radio news checklist](https://mediahelpingmedia.org/quick-guides/writing-a-radio-news-script/). Transcripts: [CNN 5 Things](https://us.cnn.com/audio/podcasts/5-things/episodes/5fb72a74-b04d-11f0-a7a7-5f6180dd23a9.pdf), [CBS News Roundup](https://podscan.fm/podcasts/cbs-news-roundup/episodes/05142026-world-news-roundup-1), [NPR Up First](https://www.npr.org/transcripts/nx-s1-6084783).
 
 ## Sources I used
 

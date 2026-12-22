@@ -11,7 +11,7 @@ import { wordBudgetForDuration } from '../script-validator';
 
 export const CALL_IN_OUTLINE_PROMPT_VERSION = 'call-in-outline-v3';
 export const CALL_IN_WRITER_PROMPT_VERSION = 'call-in-writer-v3';
-export const NEWS_WRITER_PROMPT_VERSION = 'news-writer-v3';
+export const NEWS_WRITER_PROMPT_VERSION = 'news-writer-v4';
 
 const SPOKEN_VOICE_STANDARD = `
 The supplied story material is your starting point, not a fence. Deepen it. Follow an interesting comment, add context, a small scene, a line someone might really say, an opinion, a comparison. Add anything that makes the script richer and more entertaining — but never contradict the names, numbers, relationships, sequence or tone in the material, and never contradict a line you have already written. New material must feel like it came from the same person and the same world.
@@ -39,11 +39,26 @@ ${SPOKEN_VOICE_STANDARD}
 
 This is a live call-in. The caller has a real question at the centre; the hosts help the room discover it. Let the caller answer what was actually asked. Let one host react to what they just heard, not to an imagined topic. Keep the caller’s question and answer moving; do not have the hosts recite the story back. The two hosts should not sound alike. Do not invent a second anchor or a narrator.`;
 
+const NEWS_VOICE_STANDARD = `
+The supplied story material is your starting point, not a fence. Add the context, detail and plain explanation a listener needs. Keep names, numbers, dates and claims consistent with the material and with earlier lines.
+
+Write a single-voice news roundup for Bob:
+- Start with the news. The first sentence says what changed and why a listener should care. A short greeting and date is fine; a quick preview of the top stories is optional. Do not open with “Today we’re talking about…” and do not save the main fact for a twist.
+- Put the most important facts first, then the detail a listener would ask for next. Later items can be shorter; stop when the useful facts are done.
+- Name the source before the claim: “The Harbor Gazette reports…” “Police say…” “According to…” Do not leave a contested claim with no source.
+- One idea per sentence. Most sentences should be 10–16 words; over roughly 25 is usually too long. Use active verbs, plain words, rounded numbers, and a title before a name. Avoid semicolons and parentheses.
+- Move to a new story with a plain signpost (“Now to…”, “Also…”, “Overseas…”) or the next subject. No forced connection and no “and in other news.”
+- Tell each item so it stands alone: who is involved, where and what happened before pronouns and abbreviations.
+- End with a short sign-off (“That’s the roundup. I’m Bob.”), not a slogan, moral or recap.
+- No dialogue, no interview question, no invented second host, and no invented soundbite. A “turn” is only where Bob pauses; the whole script is one continuous voice.
+- Vary delivery with the content, but keep a steady news read.
+`;
+
 export const NEWS_WRITER_SYSTEM_PROMPT = `You are the Social Radio news roundup writer. Write the complete spoken news script from the supplied story material. Bob is the only speaker.
 
-${SPOKEN_VOICE_STANDARD}
+${NEWS_VOICE_STANDARD}
 
-Lead with what changed and why it matters now. Name and credit the publication, then give the clearest details in order. Use short spoken sentences and concrete details; connect items with a natural change of thought, not “and in other news.” Expand a thin item with plausible context that fits the report. One voice only: do not invent a co-host. Do not repeat the same fact or end with “that’s the news.” End on a clear fact, decision or picture from the reporting.`;
+Lead with what changed, why it matters now, and who says so. Give the clearest details in order, connect items plainly, and stop when the useful facts are done.`;
 
 export function writerSystemPromptFor(kind: StoryKind): string {
   return kind === 'call_in'
@@ -126,8 +141,12 @@ export function buildScriptPrompt(input: ScriptPromptInput): string {
     ...contextSections(request),
   ];
   const budget = wordBudgetForDuration(request.slot.durationSeconds);
+  const checks =
+    request.slot.kind === 'call_in'
+      ? 'Before answering, check: from the first two turns, a reader gets who is involved and what the problem is; each sentence carries one new idea; in a call-in each turn answers the one before; no fact is repeated without purpose; the ending is earned. Use the outline as a spine, not as words to copy.'
+      : 'Before answering, check: the first sentence says what changed and why it matters; the most important facts lead; every contested claim names its source before the claim; each sentence carries one idea; numbers are rounded to what a listener can hold; Bob is the only voice; every item stands alone; the ending is a short sign-off.';
   sections.push(
-    `=== SPOKEN LENGTH AND CHECKS ===\nTarget ${budget.targetWords} spoken words for ${request.slot.durationSeconds} seconds (allowed ${budget.minWords}-${budget.maxWords}; scale by duration). Aim at the target, not the ceiling. Use the outline as a spine, not as words to copy.\n\nBefore answering, check: from the first two turns, a reader gets who is involved and what the problem is; each sentence carries one new idea; in a call-in each turn answers the one before, and in a news roundup each line builds on the last; no fact is repeated without purpose; the ending is earned.\n\nYou may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.`,
+    `=== SPOKEN LENGTH AND CHECKS ===\nTarget ${budget.targetWords} spoken words for ${request.slot.durationSeconds} seconds (allowed ${budget.minWords}-${budget.maxWords}; scale by duration). Aim at the target, not the ceiling.\n\n${checks}\n\nYou may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.`,
   );
   if (outline !== undefined) {
     sections.push(`=== OUTLINE ===\n${outline}`);

@@ -160,7 +160,12 @@ describe('writer prompts', () => {
       NEWS_WRITER_SYSTEM_PROMPT,
     );
     expect(writerPromptVersionFor('call_in')).toContain('v3');
-    expect(writerPromptVersionFor('news_roundup')).toContain('v3');
+    expect(writerPromptVersionFor('news_roundup')).toContain('v4');
+    expect(NEWS_WRITER_SYSTEM_PROMPT).toContain(
+      'Name the source before the claim',
+    );
+    expect(NEWS_WRITER_SYSTEM_PROMPT).not.toContain('Answer the previous line');
+    expect(NEWS_WRITER_SYSTEM_PROMPT).not.toContain('One move per turn');
   });
 
   it('builds a call-in outline task with the four sections and no schema JSON or cast rules', () => {
@@ -213,6 +218,10 @@ describe('writer prompts', () => {
     );
     expect(prompt).toContain('Harbor Gazette');
     expect(prompt).toContain('Bob');
+    expect(prompt).toContain('Target 150 spoken words for 60 seconds');
+    expect(prompt).toContain(
+      'every contested claim names its source before the claim',
+    );
     expect(prompt).not.toContain('Reporter');
     expect(prompt).not.toContain('story-writer-1');
   });

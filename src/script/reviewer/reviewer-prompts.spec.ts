@@ -130,7 +130,13 @@ describe('reviewer prompts', () => {
       expect(prompt).not.toContain('satisfied');
       expect(prompt).not.toContain('"issues"');
     }
-    expect(REVIEWER_PROMPT_VERSION).toContain('v3');
+    expect(REVIEWER_PROMPT_VERSION).toContain('v4');
+    expect(NEWS_REVIEWER_SYSTEM_PROMPT).toContain(
+      'attribution comes before the claim',
+    );
+    expect(NEWS_REVIEWER_SYSTEM_PROMPT).not.toContain(
+      'short reactions are welcome',
+    );
   });
 
   it('includes slot brief, complete material, readable script with delivery and prior findings', () => {

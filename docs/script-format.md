@@ -118,7 +118,7 @@ The system prompt does not carry the duration-derived word target; `buildScriptP
 
 ## Writer prompts and independent calls
 
-`src/script/writers/writer-prompts.ts` exports separate `CALL_IN_OUTLINE_SYSTEM_PROMPT`, `CALL_IN_WRITER_SYSTEM_PROMPT` and `NEWS_WRITER_SYSTEM_PROMPT`, plus `CALL_IN_WRITER_PROMPT_VERSION` = `call-in-writer-v3`, `NEWS_WRITER_PROMPT_VERSION` = `news-writer-v3`, `buildOutlinePrompt` and the shared builder `buildScriptPrompt` (the builder chooses system prompt and task by kind).
+`src/script/writers/writer-prompts.ts` exports separate `CALL_IN_OUTLINE_SYSTEM_PROMPT`, `CALL_IN_WRITER_SYSTEM_PROMPT` and `NEWS_WRITER_SYSTEM_PROMPT`, plus `CALL_IN_WRITER_PROMPT_VERSION` = `call-in-writer-v3`, `NEWS_WRITER_PROMPT_VERSION` = `news-writer-v4`, `buildOutlinePrompt` and the shared builder `buildScriptPrompt` (the builder chooses system prompt and task by kind).
 
 - **Call-in**: `buildOutlinePrompt` asks for the four `STEP 1`–`STEP 4` sections.
   Its structured answer is `WriterOutlineReply`. `describeOutlineProblem` checks
