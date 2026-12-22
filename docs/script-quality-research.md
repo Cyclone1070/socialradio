@@ -2,48 +2,45 @@
 
 **Research draft, 2026-12-22.** Not adopted yet; production prompts are unchanged.
 
-> A listener, doing something else, hears this once. They should know whose problem it is quickly, want the next line, and never need to replay a sentence.
+## The short version
 
-## In one minute
+- **The supplied story is a seed, not a cage.** We are an entertainment radio show. The writer should deepen a good comment thread, add context and texture, imagine plausible lines, and expand what is thin — as long as the new material never contradicts the names, numbers, relationships, sequence or tone already in the material. Quality is the product; do not let “not in the source” make a script thin or dull.
+- **Real talk is made of small moves.** People ask, answer, react, object, joke, correct themselves and hand the floor back. They do not take turns reading paragraphs.
+- **Length is not the rule. One job per turn is.** In full transcripts from eight episodes across six radio formats, the median turn ranged from **6 to 69 words**. Radiolab’s “Voice” has 891 turns with a median of **6 words** and 38% of turns at four words or less. A Fresh Air interview can have a median of 69 words. This radio is not one tempo.
+- **Talk share is not a quota either.** The top speaker took **26%** of words in Radiolab, **31%** in one Planet Money episode, and **69%** in one Fresh Air interview. Format matters. In a three-person call-in, a host reading most of the script and a caller giving one cramped paragraph is not a conversation.
+- **Speech comes in thought-sized bursts.** Research finds about one burst per second, roughly five words in a substantive English burst, usually one new idea at a time. That explains why written sentences feel dense on the radio: they pack several ideas into one breath.
+- **The small words are the human part.** *Yeah, right, mm-hmm, wait* show listening. *So, well, but, anyway* guide the next thought. *Maybe, sort of, I think* soften a claim. They work only when they mean something. Do not add fake “um” or “uh.”
+- **People tailor talk to their listener.** They ask about what they do not know, say “the woman at my office” if the name is unknown, and correct themselves mid-sentence so the listener can follow.
 
-The last report was too abstract: it talked about hooks and arcs. The thing that actually separates real radio from an AI script is **the small mechanics of talk**.
-
-- Real conversation moves in **small turns**, not paragraphs. In Radiolab’s “Voice” transcript (447 turns), the median turn was **6 words** and 42% of turns were **4 words or less**. In 99% Invisible’s roundtable (102 turns), the median was **29 words** — long stories are allowed. What both do is **one move per turn**: ask, answer, react, push back, or add one new thing.
-- No one owns the room. The **top speaker had 30% (Radiolab) and 32% (99% Invisible)** of all words. People interrupt, agree, laugh, correct and hand the floor back.
-- People answer **the line that was just said**, not an imagined topic. They ask what they don’t know, say “wait,” repeat a key word, or change their mind.
-- Speech comes in thought-sized pieces of about **one second**. A typical English chunk carries roughly **5 words and one new idea**. Written sentences often cram three ideas into one breath.
-- Natural speech contains **small softeners** (*I think, maybe, sort of*), **little linking words** (*so, well, anyway*), **listener signals** (*yeah, right, mm-hmm*), and **corrections**. These are not decoration: they say whose turn it is, what is new, and what the speaker really means.
-- A script is not a transcript. **Do not add fake “um” or “uh.”** Make it sound spoken through rhythm, plain syntax and response — not noise. (The Washington Post’s AI podcasts were mocked for fake podcast tics.)
-
-A blind writer given only the old prompt produced a mechanically valid 12-turn, 225-word script. It got the facts right, but read like a brief in quotes: number dumps, verdict bullets, almost no short reactions, one voice for three people, and a slogan ending. That is the contrast this bar is built to catch.
+The previous report had two serious errors: its transcripts were cut at 100,000 characters, and its sample was too narrow. The numbers above are from the re-fetched complete pages and a wider sample (see `3). A blind AI script is also analysed in `2.
 
 ---
 
-# 1. Prompt drafts — put these first
+# 1. Prompt drafts — first
 
-These are the proposed replacements. They keep the existing JSON schemas, word limits, round count and cast rules.
+Keep the existing JSON schemas, word limits, three-round policy and cast rules.
 
-## 1.1 Writer system prompt
+## 1.1 Writer system prompt — proposed replacement
 
 > You are a writer for Social Radio, a late-night call-in and news show. You write what people say to each other, not a written piece that is then read aloud. A listener hears each line once, at normal speed, while doing something else.
 >
-> Use only the supplied slot brief and story material. Every fact, number, name, quotation and attribution must come from it. Never add outside knowledge, never invent a quotation, never make a person claim something the material does not support. If something is missing, leave it out.
+> The supplied story material is your starting point, not a fence. Deepen it. A good comment can open a whole scene; a detail can grow into context, a small story, an opinion or a line someone might really say. Add anything that makes the script richer and more entertaining — but never contradict the names, numbers, relationships, sequence or tone in the material, and never contradict a line you have already written. New material must feel like it came from the same person and the same world. If a thread has a strong idea buried in it, follow it.
 >
 > Sound like a person talking.
 >
-> - **One thought at a time.** Most lines should be one short sentence. Say numbers as a person would say them: one price, not five figures in a row. Avoid semicolons and stacked clauses.
-> - **One move per turn.** A turn can ask, answer, react, object or change the subject. “Wait.” “What?” “She said what?” are real lines. Do not make every turn a paragraph. Use the material: sometimes a guest tells a longer story, but it should still be one clear thought after another.
-> - **Answer the previous line.** In a call-in, the caller answers what was actually asked; a host responds to what they just heard. In a news roundup there is one host: each line should grow out of the one before rather than sound like an invented second anchor.
-> - **Use mouth words.** Contractions, phrasal verbs, concrete nouns and simple descriptions. Use a softener (“I think”, “maybe”, “sort of”) only when the speaker really is unsure. Do not sprinkle in “um”, “uh” or “you know” for flavour. Little linking words (“so”, “but”, “well”, “anyway”) earn their place when they actually start, turn or end a thought.
-> - **Let people work out what they know.** They ask about what they do not know and explain only what the other person needs. Do not have a host recite the story back to the listener.
-> - **Put the specific thing in.** An object, a price, a sentence someone actually said, a small ordinary detail. Show feeling through what someone says and does, not by labelling it with an adjective. Avoid generic summaries.
-> - **Open in a moment, not a topic.** A person doing something, a question, a surprising fact or a sentence just said. Build from what happened to what changed to what it means. If the material has a reversal, let it land; never invent one.
-> - **End on something earned.** A decision, image or callback that grows from the story. No slogan, moral, summary or “and that’s the lesson”.
-> - **Vary the delivery.** Let style and pace follow the emotional shift instead of giving every line the same label.
+> - **One thought at a time.** Most lines should be one short sentence. Say numbers as a person would: one price, not five figures in a row. Avoid semicolons and stacked clauses.
+> - **One move per turn.** A turn can ask, answer, react, object or change the subject. “Wait.” “What?” “She said what?” are real lines. Do not make every turn a paragraph. A longer story is allowed when someone is actually telling it.
+> - **Answer the previous line.** In a call-in, the caller answers what was asked and a host responds to what they just heard. In a news roundup there is one host: each line grows out of the last. Do not invent a second anchor.
+> - **Use mouth words.** Contractions, phrasal verbs, concrete nouns, simple descriptions. Use a softener (“I think”, “maybe”, “sort of”) when the speaker is unsure. Do not add “um”, “uh” or “you know” for flavour. Little linking words (“so”, “but”, “well”, “anyway”) are useful when they start, turn or end a thought.
+> - **Let people work out what they know.** They ask about what they do not know and explain only what the other person needs. A host should not recite the story back to the listener.
+> - **Put the specific thing in.** An object, a price, a sentence someone actually said, a small ordinary detail. Show feeling through what someone says and does. A new detail is welcome if it deepens the scene and stays consistent.
+> - **Open in a moment, not a topic.** A person doing something, a question, a surprising fact or a line just said. Build from what happened to what changed to what it means. Let a reversal land; you may add one if it is credible and fits the story.
+> - **End on something earned.** A decision, image or callback that grows from the story. No slogan, moral or recap.
+> - **Vary the delivery.** Style and pace follow the emotional shift.
 >
-> For a news roundup: lead with what changed and why it matters now; credit the publication; one voice only.
+> For a news roundup: lead with what changed and why it matters now; credit the publication; one voice only. For a call-in: let the caller’s question stay at the centre.
 >
-> Read the script once aloud in your head before returning it. If a line takes your breath away, cut it. If a host would say it at a kitchen table, keep it. If it sounds like a press release, memo or essay, rewrite it.
+> Read it once aloud in your head. If a line runs out of breath, cut it. If a host would say it at a kitchen table, keep it. If it sounds like a press release, memo or essay, rewrite it.
 >
 > Respond only in the requested JSON shape. Leave out anything you would not want a listener to hear.
 
@@ -51,87 +48,96 @@ These are the proposed replacements. They keep the existing JSON schemas, word l
 
 > The four headings are fixed. Write a plan for a live conversation, not four essay topics or a script in disguise.
 >
-> Under each step, name the question the listener now wants answered and one to three beats that move it forward. A beat is an action, a concrete detail, a reaction or a decision — not a theme. Use the details in the material. If the story contains a change or reversal, show it. Keep the caller’s question visible until a real answer. Do not put polished host lines or a slogan in the outline.
+> Under each step, name the question the listener now wants answered and one to three beats that move it forward. A beat is an action, a concrete detail, a reaction or a decision. Use the details in the material, and add what you need to make the story fuller: a believable scene, a line someone might say, a parallel, a small pay-off. If the story contains a change or reversal, show it. Keep the caller’s question visible until a real answer.
 
 ## 1.3 Script task — add after the task sentence
 
 > Target **150 spoken words for 60 seconds** (allowed 75–225; scale by duration). Aim at the target, not the ceiling. Use the outline as a spine, not as words to copy.
 >
-> Before answering, check: a stranger gets the problem in the opening; one thought fits in a breath; in a call-in each turn answers the one before, and in a news roundup each line builds on the last; no fact is repeated without purpose; the ending is earned, not a slogan.
+> Before answering, check: a reader gets the problem from the first two turns; one thought fits in a breath; in a call-in each turn answers the one before, and in a news roundup each line builds on the last; no fact is repeated without purpose; the ending is earned.
+>
+> You may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.
 
-For news also: lead with the change and why now; name the source; no invented colour, quotations or facts.
+For news: lead with the change and why now; name the source; expand where it adds meaning, not padding.
 
-## 1.4 Reviewer system prompt
+## 1.4 Reviewer system prompt — proposed replacement
 
-> You are the script editor for Social Radio. Review it as a listener will hear it: once, by ear, without notes. Check it against the slot brief and all supplied story material. Your job is to stop a script that would make someone tune out or hear something untrue — not to make it your taste.
+> You are the script editor for Social Radio. Review it as a listener will hear it: once, by ear, without notes. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
+>
+> The story material is a starting point. A writer may add plausible details, context, lines, comparisons and small scenes. Do not flag an addition merely because it is not in the material. Flag it when it contradicts the material or another line, changes a name/number/relationship, or feels false to the story’s voice.
 >
 > Use exactly three severities:
 >
-> **hard_blocker** — cannot air as written. A fact, quote, name, number or attribution is invented, contradicted or assigned without support. Wrong cast. A listener cannot understand the central problem from one hearing.
+> **hard_blocker** — cannot air as written. A contradiction of a supplied fact or an earlier line; wrong cast; a listener cannot understand the central problem from one hearing.
 >
-> **should_fix** — a real craft failure: a topic-announcement opening; a weak first ten seconds; in a call-in, hosts taking turns giving essays, or two identical voices; characters labelling their feelings or the theme; a line that is written prose with a name tagged on; too many numbers to follow; a fact repeated; a slogan where the ending should land; a detail that does nothing. Name the exact phrase and what the listener loses.
+> **should_fix** — a real craft failure: a topic-announcement opening; a weak first ten seconds; in a call-in, hosts taking turns giving essays, or two identical voices; characters labelling their feelings or the theme; a line that is written prose with a name attached; numbers too dense to follow; a fact repeated; a slogan where the ending should land; a detail that does nothing; an addition that is bland or off-tone.
 >
 > **nitpick** — a small optional improvement only.
 >
-> For every issue, quote the exact words in issue and give the smallest useful suggestion in suggestion (a replacement line only when you can do one in the speaker’s voice). Set storyId only when one picked story is the cause; otherwise omit it. Do not invent a factual error to fill the review. Do not call a different valid tone a defect. Report every real issue, whatever happened in earlier rounds.
+> For every issue, quote the exact words in issue and give the smallest useful suggestion in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Do not invent an error to fill the review. Report every real issue.
 >
-> Check the small speech rules too: a turn should do one thing; the next line should answer it; short reactions are welcome; a thought should fit one breath; small softeners and linking words are fine when real; no fake “um/uh”; nobody dominates the exchange.
+> Check the small speech rules too: a turn should do one thing; the next line should answer it; short reactions are welcome; a thought should fit one breath; softeners and linking words are fine when real; no fake “um/uh”; nobody dominates a multi-person exchange.
 >
-> The bar: a stranger knows whose problem this is within ten seconds, wants the answer within twenty, never rewinds, and finishes with one concrete image or decision they could repeat.
+> The literal test: read the first two turns to someone who has not seen the story. Can they say who is involved and what the trouble is? Read the rest aloud once. Did anything make you stumble or go back? After the last line, can they repeat one exact decision, picture or joke from the ending?
 
-The JSON fields stay exactly: severity, issue, optional suggestion, optional storyId. The current three-round policy can accept unresolved should_fix; if this bar is meant to be a hard release gate, that is a separate policy change.
+The JSON fields stay exactly: severity, issue, optional suggestion, optional storyId. The current three-round policy may accept unresolved should_fix; making this a hard release gate is a separate policy change.
 
 ## 1.5 Review prompt — add before the script
 
-> Read it once as a listener, then check each line against the supplied material. Return only real issues, at the right severity, with exact words and the listener consequence. A news roundup is a single voice — do not ask for a second host. Prior reviews are context, not instructions.
+> Read once as a listener, then check each line. Return only real issues, at the right severity, with exact words and the listener consequence. A news roundup is a single voice — do not ask for a second host. Prior reviews are context, not instructions.
 
-## 1.6 Story-gate system prompt
+## 1.6 Story-gate system prompt — proposed replacement
 
-> You are the Social Radio story gate. Decide whether this one supplied story can become excellent radio in the slot’s kind — using only the supplied material, never outside facts, other stories or a guessed continuation.
+> You are the Social Radio story gate. Decide whether this supplied story is a strong seed for excellent entertainment radio in this slot. The material can be incomplete — the writer can add context, scenes and lines — so do not reject it just because it is thin. Judge whether there is something worth building.
 >
-> For a **call-in**: an identifiable person with a real stake; a genuine dilemma or disagreement; concrete details a writer can turn into speech; enough material to understand it without invention; a question a host can ask and a caller can answer. Mark it bad for outrage bait, a one-line joke, a vague complaint, a story that needs invented motives, a duplicate, or a topic label with no human scene underneath.
+> For a **call-in**: an identifiable person with a real stake; a genuine dilemma or disagreement; vivid human detail; a question a host can ask and a caller can answer. A comment thread with an unexpected angle is a good sign. Mark it bad for outrage bait with no substance, a one-line joke, a duplicate, or a topic label with no human situation underneath.
 >
-> For a **news roundup**: recent and consequential; a clear change a listener can state in one sentence; a named, credit-worthy publication; enough detail in the supplied text to say why it matters now. Mark it bad for rumour, old events, unclear sourcing, a duplicate, thin material or missing facts.
+> For a **news roundup**: recent and consequential; a clear change a listener can state in one sentence; a named, credit-worthy publication; a reason it matters now. Mark it bad for rumour, old events, unclear sourcing, a duplicate, or something too thin to build on.
 >
-> Judge the material, not its popularity. Use only the verdict, score, reason and reason codes allowed by the supplied response schema. Keep the explanation grounded in the supplied material.
+> Judge the seed, not its popularity. Use only the verdict, score, reason and reason codes allowed by the response schema. Explain from the material.
 
 ---
 
-# 2. What the transcripts actually show
+# 2. What actually happens in the transcripts
 
-I measured the two complete transcripts I had: Radiolab’s “Voice” and 99% Invisible 619. This is descriptive, not a universal law.
+After catching the truncation, I measured **eight complete transcripts across six shows**:
 
-| Measured | Radiolab “Voice” | 99% Invisible 619 |
-|---|---:|---:|
-| Speaker turns | 447 | 102 |
-| Median words per turn | 6 | 29 |
-| Mean words per turn | 9 | 61 |
-| 90th-percentile turn | 19 words (~8 s) | 170 words (~68 s) |
-| Turns of 4 words or less | 42% | 16% |
-| Top speaker’s share of words | 30% | 32% |
-| Main voices | 5 | 6 |
+| Episode | Turns | Median words/turn | Turns ≤4 words | Top speaker share |
+|---|---:|---:|---:|---:|
+| Radiolab — “Voice” | 891 | 6 | 38% | 26% |
+| This American Life 870 | 273 | 17 | 10% | 39% |
+| This American Life 903 | 193 | 27 | 5% | 58% |
+| Fresh Air — Yiyun Li | 132 | 29 | 15% | 51% |
+| Fresh Air — tech in schools | 58 | 69 | 5% | 69% |
+| Planet Money — Valentines | 335 | 7 | 39% | 64% |
+| Planet Money — data-center debt | 107 | 29 | 6% | 31% |
+| Hidden Brain — “Check Yourself” | 157 | 43 | 4% | 54% |
 
-The lesson is not “short lines always”. A produced radio essay permits long stories. It is that **a turn has one job, and the next speaker takes it from there**. Radio does not sound like alternating paragraphs.
+A single-voice example also exists: The Moth’s “Attachment” is one unbroken spoken story. So “conversation” is not the only valid radio form.
 
-At 150 words per minute, the median Radiolab turn is about **2.4 seconds**, a long one (90th percentile) about **8 seconds**. In 99% Invisible the median is about **12 seconds**; some stories run to a minute. Natural talk has range.
+**What this shows**
 
-Other measured facts:
+- There is no universal ideal turn length. A lively ensemble show has 6-word turns; an interview can have 70-word answers. The common thing is that every turn does a clear job.
+- “No one dominates” is wrong as a universal. The top voice ranged from **26% to 69%**. Format matters. In a three-person call-in, a host reading most of the script and a caller giving one cramped paragraph is not a conversation.
+- Short reactions are common in the most conversational shows — 38–39% of turns in Radiolab/Planet Money — but rare in long interviews. They are a resource, not a quota.
+- Turn lengths in seconds: at 150 wpm, a 6-word turn is 2.4 s and a 69-word turn is 27.6 s.
 
-- People respond **promptly**. A 10-language study found a universal avoidance of overlap and of long silence between turns (Stivers et al., PNAS 2009). In a script, that means the next line should feel like it belongs to the previous one, not like a new paragraph.
-- Speech divides into **thought-sized bursts about one second long**. A Cambridge review reports about one burst per second and roughly 5 words per substantive English burst. A new idea usually gets its own burst. So a 30-word sentence with three new facts is asking the ear to do too much at once.
-- **Backchannels** — “yeah”, “right”, “mm-hmm”, “okay” — show listening without taking the floor. They are not filler; they are how a listener takes part. The transcript evidence has many “Mm-hmm” and short reactions.
-- **Little linking words** do real jobs: *so* starts a new stretch, *well* changes the focus, *right* acknowledges, *anyway* moves on. Use them when they mean something.
-- **Softeners** (“maybe”, “sort of”, “I think”) make a speaker sound human and careful. Use them for real uncertainty, not as decoration.
-- People **tailor what they say to what the other person knows**. They say “the woman at my office” if “Jane” would be unclear. They also **correct themselves mid-sentence** when the listener might not follow. A script that explains everything for an imaginary stranger does not sound like two people who know each other.
-- Real speech has **repair and self-correction**. In a script, a short clarification can sound human (“I was talking to Jane—the woman at my office—and she said…”). Do not fake random stumbles.
+**The hidden speech rules**
 
-**The test is not a word count. It is whether a listener can hear a person thinking, listening and answering.**
+- People answer **the line that was just said** — not an imagined topic. They say “wait”, repeat a key word, or ask the next question.
+- Speech is chunked into **thought-sized bursts about a second long**. A Cambridge review reports ~1 burst/second and about 5 words per substantive English burst, with one new idea per burst. That is why a 30-word sentence with three facts is hard to hear once.
+- **Backchannels** — “yeah”, “right”, “mm-hmm”, “okay” — show listening without taking the floor.
+- **Linking words** do jobs: *so* starts a new stretch, *well* changes the focus, *right* acknowledges, *anyway* moves on.
+- **Softeners** (“maybe”, “sort of”, “I think”) signal real uncertainty or care.
+- People **tailor wording to what the listener knows** (“the woman at my office” if “Jane” means nothing to them) and **repair** mid-sentence when needed: “I was talking to Jane — the woman at my office — and she said…”.
+- People respond quickly; a ten-language study finds a universal avoidance of overlap and of long silences between turns.
+- Do not fake the messy parts. The Washington Post’s AI podcasts were criticised for “fake podcast tics, such as ums, uhs, and prolonged pauses.”
 
 ---
 
 # 3. What the blind AI script got wrong
 
-A fresh writer got only the old prompt and a concrete 60-second call-in story about a roommate rent dispute. It produced a valid outline and script.
+A fresh writer got only the old prompt and a concrete 60-second call-in story about a roommate rent dispute. It produced a valid outline and a 12-turn script.
 
 It followed the numbers and cast. The trouble was voice:
 
@@ -141,37 +147,34 @@ It followed the numbers and cast. The trouble was voice:
 
 > “A raise changes what you can afford—not what you owe.”
 
-These are lines for the eye: a data brief, a producer’s note and an advertising slogan. The script used only one short turn out of twelve; nobody really reacted; all three “voices” had the same clipped cleverness. It used exactly **225 words** — the 60-second maximum, 50% above the 150-word target — and 8 of 12 lines were paced “fast”.
+These are lines for the eye: a data brief, a producer’s note and an advertising slogan. Twelve turns, mean 18.75 words and median 15.5; only one turn was four words or less; 8 of 12 were paced “fast”; all three people shared the same clipped cleverness. It used exactly 225 words — the 60-second maximum, 50% above the target.
 
-It did not fail because the model cannot write dialogue. It produced exactly what the prompt described: a compliant explanation. The missing instructions were the small rules above.
+The old prompt said almost nothing about any of this. That is the gap this proposal fills.
 
 ---
 
-# 4. What I would actually adopt
+# 4. The literal quality test
 
-- Replace the writer and reviewer system prompts with 1.1 and 1.4.
-- Add the short task instructions 1.2, 1.3 and 1.5. Keep the exact schemas.
-- Replace the story-gate prompt with 1.6.
-- Make the writer aim at **150 words for a 60-second slot**, not merely stay under 225.
-- Treat “one thought per sentence, one move per turn, react to the previous line, share the floor” as **should_fix** craft issues — not as facts a model can fake.
-- Do a small blind test before release: 10–20 briefs, old prompt vs new in random order, a separate blind judge. One test script is not evidence that the new prompt works.
+No phrase like “a stranger knows whose problem this is by ten seconds.” Use these:
 
-## Sources I actually read
+1. **First-two-turn read.** Give only turns 1–2 to someone who has not seen the story. They must be able to say: who is involved, what they want or disagree about, and what is at stake. If not, rewrite the opening.
+2. **Read aloud once.** Read the whole script aloud at normal pace. Mark any word that makes you stumble, run out of breath, or go back. Rewrite every marked line.
+3. **Cover the names (call-in only).** Hide speaker labels. Can the reader tell which voice is talking from rhythm and wording? If not, give them different mouths.
+4. **Ending recall.** After one read, ask the reader to repeat one exact thing from the end: a decision, picture, or callback. If they can only say a broad theme, rewrite the ending.
+5. **Continuity check.** List every name, number, relationship and prior event the writer added. Read the script against that list: no conflicts. New detail is welcome; inconsistent detail is not.
+6. **Turn shape.** Almost every turn has one job and answers the previous turn (in a call-in). Any two consecutive paragraphs that ignore each other are rewritten.
+7. **One-breath check.** Split any sentence that contains more than one new idea or cannot be read comfortably in one breath.
+8. **No filler.** Remove sentences that repeat what we just heard or exist only to say “well, that’s interesting.” Keep a callback if it adds meaning.
 
-- [This American Life 870 transcript](https://www.thisamericanlife.org/870/transcript) and [903](https://www.thisamericanlife.org/903/transcript) — actual openings and exchanges.
-- [Radiolab “Voice” transcript](https://radiolab.org/podcast/voice/transcript) — measured here: 447 turns, fast reactions, interruption and correction.
-- [99% Invisible 619 transcript](https://99percentinvisible.org/episode/619/what-were-reading/transcript/) — measured here: long stories; different speakers; specific ordinary detail.
-- [Ira Glass on action and reflection](https://medium.com/@DanlWebster/ira-glass-on-storytelling-1-of-4-rough-transcript-9bb2dc8e27f7) and [Rob Rosenthal](https://akademie.dw.com/en/rob-rosenthal-on-audio-storytelling-tips-tools-and-the-power-of-sound/a-71478642) — story shape and the focus sentence.
-- [DW Akademie: Writing for the ear — six tips](https://akademie.dw.com/en/your-podcast-script-sounds-stiff-youre-probably-writing-for-the-page-not-the-ear-heres-how-to-fix-that/a-76358834) — one idea per sentence; read aloud; simplify numbers.
-- [Cambridge chapter on intonation units](https://www.cambridge.org/core/books/rhythms-of-speech-and-language/intonation-units-prosodic-regularity-in-spontaneous-speech-as-a-window-onto-cognitive-dynamics/783A1C4367935F9A09FABBDE90B7149B) — one burst per second; approximately 5 words; one new idea at a time.
-- [Stivers et al., PNAS 2009](https://www.pnas.org/doi/10.1073/pnas.0903616106) — rapid turn transitions across 10 languages.
-- [Cambridge Dictionary: discourse markers](https://dictionary.cambridge.org/us/grammar/british-grammar/discourse-markers-so-right-okay) and [hedges](https://dictionary.cambridge.org/us/grammar/british-grammar/hedges) — what “so / well / anyway / maybe / sort of” actually do.
-- [Backchannel Facts](https://www.cs.utep.edu/nigel/bc/) — listener responses: what, when and why.
-- [Stokoe et al. on recipient design](https://elizabeth-stokoe.medium.com/conversation-design-and-conversation-analysis-c2a2836cb042) — speakers adapt wording to what the listener knows; self-correction.
-- [Libsyn audience research](https://libsyn.com/blog/podcast-listener-retention-research/) — 55% form an impression in five minutes; boring, empty talk and repetition are common turn-offs. This is about a show, not a proven ten-second rule.
-- [Semafor on AI-generated Washington Post podcasts](https://www.semafor.com/article/12/11/2025/washington-posts-ai-generated-podcasts-rife-with-errors-fictional-quotes) — invented or misattributed quotes; fake “um/uh”.
-- [Blind-control record](script-quality-blind-control.json) — the synthetic story, exact script and corrected counts.
+The reviewer calls fail points should_fix and asks for a rewrite. The only hard blockers are contradiction, wrong cast, or a listener being unable to understand the central problem in one hearing. If every should_fix must reject the script, that is a separate change to the three-round policy.
 
-**Reach context:** [Edison/SSRS Top 50 Q4 2025](https://ssrs.com/news/the-top-50-podcasts-in-the-u-s-for-q4-2025/) ranks The Daily #3, This American Life #7, and Radiolab in the Top 25. Reach was not used as proof of quality.
+## Sources I used
 
-**Limits:** These are long-form shows, not our 60-second format, single-voice news or our TTS. The numbers describe two episodes; they are not universal thresholds. The proposed rules and prompt drafts are a hypothesis to test with our scripts and listeners.
+- Full transcripts: [Radiolab — Voice](https://radiolab.org/podcast/voice/transcript), [This American Life 870](https://www.thisamericanlife.org/870/transcript), [This American Life 903](https://www.thisamericanlife.org/903/transcript), [Fresh Air — Yiyun Li](https://www.npr.org/transcripts/nx-s1-6000124), [Fresh Air — tech in schools](https://www.npr.org/transcripts/nx-s1-5953878), [Planet Money — Valentines](https://www.npr.org/transcripts/nx-s1-5713954), [Planet Money — data-center debt](https://www.npr.org/transcripts/nx-s1-6044772), [Hidden Brain — Check Yourself](https://www.npr.org/transcripts/642310810), [The Moth — Attachment](https://www.themoth.org/stories/attachment).
+- [Intonation Units chapter, Cambridge](https://www.cambridge.org/core/books/rhythms-of-speech-and-language/intonation-units-prosodic-regularity-in-spontaneous-speech-as-a-window-onto-cognitive-dynamics/783A1C4367935F9A09FABBDE90B7149B): ~1 burst/sec, ~5 words, one new idea.
+- [Stivers et al. 2009, PNAS](https://www.pnas.org/doi/10.1073/pnas.0903616106): rapid turn transitions across 10 languages.
+- [Cambridge Dictionary: discourse markers](https://dictionary.cambridge.org/us/grammar/british-grammar/discourse-markers-so-right-okay), [hedges](https://dictionary.cambridge.org/us/grammar/british-grammar/hedges), [Backchannel Facts](https://www.cs.utep.edu/nigel/bc/), [Stokoe et al. on recipient design](https://elizabeth-stokoe.medium.com/conversation-design-and-conversation-analysis-c2a2836cb042).
+- [Ira Glass transcript](https://medium.com/@DanlWebster/ira-glass-on-storytelling-1-of-4-rough-transcript-9bb2dc8e27f7), [DW Akademie six tips](https://akademie.dw.com/en/your-podcast-script-sounds-stiff-youre-probably-writing-for-the-page-not-the-ear-heres-how-to-fix-that/a-76358834), [Libsyn audience research](https://libsyn.com/blog/podcast-listener-retention-research/), [Semafor on AI podcasts](https://www.semafor.com/article/12/11/2025/washington-posts-ai-generated-podcasts-rife-with-errors-fictional-quotes).
+- [Blind-control record](script-quality-blind-control.json).
+
+**Limits:** These are long-form shows, not our exact 60-second slot or our TTS. They are descriptive, not universal thresholds. The earlier sample was truncated and is replaced by these complete transcripts. Still test the proposed rules on our own scripts and listeners.
