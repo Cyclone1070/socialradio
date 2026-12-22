@@ -40,7 +40,7 @@ Keep the existing JSON schemas, word limits, three-round policy and cast rules.
 >
 > For a news roundup: lead with what changed and why it matters now; credit the publication; one voice only. For a call-in: let the caller’s question stay at the centre.
 >
-> Read it once aloud in your head. If a line runs out of breath, cut it. If a host would say it at a kitchen table, keep it. If it sounds like a press release, memo or essay, rewrite it.
+> Before returning, check the text as a speaking draft: count words per sentence; split any sentence with more than one new idea; replace any phrase you would not say at a kitchen table. If it sounds like a press release, memo or essay, rewrite it.
 >
 > Respond only in the requested JSON shape. Leave out anything you would not want a listener to hear.
 
@@ -54,7 +54,7 @@ Keep the existing JSON schemas, word limits, three-round policy and cast rules.
 
 > Target **150 spoken words for 60 seconds** (allowed 75–225; scale by duration). Aim at the target, not the ceiling. Use the outline as a spine, not as words to copy.
 >
-> Before answering, check: a reader gets the problem from the first two turns; one thought fits in a breath; in a call-in each turn answers the one before, and in a news roundup each line builds on the last; no fact is repeated without purpose; the ending is earned.
+> Before answering, check: from the first two turns, a reader gets who is involved and what the problem is; each sentence carries one new idea; in a call-in each turn answers the one before, and in a news roundup each line builds on the last; no fact is repeated without purpose; the ending is earned.
 >
 > You may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.
 
@@ -62,7 +62,7 @@ For news: lead with the change and why now; name the source; expand where it add
 
 ## 1.4 Reviewer system prompt — proposed replacement
 
-> You are the script editor for Social Radio. Review it as a listener will hear it: once, by ear, without notes. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
+> You are the script editor for Social Radio. Judge the text for one-pass listening: a listener hears each line once and cannot reread it. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
 >
 > The story material is a starting point. A writer may add plausible details, context, lines, comparisons and small scenes. Do not flag an addition merely because it is not in the material. Flag it when it contradicts the material or another line, changes a name/number/relationship, or feels false to the story’s voice.
 >
@@ -76,15 +76,15 @@ For news: lead with the change and why now; name the source; expand where it add
 >
 > For every issue, quote the exact words in issue and give the smallest useful suggestion in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Do not invent an error to fill the review. Report every real issue.
 >
-> Check the small speech rules too: a turn should do one thing; the next line should answer it; short reactions are welcome; a thought should fit one breath; softeners and linking words are fine when real; no fake “um/uh”; nobody dominates a multi-person exchange.
+> Check the small speech rules too: a turn should do one thing; the next line should answer it; short reactions are welcome; a sentence should carry one new idea rather than several; softeners and linking words are fine when real; no fake “um/uh”; nobody dominates a multi-person exchange.
 >
-> The literal test: read the first two turns to someone who has not seen the story. Can they say who is involved and what the trouble is? Read the rest aloud once. Did anything make you stumble or go back? After the last line, can they repeat one exact decision, picture or joke from the ending?
+> Apply these checks to the text: (1) From turns 1–2 alone, say who is involved, what they want or disagree about, and what is at stake. (2) Does every turn answer the previous one? (3) Does any sentence carry more than one new idea? (4) From the last line, what exact decision, picture or callback can you repeat? If the answer is only a broad theme, the ending needs work.
 
 The JSON fields stay exactly: severity, issue, optional suggestion, optional storyId. The current three-round policy may accept unresolved should_fix; making this a hard release gate is a separate policy change.
 
 ## 1.5 Review prompt — add before the script
 
-> Read once as a listener, then check each line. Return only real issues, at the right severity, with exact words and the listener consequence. A news roundup is a single voice — do not ask for a second host. Prior reviews are context, not instructions.
+> Judge the whole text for one-pass listening, then check each line. Return only real issues, at the right severity, with exact words and the listener consequence. A news roundup is a single voice — do not ask for a second host. Prior reviews are context, not instructions.
 
 ## 1.6 Story-gate system prompt — proposed replacement
 
@@ -153,20 +153,22 @@ The old prompt said almost nothing about any of this. That is the gap this propo
 
 ---
 
-# 4. The literal quality test
+# 4. What the reviewer can actually check — and what only a human can
 
-No phrase like “a stranger knows whose problem this is by ten seconds.” Use these:
+An LLM can inspect text; it cannot hear audio, measure a breath, or literally read aloud. Do not ask it to pretend it did. Use the text checks below. A separate human/audio pass, after TTS, is the only place to judge perceived breath, emphasis, timing and actual listening.
 
-1. **First-two-turn read.** Give only turns 1–2 to someone who has not seen the story. They must be able to say: who is involved, what they want or disagree about, and what is at stake. If not, rewrite the opening.
-2. **Read aloud once.** Read the whole script aloud at normal pace. Mark any word that makes you stumble, run out of breath, or go back. Rewrite every marked line.
-3. **Cover the names (call-in only).** Hide speaker labels. Can the reader tell which voice is talking from rhythm and wording? If not, give them different mouths.
-4. **Ending recall.** After one read, ask the reader to repeat one exact thing from the end: a decision, picture, or callback. If they can only say a broad theme, rewrite the ending.
+No phrase like “a stranger knows whose problem this is by ten seconds.” Use these text checks:
+
+1. **Opening from two turns.** Using turns 1–2 alone, state: who is involved, what they want or disagree about, and what is at stake. If the two turns do not let a reader answer, rewrite the opening.
+2. **Sentence audit (text proxy for speech).** For each sentence, count the words and list the new facts it asks the listener to hold. Flag a sentence with more than one new idea or a long unbroken clause. This is a warning signal, not a measured breath.
+3. **Cover the names (call-in only).** Without speaker labels, check whether rhythm, vocabulary and phrasing distinguish the voices. If not, give them different mouths.
+4. **Ending, without commentary.** From the final line alone, state the exact decision, picture or callback it leaves. If it only leaves a broad theme or slogan, rewrite the ending.
 5. **Continuity check.** List every name, number, relationship and prior event the writer added. Read the script against that list: no conflicts. New detail is welcome; inconsistent detail is not.
 6. **Turn shape.** Almost every turn has one job and answers the previous turn (in a call-in). Any two consecutive paragraphs that ignore each other are rewritten.
-7. **One-breath check.** Split any sentence that contains more than one new idea or cannot be read comfortably in one breath.
+7. **One-idea check.** Split any sentence that contains more than one new idea or a long unbroken clause. Do not call this a breath measurement; a human or audio check comes later.
 8. **No filler.** Remove sentences that repeat what we just heard or exist only to say “well, that’s interesting.” Keep a callback if it adds meaning.
 
-The reviewer calls fail points should_fix and asks for a rewrite. The only hard blockers are contradiction, wrong cast, or a listener being unable to understand the central problem in one hearing. If every should_fix must reject the script, that is a separate change to the three-round policy.
+The reviewer calls fail points should_fix and asks for a rewrite. The only hard blockers are contradiction, wrong cast, or a listener being unable to understand the central problem in one hearing. If every should_fix must reject the script, that is a separate change to the three-round policy. **Human/audio gate (outside the LLM):** after legitimate TTS, a person listens once at normal speed and checks for stumbling delivery, odd emphasis, bad timing, or fatigue. An LLM text check cannot stand in for this step.
 
 ## Sources I used
 
