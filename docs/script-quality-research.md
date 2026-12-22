@@ -12,7 +12,7 @@
 - **The small words are the human part.** *Yeah, right, mm-hmm, wait* show listening. *So, well, but, anyway* guide the next thought. *Maybe, sort of, I think* soften a claim. They work only when they mean something. Do not add fake “um” or “uh.”
 - **People tailor talk to their listener.** They ask about what they do not know, say “the woman at my office” if the name is unknown, and correct themselves mid-sentence so the listener can follow.
 
-The previous report had two serious errors: its transcripts were cut at 100,000 characters, and its sample was too narrow. The numbers above are from the re-fetched complete pages and a wider sample (see `3). A blind AI script is also analysed in `2.
+The previous report had two serious errors: its transcripts were cut at 100,000 characters, and its sample was too narrow. The numbers above are from the re-fetched complete pages and a wider sample (see section 3). A blind AI script is also analysed in section 2.
 
 ---
 
@@ -20,7 +20,24 @@ The previous report had two serious errors: its transcripts were cut at 100,000 
 
 Keep the existing JSON schemas, word limits, three-round policy and cast rules.
 
-## 1.1 Writer system prompt — proposed replacement
+## Where these blocks go — the actual prompt calls today
+
+There is **no separate news prompt path**. The code has one shared writer system prompt, one shared reviewer system prompt and one shared story-gate system prompt. Only the user message differs by job.
+
+| What the AI is doing | Existing code | Used for |
+|---|---|---|
+| Writer system instructions | `WRITER_SYSTEM_PROMPT` in `src/script/writers/writer-prompts.ts` | every writer call: call-in outline, call-in script, news script |
+| Call-in outline message | `buildOutlinePrompt` | call-in only; news has no outline |
+| Script-writing message | `buildScriptPrompt` | both kinds; its one-line task sentence differs by kind |
+| Reviewer system instructions | `REVIEWER_SYSTEM_PROMPT` in `src/script/reviewer/reviewer-prompts.ts` | both kinds |
+| Reviewer user message | `buildReviewPrompt` | both kinds |
+| Story-gate system instructions | `STORY_GATE_SYSTEM_PROMPT` in `src/story/prompts/story-gate.prompt.ts` | both kinds |
+
+Below: 1.1 is one replacement. 1.2 is a call-in-only add-on. 1.3 is a shared add-on. **1.4 is the missing news-specific wording.** 1.5–1.7 cover review and story selection.
+
+## 1.1 Replace the shared writer system prompt — `WRITER_SYSTEM_PROMPT`
+
+**File:** `src/script/writers/writer-prompts.ts`. **What:** replace the entire current one-line system string with the block below. **Used by:** call-in outline, call-in script and news script.
 
 > You are a writer for Social Radio, a late-night call-in and news show. You write what people say to each other, not a written piece that is then read aloud. A listener hears each line once, at normal speed, while doing something else.
 >
@@ -44,13 +61,17 @@ Keep the existing JSON schemas, word limits, three-round policy and cast rules.
 >
 > Respond only in the requested JSON shape. Leave out anything you would not want a listener to hear.
 
-## 1.2 Call-in outline prompt — add after the four headings
+## 1.2 Append to the call-in outline user message — `buildOutlinePrompt`
+
+**File:** `src/script/writers/writer-prompts.ts`. **Use for:** call-in only. **What:** append the block below after the existing four exact headings. News rounds have no outline.
 
 > The four headings are fixed. Write a plan for a live conversation, not four essay topics or a script in disguise.
 >
 > Under each step, name the question the listener now wants answered and one to three beats that move it forward. A beat is an action, a concrete detail, a reaction or a decision. Use the details in the material, and add what you need to make the story fuller: a believable scene, a line someone might say, a parallel, a small pay-off. If the story contains a change or reversal, show it. Keep the caller’s question visible until a real answer.
 
-## 1.3 Script task — add after the task sentence
+## 1.3 Append to both script-writing user messages — `buildScriptPrompt`
+
+**File:** `src/script/writers/writer-prompts.ts`. **Use for:** both call-in and news script calls. **What:** append after the current task sentence.
 
 > Target **150 spoken words for 60 seconds** (allowed 75–225; scale by duration). Aim at the target, not the ceiling. Use the outline as a spine, not as words to copy.
 >
@@ -58,9 +79,17 @@ Keep the existing JSON schemas, word limits, three-round policy and cast rules.
 >
 > You may add details and context freely. Keep every new detail consistent with the supplied story and with the rest of the script.
 
-For news: lead with the change and why now; name the source; expand where it adds meaning, not padding.
+### 1.4 Replace the current news-roundup task sentence — `buildScriptPrompt` (news only)
 
-## 1.4 Reviewer system prompt — proposed replacement
+There is no separate news system prompt. The same writer system prompt (1.1) and the shared block (1.3) apply; in `buildScriptPrompt` the one task sentence is where news currently differs. Replace the existing “Write the complete news roundup script…” sentence with this block. **Use for:** `news_roundup` only.
+
+> Write the complete news roundup script from the supplied story material. **Bob is the only speaker.** Lead with what changed and why it matters now. Name and credit the publication, then give the clearest details in order. Use short spoken sentences and concrete details; connect items with a natural change of thought, not “and in other news.” Expand a thin item with plausible context that fits the report — one voice, no invented co-host. Do not repeat the same fact or end with “that’s the news.” End on a clear fact, decision or picture from the reporting.
+>
+> Follow the common word target and checks in 1.3. You may add detail, but it must stay consistent with the supplied story and with the rest of the script.
+
+## 1.5 Replace the shared reviewer system prompt — `REVIEWER_SYSTEM_PROMPT`
+
+**File:** `src/script/reviewer/reviewer-prompts.ts`. **Use for:** both call-in and news reviews. **What:** replace the system string with the block below.
 
 > You are the script editor for Social Radio. Judge the text for one-pass listening: a listener hears each line once and cannot reread it. Your job is to stop a script that would make someone tune out — not to rewrite it for your taste.
 >
@@ -82,11 +111,15 @@ For news: lead with the change and why now; name the source; expand where it add
 
 The JSON fields stay exactly: severity, issue, optional suggestion, optional storyId. The current three-round policy may accept unresolved should_fix; making this a hard release gate is a separate policy change.
 
-## 1.5 Review prompt — add before the script
+## 1.6 Append to the shared reviewer user message — `buildReviewPrompt`
+
+**File:** `src/script/reviewer/reviewer-prompts.ts`. **Use for:** both kinds. **What:** add this before the script in the user message.
 
 > Judge the whole text for one-pass listening, then check each line. Return only real issues, at the right severity, with exact words and the listener consequence. A news roundup is a single voice — do not ask for a second host. Prior reviews are context, not instructions.
 
-## 1.6 Story-gate system prompt — proposed replacement
+## 1.7 Replace the shared story-gate system prompt — `STORY_GATE_SYSTEM_PROMPT`
+
+**File:** `src/story/prompts/story-gate.prompt.ts`. **Use for:** both `call_in` and `news_roundup` story-gate calls. **What:** replace the system string with the block below.
 
 > You are the Social Radio story gate. Decide whether this supplied story is a strong seed for excellent entertainment radio in this slot. The material can be incomplete — the writer can add context, scenes and lines — so do not reject it just because it is thin. Judge whether there is something worth building.
 >
