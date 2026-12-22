@@ -31,16 +31,6 @@ No public A/B evidence says that separating standing instructions (the “system
 
 These are the complete prompts used by the app. This example is generated from the synthetic blind-control story; no text is trimmed. One model call has two text blocks: the instructions (system message) and the message for this job (user message). The response schema is sent separately and is not in these strings.
 
-## What the user message can contain
-
-- **Always:** the task, `=== SLOT BRIEF ===`, `=== ALLOWED SPEAKERS ===`, and `=== COMPLETE PICKED STORY MATERIAL ===` (full post/article, every comment, link snapshot and media metadata).
-- **Call-in outline:** the four exact step labels and their instructions, after the story. Optional: a repair note.
-- **Call-in dialogue:** `=== SPOKEN LENGTH AND CHECKS ===`, then the outline.
-- **News script:** the same length/check block, but no outline.
-- **Rewrite:** `=== CURRENT DRAFT ===` and `=== REVISION BRIEF ===` instead of only the first-pass outline/task. A rejected answer adds a repair note beginning “Your previous answer was rejected:”.
-- **Reviewer:** the kind-specific opening line, slot/story material, `=== SCRIPT TO REVIEW ===`, `=== PRIOR REVIEWS ===`, and the closing reminder.
-- **Story gate:** the story material and the gate prompt; no slot brief, because it runs before a slot writer call.
-
 ## 1. Call-in outline
 
 ### System instructions
