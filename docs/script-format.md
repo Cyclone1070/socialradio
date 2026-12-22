@@ -236,9 +236,10 @@ There is no data backfill: this is a clean baseline.
 ## Story gate — Jev decision model
 
 `StoryGateService` asks TypeSafe Jev (a System One decision model, not an LLM)
-whether a story is a strong seed. The request is Jev's shape: one `state` (the
-complete stored material) and one `questions.good_seed` Noul question with
-`instructions` and `true` / `false` criteria. There is no prose response.
+whether a story is a strong seed. The request is Jev's shape: one `state` (only
+the post/article title, its text and all comment bodies, with reply indentation and
+OP marks) and one `questions.good_seed` Noul question with `instructions` and
+`true` / `false` criteria. There is no prose response.
 `JevGateDecisionClient` posts this to `/v1/systemone` and returns the probability
 from `answers.good_seed.noul`.
 

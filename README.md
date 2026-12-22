@@ -41,9 +41,9 @@ requests, and the audio is static files served from object storage.
 
 ```sh
 cp .env.example .env
-# Fill in LLM_API_KEY (or GATE_LLM_API_KEY/BASE_URL/MODEL) for the quality gate.
+# Fill in TYPESAFE_API_KEY for the Jev story gate, plus LLM_API_KEY for writer/reviewer.
 # Set WRITER_LLM_MODEL and REVIEWER_LLM_MODEL; credentials and base URL fall back
-# to the shared LLM_* values. The writer, reviewer and gate all use the AI SDK.
+# to the shared LLM_* values. Writer and reviewer use the AI SDK; the gate uses Jev.
 docker compose -f deployment/docker/docker-compose.yml up --build
 ```
 
@@ -131,13 +131,12 @@ the real app, workers, database and object storage against deterministic mock pr
 `deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS articles and images, `fetcher-server.mts` serves
 Reddit fixtures, and `voice-server.mts` replays a fixed test recording. Compose and
-`deployment/tests/tier1.env` wire the `GATE_LLM_*`, `WRITER_LLM_*` and `REVIEWER_LLM_*` model paths, RSS/article URLs and
+`deployment/tests/tier1.env` wire the `TYPESAFE_API_KEY`/`GATE_JEV_*`, `WRITER_LLM_*` and `REVIEWER_LLM_*` model paths, RSS/article URLs and
 storage settings. The suites cover auth, line-ups, security, playback, scraping/RSS/media/link
 capture, story prep/gate/claims, writing/reviewing, audio storage, broadcasting and continuity
 refusal. Image bytes are passed to models that declare image input: writer and reviewer
 roles need an explicit `WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL`, and
-the typed gate takes stored images when `GATE_LLM_IMAGE_INPUT=true` confirms the
-chosen model accepts them. The committed voice fixture is
+the Jev gate is text-only. The committed voice fixture is
 **not** output from the locked TTS engine; a live smoke has separately exercised that
 boundary, but Tier 1 remains deterministic. Exact, perceptual-hash, local OCR-text and local-feature (ORB via the npm
 `@techstark/opencv-js` WASM build) image matching are implemented in grouping and covered by the

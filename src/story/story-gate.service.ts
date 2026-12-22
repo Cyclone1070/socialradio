@@ -149,7 +149,8 @@ export class StoryGateService {
       (story) =>
         story.channelId === channelId &&
         story.status === 'open' &&
-        story.gatedVersion !== story.materialVersion,
+        (story.gatedVersion !== story.materialVersion ||
+          story.gatePromptVersion !== STORY_GATE_PROMPT_VERSION),
     );
     result.due = dueStories.length;
     if (dueStories.length === 0) return result;

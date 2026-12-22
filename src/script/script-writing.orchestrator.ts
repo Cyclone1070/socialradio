@@ -14,6 +14,7 @@ import {
   buildOutlinePrompt,
   buildScriptPrompt,
   type WriterRepairNote,
+  CALL_IN_OUTLINE_PROMPT_VERSION,
   CALL_IN_OUTLINE_SYSTEM_PROMPT,
   writerSystemPromptFor,
   writerPromptVersionFor,
@@ -391,6 +392,7 @@ export class ScriptWritingOrchestrator {
                 attempt,
                 problem,
                 slotId: request.slot.id,
+                writerPromptVersion: CALL_IN_OUTLINE_PROMPT_VERSION,
               },
               'Call-in outline failed hard validation',
             );

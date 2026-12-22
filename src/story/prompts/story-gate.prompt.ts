@@ -7,9 +7,10 @@ import type {
   StoryItemKind,
   StoryItemMaterial,
   StoryKind,
+  StoryItemComment,
 } from '../types/story.types';
 
-export const STORY_GATE_PROMPT_VERSION = 'story-gate-v4';
+export const STORY_GATE_PROMPT_VERSION = 'story-gate-v5';
 export const STORY_GATE_MIN_TITLE_CHARS = 20;
 export const STORY_GATE_MIN_MATERIAL_CHARS: Readonly<
   Record<StoryKind, number>
@@ -47,10 +48,9 @@ export function storyGateQuestionFor(kind: StoryKind): GateNoulQuestion {
       label +
       ' is ' +
       target +
-      '. The writer can add context, scenes and detail. ' +
-      'Does this material offer a good enough seed for a Social Radio ' +
+      '. Could a writer turn this material into a compelling Social Radio ' +
       label +
-      '? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.',
+      ' by adding context, scenes and detail?',
     criteria: {
       true:
         'Yes. There is a promising idea, person, situation or story here that a writer could build a compelling ' +
@@ -64,23 +64,66 @@ export function storyGateQuestionFor(kind: StoryKind): GateNoulQuestion {
   };
 }
 
+function commentThreadLines(comments: readonly StoryItemComment[]): string[] {
+  const byId = new Map(comments.map((comment) => [comment.redditId, comment]));
+  const children = new Map<string, StoryItemComment[]>();
+  const roots: StoryItemComment[] = [];
+  for (const comment of comments) {
+    const parent = comment.parentRedditId;
+    if (parent !== null && parent !== comment.redditId && byId.has(parent)) {
+      const siblings = children.get(parent) ?? [];
+      siblings.push(comment);
+      children.set(parent, siblings);
+    } else {
+      roots.push(comment);
+    }
+  }
+
+  const lines: string[] = [];
+  const visited = new Set<string>();
+  const visit = (comment: StoryItemComment, depth: number): void => {
+    if (visited.has(comment.redditId)) return;
+    visited.add(comment.redditId);
+    const op = comment.isOp ? ' [OP]' : '';
+    const indent = '  '.repeat(depth);
+    lines.push(
+      indent +
+        'Comment ' +
+        (lines.length + 1) +
+        op +
+        ': ' +
+        comment.body
+          .split(String.fromCharCode(10))
+          .join(String.fromCharCode(10) + indent),
+    );
+    for (const child of children.get(comment.redditId) ?? []) {
+      visit(child, depth + 1);
+    }
+  };
+
+  for (const root of roots) visit(root, 0);
+  for (const comment of comments) visit(comment, 0);
+  return lines;
+}
+
 export function buildStoryGateState(request: StoryGateRequest): string {
   return request.items
-    .map((item) => {
-      const parts: string[] = [item.title];
+    .map((item, index) => {
       if (item.itemKind === 'reddit_post') {
-        parts.push(item.payload.body);
+        const parts: string[] = [item.title, item.payload.body];
         if (item.payload.comments.length > 0) {
           parts.push('Comments:');
-          item.payload.comments.forEach((comment, index) => {
-            parts.push('Comment ' + (index + 1) + ': ' + comment.body);
-          });
+          parts.push(...commentThreadLines(item.payload.comments));
         }
-      } else {
-        parts.push(item.payload.summary);
-        if (item.payload.content !== null && item.payload.content !== '') {
-          parts.push(item.payload.content);
-        }
+        return parts.join('\n');
+      }
+      const parts = [
+        'Article ' + (index + 1),
+        'Title: ' + item.title,
+        'Summary: ' + item.payload.summary,
+      ];
+      if (item.payload.content !== null && item.payload.content !== '') {
+        parts.push('Content: ' + item.payload.content);
       }
       return parts.join('\n');
     })
@@ -102,17 +145,17 @@ export interface StoryGateMaterialInput {
 }
 
 /**
- * Counts the complete stored material in UTF-16 code units (`String.length`),
- * without trimming: the story title plus every included item's title, every
- * stored body/summary/content, every collected comment body and every
- * link-snapshot text. Author names, URLs, media metadata, publication strings
- * and prompt formatting are not counted. Callers pass only included items;
- * suppressed items are excluded before this counter is called.
+ * Counts exactly the content the Jev gate state sends in UTF-16 code units
+ * (`String.length`), without trimming: every included item's title, its body
+ * or summary/content, and every collected comment body. Story titles, source,
+ * URLs, link snapshots, media metadata and formatting are not counted.
+ * Callers pass only included items; suppressed items are excluded before this
+ * counter is called.
  */
 export function countStoryGateMaterialChars(
   material: StoryGateMaterialInput,
 ): number {
-  let chars = material.title.length;
+  let chars = 0;
   for (const item of material.items) {
     chars += item.title.length;
     if (item.itemKind === 'reddit_post') {
@@ -120,16 +163,10 @@ export function countStoryGateMaterialChars(
       for (const comment of item.payload.comments) {
         chars += comment.body.length;
       }
-      if (item.payload.linkSnapshot?.text) {
-        chars += item.payload.linkSnapshot.text.length;
-      }
     } else {
       chars += item.payload.summary.length;
       if (item.payload.content) {
         chars += item.payload.content.length;
-      }
-      if (item.payload.linkSnapshot?.text) {
-        chars += item.payload.linkSnapshot.text.length;
       }
     }
   }

@@ -481,11 +481,11 @@ h1 em{font-style:italic;color:var(--accent)}
 <template id="detail-gate">
   <p class="detail-kicker kicker--ai">AI step · decision model, once per story version</p>
   <h2>Judge each ready story</h2>
-  <p class="detail-lede">When a story has enough material to stand on its own, TypeSafe Jev — a System One decision model — judges it once for the current material version: is this good enough for the kind of slot it belongs to? The boolean verdict is saved, so filling a slot never calls AI to re-judge it.</p>
+  <p class="detail-lede">When a story is ready for a slot, TypeSafe Jev — a System One decision model — judges whether it is a good seed for that kind of slot. The boolean verdict is saved, so filling a slot never calls AI to re-judge it.</p>
   <h3>How it works</h3>
   <ul class="how-list">
     <li>Quick, deterministic checks come first: a usable link, fresh enough, substantial enough and the right item kinds. Only stories that pass reach the decision model.</li>
-    <li>The gate receives only the post or article title, its text and every collected comment body — never an excerpt, a top-comments subset or an AI-written digest. No source, author, timestamp, URL, ID, link snapshot or media metadata is included. It sends this state to Jev and asks one yes/no question (a Noul) with instructions and true/false criteria. Jev returns one probability; code turns that into a good/bad verdict at a 0.7 threshold. There is no score, written reason or reason-code list, and the gate does not send images. There is no reporter suitability field.</li>
+    <li>The gate receives only the post or article title, its text and every collected comment body — never an excerpt, a top-comments subset or an AI-written digest. No source, author, timestamp, URL, ID, link snapshot or media metadata is included. Comment bodies keep their reply-tree order (indented) and an [OP] tag marks the original poster. It sends this state to Jev and asks one yes/no question (a Noul) with instructions and true/false criteria. Jev returns one probability; code turns that into a good/bad verdict at a 0.7 threshold. There is no score, written reason or reason-code list, and the gate does not send images. There is no reporter suitability field.</li>
     <li>One answer is stored per material version. A story that grows is judged again only when it changes meaningfully or its answer is missing. A failed story is set aside; a provider or malformed-answer outage backs off and retries without guessing.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
@@ -519,7 +519,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <p class="detail-lede">Not every story that is ready ends up being good enough. A story that fails the quality check, goes stale or has already been covered is set aside, rather than being judged again and again.</p>
   <h3>How it works</h3>
   <ul class="how-list">
-    <li><strong>Failed the check:</strong> the reason is saved with the story, so the same material does not come back into the pool. If a genuinely different version forms later, it can be judged as a new story.</li>
+    <li><strong>Failed the check:</strong> the gate-failed status is saved with the story, so the same material does not come back into the pool. If a genuinely different version forms later, it can be judged as a new story.</li>
     <li><strong>Too old:</strong> stories past their use-by date drop out of the picking step. A fresh story about the same subject can still form later.</li>
     <li><strong>Already gone out or waiting to be reused:</strong> those are tracked in the record of what has already gone out, not here. They are skipped when any slot is filled. This is the part this one-way diagram leaves out.</li>
   </ul>
@@ -537,13 +537,13 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>How it works</h3>
   <ul class="how-list">
     <li>It only considers stories that fit the slot: they must come from the sources chosen for that slot, be recent enough, and have not already gone out, been held for another slot, or been used too recently.</li>
-    <li><strong>Call-in:</strong> it takes one story. Higher-scoring and fresher stories are more likely to be chosen, with some randomness so the show stays varied — or simply random when several good options are available. It also tries not to repeat the same source or theme in consecutive slots.</li>
+    <li><strong>Call-in:</strong> it takes one story. Fresher stories are more likely to be chosen, with some randomness so the show stays varied, and the picker tries not to repeat the same source or theme. It also tries not to repeat the same source or theme in consecutive slots.</li>
     <li><strong>News roundup:</strong> it takes the fresh RSS stories it needs for this roundup: one is enough, a few make it fuller. Reporter selection is deferred to v2. Stories are ordered by simple rules: how recent they are and how well they mix when several feeds are configured.</li>
     <li>The chosen stories are held for this slot and marked as in use, so no other slot can pick them. No AI is called. If the script is later rejected, the next attempt can choose again without judging the stories a second time.</li>
   </ul>
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
-    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One approved story becomes one caller’s story. Choosing at random, with a nudge towards higher-scoring and fresher stories, keeps the show varied without AI.</p></div>
+    <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>One approved story becomes one caller’s story. Choosing at random with a nudge toward fresher stories keeps the show varied without AI.</p></div>
     <div class="slot-note"><span class="slot-pill news">News roundup</span><p>A few fresh RSS articles become one roundup, with reporter pieces deferred to v2. A mix of publications matters when several feeds are configured.</p></div>
     <div class="slot-note"><span class="slot-pill report">Field reporter</span><p>Deferred to v2 and not part of the MVP. It was planned only when the news roundup slot allowed it and one chosen story had a strong scene, detail or quote.</p></div>
   </div>
@@ -564,7 +564,7 @@ h1 em{font-style:italic;color:var(--accent)}
   <h3>Call-in vs. news roundup</h3>
   <div class="by-slot">
     <div class="slot-note"><span class="slot-pill callin">Call-in</span><p>Two hosts and one caller. The material is raw inspiration, not a script to read aloud; the hosts can pick up viewpoints from the comments without listing them.</p></div>
-    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Host Bob and the selected news stories. Field-reporter pieces are deferred to v2. Everything said is credited to where it came from, and no facts or quotes are invented.</p></div>
+    <div class="slot-note"><span class="slot-pill news">News roundup</span><p>Host Bob and the selected news stories. Field-reporter pieces are deferred to v2. The material is a seed, not a fence: the writer may add context and plausible detail so long as it stays consistent with the material and the story’s voice.</p></div>
   </div>
   <p class="leaves"><strong>What it hands on:</strong> a finished, checked script with its voices and timing, plus the stories it was written from.</p>
 </template>

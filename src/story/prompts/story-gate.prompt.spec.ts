@@ -197,7 +197,7 @@ function runPrecheck(
 describe('story gate prompt helpers and prechecks', () => {
   describe('constants', () => {
     it('exports the locked version, title minimum and kind minimums', () => {
-      expect(STORY_GATE_PROMPT_VERSION).toBe('story-gate-v4');
+      expect(STORY_GATE_PROMPT_VERSION).toBe('story-gate-v5');
       expect(STORY_GATE_MIN_TITLE_CHARS).toBe(20);
       expect(STORY_GATE_MIN_MATERIAL_CHARS).toEqual({
         news_roundup: 400,
@@ -238,7 +238,7 @@ describe('story gate prompt helpers and prechecks', () => {
   });
 
   describe('countStoryGateMaterialChars', () => {
-    it('counts titles, bodies, all comments and link-snapshot text only', () => {
+    it('counts item titles, bodies and all comments, but not story title or link-snapshot text', () => {
       const comments = [
         makeComment(1, 'comment one'),
         makeComment(2, 'comment two is longer'),
@@ -256,16 +256,14 @@ describe('story gate prompt helpers and prechecks', () => {
       });
 
       expect(countStoryGateMaterialChars(request)).toBe(
-        'Story title'.length +
-          'Item title'.length +
+        'Item title'.length +
           'post body'.length +
           'comment one'.length +
-          'comment two is longer'.length +
-          'snapshot text'.length,
+          'comment two is longer'.length,
       );
     });
 
-    it('counts RSS summary, content and link-snapshot text without nulls', () => {
+    it('counts RSS title, summary and content without nulls, but not story title or link-snapshot text', () => {
       const snapshot = makeSnapshot({ text: 'snapshot prose' });
       const item = rssItem({
         title: 'Article title',
@@ -279,11 +277,9 @@ describe('story gate prompt helpers and prechecks', () => {
       });
 
       expect(countStoryGateMaterialChars(request)).toBe(
-        'Story title'.length +
-          'Article title'.length +
+        'Article title'.length +
           'summary prose'.length +
-          'content prose'.length +
-          'snapshot prose'.length,
+          'content prose'.length,
       );
 
       expect(
@@ -417,7 +413,7 @@ describe('story gate prompt helpers and prechecks', () => {
       (kind, minimum) => {
         const storyTitle = 'S'.repeat(STORY_GATE_MIN_TITLE_CHARS);
         const itemTitle = 'I'.repeat(10);
-        const remainder = minimum - storyTitle.length - itemTitle.length;
+        const remainder = minimum - itemTitle.length;
         const makeItems = (length: number): StoryItemMaterial[] =>
           kind === 'news_roundup'
             ? [
@@ -466,7 +462,7 @@ describe('story gate prompt helpers and prechecks', () => {
       },
     );
 
-    it('counts all comments and link-snapshot text toward the call-in minimum', () => {
+    it('counts all comment bodies toward the call-in minimum; link snapshot does not count', () => {
       const storyTitle = 'S'.repeat(STORY_GATE_MIN_TITLE_CHARS);
       const itemTitle = 'I'.repeat(10);
       const item = redditItem({
@@ -476,11 +472,7 @@ describe('story gate prompt helpers and prechecks', () => {
           makeComment(
             1,
             'c'.repeat(
-              STORY_GATE_MIN_MATERIAL_CHARS.call_in -
-                storyTitle.length -
-                itemTitle.length -
-                60 -
-                40,
+              STORY_GATE_MIN_MATERIAL_CHARS.call_in - itemTitle.length - 60,
             ),
           ),
         ],
@@ -495,6 +487,27 @@ describe('story gate prompt helpers and prechecks', () => {
 
       expect(result.materialChars).toBe(STORY_GATE_MIN_MATERIAL_CHARS.call_in);
       expect(result.ok).toBe(true);
+    });
+
+    it('does not let link-snapshot text satisfy the minimum gate state', () => {
+      const item = redditItem({
+        title: 'I'.repeat(10),
+        body: 'b'.repeat(60),
+        comments: [],
+        linkSnapshot: makeSnapshot({ text: 'l'.repeat(1000) }),
+        media: [],
+      });
+      const result = evaluateStoryGatePrechecks(
+        {
+          kind: 'call_in',
+          title: 'S'.repeat(STORY_GATE_MIN_TITLE_CHARS),
+          useByAt: FUTURE,
+          items: [item],
+        },
+        NOW,
+      );
+      expect(result.materialChars).toBe(70);
+      expect(result.failures).toContain('insufficient_material');
     });
   });
 
@@ -568,6 +581,10 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(news.questions.good_seed.type).toBe('noul');
       expect(callIn.questions.good_seed.type).toBe('noul');
       expect(news.questions.good_seed).not.toBe(callIn.questions.good_seed);
+      expect(callIn.questions.good_seed.instructions).toContain(
+        'two hosts and one caller',
+      );
+      expect(news.questions.good_seed.instructions).toContain('single-voice');
       expect(callIn.questions.good_seed.criteria.true).toContain(
         'compelling call-in',
       );
@@ -590,10 +607,10 @@ describe('story gate prompt helpers and prechecks', () => {
       }
       for (const prompt of [news, callIn]) {
         expect(prompt.questions.good_seed.instructions).toContain(
-          'good enough seed',
+          'Could a writer turn this material',
         );
         expect(prompt.questions.good_seed.instructions).toContain(
-          'writer adding',
+          'by adding context, scenes and detail',
         );
         expect(prompt.questions.good_seed.criteria.true.length).toBeGreaterThan(
           0,
@@ -607,7 +624,7 @@ describe('story gate prompt helpers and prechecks', () => {
       }
     });
 
-    it('includes titles, sources, publication times and complete Reddit material', () => {
+    it('includes the post title, body and all comment bodies, not metadata', () => {
       const longBody = 'BODY_START ' + 'body detail '.repeat(500) + 'BODY_END';
       const comments = [
         makeComment(
@@ -684,7 +701,7 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(state).not.toContain('b'.repeat(64));
     });
 
-    it('includes complete RSS summary, content and publication', () => {
+    it('includes labeled article title, summary and content, not metadata', () => {
       const summary =
         'RSS_SUMMARY_START ' + 'summary words '.repeat(150) + 'RSS_SUMMARY_END';
       const content =
@@ -710,7 +727,10 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(state).not.toContain('Kind:');
       expect(state).not.toContain('Material version');
       expect(state).not.toContain(LONG_TITLE);
-      expect(state).toContain('Unique news article title');
+      expect(state).toContain('Article 1');
+      expect(state).toContain('Title: Unique news article title');
+      expect(state).toContain('Summary: ' + summary);
+      expect(state).toContain('Content: ' + content);
       expect(state).not.toContain('Unique News Feed');
       expect(state).not.toContain('2026-12-16T08:00:00.000Z');
       expect(state).not.toContain('Wed, 16 Dec 2026 08:00:00 +0000');
@@ -733,6 +753,62 @@ describe('story gate prompt helpers and prechecks', () => {
       expect(state).toContain('Second included article');
       expect(state).not.toContain('rejected story');
       expect(state).not.toContain('model digest');
+    });
+
+    it('preserves comment reply order and OP marks without adding metadata', () => {
+      const comments = [
+        { ...makeComment(1, 'root comment', 'alice'), isOp: true },
+        {
+          ...makeComment(2, 'first reply'),
+          parentRedditId: 'reddit-comment-1',
+        },
+        {
+          ...makeComment(3, 'nested reply\ncontinued reply line'),
+          parentRedditId: 'reddit-comment-2',
+        },
+        { ...makeComment(4, 'second root') },
+      ];
+      const { state } = buildStoryGatePrompt(
+        makeRequest('call_in', [redditItem({ comments })]),
+      );
+      const commentsText = state.slice(state.indexOf('Comments:'));
+
+      expect(commentsText).toContain('Comment 1 [OP]: root comment');
+      expect(commentsText).toContain('\n  Comment 2: first reply');
+      expect(commentsText).toContain('\n    Comment 3: nested reply');
+      expect(commentsText).toContain('\nComment 4: second root');
+      expect(commentsText.indexOf('Comment 1')).toBeLessThan(
+        commentsText.indexOf('Comment 2'),
+      );
+      expect(commentsText.indexOf('Comment 2')).toBeLessThan(
+        commentsText.indexOf('Comment 3'),
+      );
+      expect(commentsText.indexOf('Comment 3')).toBeLessThan(
+        commentsText.indexOf('Comment 4'),
+      );
+      expect(commentsText).not.toContain('alice');
+      expect(commentsText).not.toContain('2026-12-16T10:0');
+    });
+
+    it('still renders comments with missing parents and survives a parent cycle', () => {
+      const comments = [
+        {
+          ...makeComment(1, 'orphan body'),
+          parentRedditId: 'missing-parent',
+        },
+        { ...makeComment(2, 'cycle A'), parentRedditId: 'reddit-comment-3' },
+        { ...makeComment(3, 'cycle B'), parentRedditId: 'reddit-comment-2' },
+      ];
+      const { state } = buildStoryGatePrompt(
+        makeRequest('call_in', [redditItem({ comments })]),
+      );
+      const commentsText = state.slice(state.indexOf('Comments:'));
+      expect(commentsText).toContain('orphan body');
+      expect(commentsText).toContain('cycle A');
+      expect(commentsText).toContain('cycle B');
+      expect(commentsText.split('orphan body')).toHaveLength(2);
+      expect(commentsText.split('cycle A')).toHaveLength(2);
+      expect(commentsText.split('cycle B')).toHaveLength(2);
     });
   });
 });

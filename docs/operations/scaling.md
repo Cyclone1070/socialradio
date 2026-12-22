@@ -135,7 +135,7 @@ doubles the rate the pacer exists to hold down.
 
 ## Verification
 
-- `npm run gate` is green (2026-12-21): 128 suites / 1,244 tests plus CLI 7 suites
+- `npm run gate` is green (2026-12-21): 128 suites / 1,248 tests plus CLI 7 suites
   / 43 tests. Unit tests cover the buffer lease, append rollback/hold checks,
   story preparation claims and lost-claim checkpoints, story evidence-cache
   reuse and negative persistence, stored image extraction/loading and writer/reviewer image-message

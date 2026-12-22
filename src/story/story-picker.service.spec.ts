@@ -1073,7 +1073,7 @@ describe('StoryPickerService', () => {
       expect(second.stories.map((story) => story.id)).toEqual(['story-a']);
     });
 
-    it('weights picks toward higher quality scores', async () => {
+    it('does not weight picks by the retired quality score', async () => {
       const high = makeStory({
         id: 'high',
         title: 'High quality story',
@@ -1104,7 +1104,7 @@ describe('StoryPickerService', () => {
         );
       }
 
-      expect(highCount).toBeGreaterThan(15);
+      expect(highCount).toBe(10);
     });
 
     it('weights picks toward fresher stories', async () => {
@@ -1169,7 +1169,7 @@ describe('StoryPickerService', () => {
   });
 
   describe('pickForSlot news', () => {
-    it('picks up to storyCount ordered by freshness then quality score', async () => {
+    it('picks up to storyCount ordered by freshness', async () => {
       const freshest = makeStory({
         id: 'freshest',
         kind: 'news_roundup',
@@ -1217,14 +1217,13 @@ describe('StoryPickerService', () => {
         'freshest',
         'high-quality',
       ]);
-      expect(result.stories.map((story) => story.score)).toEqual([10, 95]);
       expect(rng).not.toHaveBeenCalled();
       expect(storyRepo.rows.find((story) => story.id === 'older')?.status).toBe(
         'approved',
       );
     });
 
-    it('orders quality score before source mix when freshness ties, and source mix before id', async () => {
+    it('orders source mix before id when freshness ties; retired quality score is ignored', async () => {
       const feedA1 = makeStory({
         id: 'story-1',
         kind: 'news_roundup',
@@ -1263,9 +1262,9 @@ describe('StoryPickerService', () => {
       );
 
       expect(result.stories.map((story) => story.id)).toEqual([
-        'story-4',
-        'story-3',
         'story-1',
+        'story-3',
+        'story-2',
       ]);
     });
 

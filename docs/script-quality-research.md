@@ -303,9 +303,12 @@ You are the Social Radio call-in script editor. Review this call-in script for o
 
 Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
 
+The supplied story material is a starting point, not a fence. The writer may add context, scenes, lines and detail. Do not flag an addition merely because it is absent from the material; flag contradictions or additions that feel false to the story’s voice.
+
 Use exactly two severities:
 hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
 should_fix: a real quality problem that should be fixed but leaves the script usable.
+
 For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.
 ```
 
@@ -391,9 +394,12 @@ You are the Social Radio news-roundup script editor. Review this single-voice ne
 
 Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
 
+The supplied story material is a starting point, not a fence. The writer may add context, scenes, lines and detail. Do not flag an addition merely because it is absent from the material; flag contradictions or additions that feel false to the story’s voice.
+
 Use exactly two severities:
 hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
 should_fix: a real quality problem that should be fixed but leaves the script usable.
+
 For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.
 ```
 
@@ -463,7 +469,7 @@ Comments:
 Comment 1: You both earn enough to pay 50/50. $1,900 would be almost 42 percent of your gross pay. Her income is not a bill you owe.
 Comment 2: If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number.
 Comment 3: Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say.
-Comment 4: She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.
+Comment 4 [OP]: She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.
 ```
 
 ### Question `good_seed`
@@ -471,7 +477,7 @@ Comment 4: She has never paid my share of rent. She paid for dinner on my birthd
 ```json
 {
   "type": "noul",
-  "instructions": "A Social Radio call-in is a short spoken exchange between two hosts and one caller about the caller’s problem. The writer can add context, scenes and detail. Does this material offer a good enough seed for a Social Radio call-in? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.",
+  "instructions": "A Social Radio call-in is a short spoken exchange between two hosts and one caller about the caller’s problem. Could a writer turn this material into a compelling Social Radio call-in by adding context, scenes and detail?",
   "criteria": {
     "true": "Yes. There is a promising idea, person, situation or story here that a writer could build a compelling call-in from, with expansion.",
     "false": "No. There is no plausible way to build a compelling call-in from this material, even with expansion."
@@ -486,9 +492,10 @@ This state and question are the whole request. Jev answers `answers.good_seed.no
 ### State
 
 ```text
-Harbor bridge closes Monday
-Complete article summary about the harbor bridge closure.
-Complete article content with the late detail about extra ferry boats.
+Article 1
+Title: Harbor bridge closes Monday
+Summary: Complete article summary about the harbor bridge closure.
+Content: Complete article content with the late detail about extra ferry boats.
 ```
 
 ### Question `good_seed`
@@ -496,7 +503,7 @@ Complete article content with the late detail about extra ferry boats.
 ```json
 {
   "type": "noul",
-  "instructions": "A Social Radio news roundup is Bob’s short single-voice rundown of current news stories. The writer can add context, scenes and detail. Does this material offer a good enough seed for a Social Radio news roundup? Judge whether a writer could turn it into a compelling, coherent item — with the writer adding context, scenes or detail, not only by using what is already present.",
+  "instructions": "A Social Radio news roundup is Bob’s short single-voice rundown of current news stories. Could a writer turn this material into a compelling Social Radio news roundup by adding context, scenes and detail?",
   "criteria": {
     "true": "Yes. There is a promising idea, person, situation or story here that a writer could build a compelling news roundup from, with expansion.",
     "false": "No. There is no plausible way to build a compelling news roundup from this material, even with expansion."

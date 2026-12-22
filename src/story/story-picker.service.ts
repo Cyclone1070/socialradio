@@ -591,11 +591,10 @@ export class StoryPickerService {
           titleSimilarity(candidateTitle, tokens) >
           STORY_PICK_THEME_REPEAT_THRESHOLD,
       );
-      const quality = Math.max(0, candidate.story.qualityScore ?? 0) + 1;
       const freshness = clamp01(
         (candidate.story.useByAt.getTime() - now.getTime()) / windowMs,
       );
-      let weight = quality * (1 + freshness);
+      let weight = 1 + freshness;
       if (repeatSource) weight *= STORY_PICK_SOURCE_REPEAT_PENALTY;
       if (repeatTheme) weight *= STORY_PICK_THEME_REPEAT_PENALTY;
       return {
@@ -669,10 +668,6 @@ export class StoryPickerService {
     const freshness =
       right.story.useByAt.getTime() - left.story.useByAt.getTime();
     if (freshness !== 0) return freshness;
-
-    const quality =
-      (right.story.qualityScore ?? 0) - (left.story.qualityScore ?? 0);
-    if (quality !== 0) return quality;
 
     const sourceRepetition = (candidate: Candidate): number => {
       let total = 0;

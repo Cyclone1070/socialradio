@@ -7,12 +7,12 @@ import {
 } from '../script-prompt-material';
 import { formatReviewHistory, formatTurns } from '../script-prompt-render';
 
-export const CALL_IN_REVIEWER_PROMPT_VERSION = 'call-in-reviewer-v4';
-export const NEWS_REVIEWER_PROMPT_VERSION = 'news-reviewer-v5';
-export const REVIEWER_PROMPT_VERSION = 'reviewer-v5';
-
+export const CALL_IN_REVIEWER_PROMPT_VERSION = 'call-in-reviewer-v5';
+export const NEWS_REVIEWER_PROMPT_VERSION = 'news-reviewer-v6';
 const REVIEWER_STANDARD = `
 Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
+
+The supplied story material is a starting point, not a fence. The writer may add context, scenes, lines and detail. Do not flag an addition merely because it is absent from the material; flag contradictions or additions that feel false to the story’s voice.
 
 Use exactly two severities:
 hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.

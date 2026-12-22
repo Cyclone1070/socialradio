@@ -68,7 +68,7 @@ Spoken-language research and the implemented writer/reviewer/story-gate prompts 
 
 **Known validation gaps (2026-12-22):**
 
-- `npm run gate` is green (128 suites / 1,244 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (128 suites / 1,248 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate and writer/reviewer models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider

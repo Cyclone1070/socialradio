@@ -3,9 +3,9 @@ import type { ScriptRequest, ScriptTurn } from '../types/script.types';
 import {
   CALL_IN_REVIEWER_SYSTEM_PROMPT,
   NEWS_REVIEWER_SYSTEM_PROMPT,
-  REVIEWER_PROMPT_VERSION,
   buildReviewPrompt,
   reviewerSystemPromptFor,
+  reviewerPromptVersionFor,
 } from './reviewer-prompts';
 
 const story: StoryMaterial = {
@@ -131,13 +131,18 @@ describe('reviewer prompts', () => {
       expect(prompt).toContain('If nothing is wrong, return no issues.');
       expect(prompt).not.toContain('attribution comes before the claim');
       expect(prompt).not.toContain('weak first ten seconds');
+      expect(prompt).toContain('starting point, not a fence');
+      expect(prompt).toContain(
+        'writer may add context, scenes, lines and detail',
+      );
       expect(prompt).toContain('hard_blocker:');
       expect(prompt).toContain('should_fix:');
       expect(prompt).not.toContain('nitpick:');
       expect(prompt).not.toContain('satisfied');
       expect(prompt).not.toContain('"issues"');
     }
-    expect(REVIEWER_PROMPT_VERSION).toContain('v5');
+    expect(reviewerPromptVersionFor('call_in')).toContain('v5');
+    expect(reviewerPromptVersionFor('news_roundup')).toContain('v6');
   });
 
   it('includes slot brief, complete material, readable script with delivery and prior findings', () => {

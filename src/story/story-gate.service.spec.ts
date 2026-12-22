@@ -162,6 +162,7 @@ interface StoryOptions {
   materialVersion?: number;
   gatedVersion?: number;
   gateAttempts?: number;
+  gatePromptVersion?: string | null;
 }
 
 function makeStory(options: StoryOptions = {}): Story {
@@ -179,6 +180,7 @@ function makeStory(options: StoryOptions = {}): Story {
   story.materialVersion = options.materialVersion ?? 1;
   story.gatedVersion = options.gatedVersion ?? 0;
   story.gateAttempts = options.gateAttempts ?? 0;
+  story.gatePromptVersion = options.gatePromptVersion ?? null;
   return story;
 }
 
@@ -599,7 +601,11 @@ describe('StoryGateService', () => {
   });
 
   it('ignores open stories whose gatedVersion already matches materialVersion', async () => {
-    const upToDate = makeStory({ materialVersion: 2, gatedVersion: 2 });
+    const upToDate = makeStory({
+      materialVersion: 2,
+      gatedVersion: 2,
+      gatePromptVersion: STORY_GATE_PROMPT_VERSION,
+    });
     storyRepo.find.mockResolvedValue([upToDate]);
 
     const result = await service.gateDueStories(CHANNEL, NOW);
@@ -614,6 +620,23 @@ describe('StoryGateService', () => {
     expect(storyItemRepo.find).not.toHaveBeenCalled();
     expect(gateClient.decide).not.toHaveBeenCalled();
     expect(storyRepo.nativeUpdate).not.toHaveBeenCalled();
+  });
+
+  it('re-gates an apparently current story when its stored prompt version is old', async () => {
+    const outdated = makeStory({
+      materialVersion: 2,
+      gatedVersion: 2,
+      gatePromptVersion: 'story-gate-v4',
+    });
+    setupSingleStory(outdated, [makeRedditStoryItem()]);
+    gateClient.decide.mockResolvedValue(goodDecision());
+
+    const result = await service.gateDueStories(CHANNEL, NOW);
+
+    expect(result.due).toBe(1);
+    expect(result.approved).toBe(1);
+    expect(gateClient.decide).toHaveBeenCalledTimes(1);
+    expect(lastUpdate().data.gatePromptVersion).toBe(STORY_GATE_PROMPT_VERSION);
   });
 
   it('leaves the story unchanged and does not throw when a conditional gate write affects zero rows', async () => {

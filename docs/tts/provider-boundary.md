@@ -251,7 +251,7 @@ shared HF cache and the token.
 
 ## Verification (2026-12-21)
 
-- Root `npm run gate`: 128 suites / 1,244 tests plus CLI 7 suites / 43 tests.
+- Root `npm run gate`: 128 suites / 1,248 tests plus CLI 7 suites / 43 tests.
 - `cd voice-service && npm run gate`: 11 suites / 94 tests including lint and
   `tsc --noEmit`. Python renderer tests (CPU fakes only): 33 passed, now in CI
   via `.github/workflows/ci.yml` and `tts/renderer/requirements-test.txt`.

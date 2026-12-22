@@ -96,7 +96,7 @@ NEW_NEGATIVE_EVIDENCE=$((NEGATIVE_EVIDENCE - NEGATIVE_EVIDENCE_BEFORE))
 [ "$NEW_NEGATIVE_EVIDENCE" -ge 24 ] || fail "expected at least 24 fresh negative grouping rows for the six compared call-in pairs, got $NEW_NEGATIVE_EVIDENCE"
 echo "  ✓ 4 call-in stories were prepared and gated approved; this prep stored $NEW_NEGATIVE_EVIDENCE negative method rows ($NEGATIVE_EVIDENCE total)"
 req GET "$MOCKS_URL/__control"
-assert_jq '.gateCalls >= 4 and .gateImageCalls == 0' 'the Jev gate received the story state without images'
+assert_jq '.gateCalls >= 4 and .gateTextOnlyCalls == .gateCalls and .gateImageCalls == 0' 'the Jev gate received the story state without images'
 echo "  ✓ the Jev gate judged the prepared call-in stories text-only"
 
 echo "46. Live request fills a two-conversation block through the real writer/reviewer and voice clients"

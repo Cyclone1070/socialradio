@@ -1,17 +1,15 @@
 /**
- * Tier 1 OpenAI-compatible mock for the two model boundaries the app uses:
+ * Tier 1 mock for the model boundaries the app uses:
  *
- * - the typed story quality gate (AI SDK + @ai-sdk/deepseek, non-streaming
- *   /chat/completions with JSON output), and
- * - writer/reviewer structured calls through the same AI SDK adapter (same
- *   /chat/completions endpoint with JSON output).
+ * - writer/reviewer structured calls on /chat/completions;
+ * - the story gate on Jev-type /v1/systemone: one state + good_seed Noul,
+ *   returning the probability.
  *
- * It inspects the system/user prompts the real app builds and returns the
- * shape those parsers require: gate decisions with known reason codes, a
- * STEP 1..4 outline, JSON dialogue turns within the slot word budget, and
- * reviewer JSON. It never authenticates or reaches the network.
+ * It inspects the requests the real app builds and returns the shapes those
+ * parsers require. It never authenticates or reaches the network.
  *   GET  /models             OpenAI-style model list
  *   POST /chat/completions   and /v1/chat/completions
+ *   POST /v1/systemone       Jev Noul gate requests
  *   GET  /__control          current controls and call counters
  *   POST /__control          { mode, delayMs, gateMode, writerMode,
  *                            reviewerMode, reset }
@@ -47,6 +45,7 @@ let writerInvalidOnceLeft = 0;
 let writerInvalidDialogueOnceLeft = 0;
 let reviewerInvalidOnceLeft = 0;
 let gateCalls = 0;
+let gateTextOnlyCalls = 0;
 let writerCalls = 0;
 let reviewerCalls = 0;
 let gateImages = 0;
@@ -170,17 +169,11 @@ const lastUserText = (messages: ChatMessage[]): string => {
   return '';
 };
 
-type RequestKind = 'gate' | 'writer' | 'reviewer' | 'unknown';
+type RequestKind = 'writer' | 'reviewer' | 'unknown';
 
 const classifyRequest = (messages: ChatMessage[]): RequestKind => {
   const system = systemText(messages);
   const user = lastUserText(messages);
-  if (
-    system.includes('Social Radio story gate') ||
-    user.includes('Judge the complete stored material for exactly one story')
-  ) {
-    return 'gate';
-  }
   if (
     system.includes('Social Radio script reviewer') ||
     user.includes('=== SCRIPT TO REVIEW ===')
@@ -196,60 +189,6 @@ const classifyRequest = (messages: ChatMessage[]): RequestKind => {
     return 'writer';
   }
   return 'unknown';
-};
-
-const gateDecision = (
-  mode: 'good' | 'bad' | 'invalid',
-  user: string,
-): string => {
-  if (mode === 'invalid') {
-    // Valid JSON but schema-invalid: the gate adapter's rejected-answer retry
-    // path sees real text and the next request is answered normally.
-    return JSON.stringify({
-      verdict: 'good',
-      score: 'high',
-      reasonCodes: [],
-      reason: '',
-    });
-  }
-  const isNews = /^Kind: news_roundup\s*$/m.test(user);
-  if (mode === 'bad') {
-    return JSON.stringify({
-      verdict: 'bad',
-      score: 24,
-      reasonCodes: isNews
-        ? ['rumour', 'unclear']
-        : ['thin_material', 'unclear'],
-      reason: 'The stored material is too thin or unclear to carry a segment.',
-    });
-  }
-  if (isNews) {
-    return JSON.stringify({
-      verdict: 'good',
-      score: 86,
-      reasonCodes: [
-        'recent',
-        'important',
-        'clear',
-        'named_publication',
-        'safe_to_credit',
-      ],
-      reason:
-        'The stored reporting is recent, clear and credited to a named publication.',
-    });
-  }
-  return JSON.stringify({
-    verdict: 'good',
-    score: 84,
-    reasonCodes: [
-      'clear_stakes',
-      'clear_dilemma',
-      'concrete_details',
-      'caller_could_carry',
-    ],
-    reason:
-      'The stored thread has clear stakes, a concrete dilemma and enough detail for a caller to carry.',
-  });
 };
 
 const activeGateMode = (): 'good' | 'bad' | 'invalid' | 'error' => {
@@ -701,6 +640,7 @@ const serializeControl = (): Record<string, unknown> => ({
   writerMode,
   reviewerMode,
   gateCalls,
+  gateTextOnlyCalls,
   writerCalls,
   reviewerCalls,
   gateImages,
@@ -722,6 +662,7 @@ const applyControl = (control: Record<string, unknown>): void => {
     writerInvalidDialogueOnceLeft = 0;
     reviewerInvalidOnceLeft = 0;
     gateCalls = 0;
+    gateTextOnlyCalls = 0;
     writerCalls = 0;
     reviewerCalls = 0;
     gateImages = 0;
@@ -817,6 +758,26 @@ createServer((req, res) => {
   if (req.method === 'POST' && path === '/v1/systemone') {
     return readBody(req).then((raw: any) => {
       gateCalls += 1;
+      if (raw.assets !== undefined || JSON.stringify(raw).includes('data_base64')) {
+        gateImages += 1;
+        gateImageCalls += 1;
+        return json(res, 400, {
+          error: { message: 'gate mock accepts text-only Jev requests' },
+        });
+      }
+      const q = raw.questions && raw.questions.good_seed;
+      if (
+        typeof raw.state !== 'string' ||
+        raw.state.trim() === '' ||
+        !q ||
+        Object.keys(raw.questions).length !== 1 ||
+        q.type !== 'noul'
+      ) {
+        return json(res, 400, {
+          error: { message: 'invalid Jev gate request' },
+        });
+      }
+      gateTextOnlyCalls += 1;
       const mode = activeGateMode();
       if (mode === 'error') {
         return json(res, 500, {
@@ -858,22 +819,6 @@ createServer((req, res) => {
     completions += 1;
     if (delayMs > 0) {
       await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
-    }
-
-    if (kind === 'gate') {
-      gateCalls += 1;
-      gateImages += images;
-      if (images > 0) gateImageCalls += 1;
-      const mode = activeGateMode();
-      if (mode === 'error') {
-        return json(res, 500, {
-          error: {
-            message: 'gate mock provider failure',
-            type: 'server_error',
-          },
-        });
-      }
-      return sendCompletion(res, model, stream, gateDecision(mode, user));
     }
 
     if (kind === 'writer') {
