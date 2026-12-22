@@ -499,7 +499,7 @@ describe('story gate prompt helpers and prechecks', () => {
   });
 
   describe('buildStoryGatePrompt', () => {
-    it('carries stored image paths in the state, including link-snapshot images', () => {
+    it('omits stored image paths and other metadata from the state', () => {
       const snapshot = makeSnapshot({
         images: [
           {
@@ -555,9 +555,9 @@ describe('story gate prompt helpers and prechecks', () => {
 
       const prompt = buildStoryGatePrompt(request);
 
-      expect(prompt.state).toContain('reddit/images/photo.jpg');
-      expect(prompt.state).toContain('reddit/images/linked.png');
-      expect(prompt.state).toContain('reddit/images/preview.webp');
+      expect(prompt.state).not.toContain('reddit/images/photo.jpg');
+      expect(prompt.state).not.toContain('reddit/images/linked.png');
+      expect(prompt.state).not.toContain('reddit/images/preview.webp');
     });
 
     it('asks one Jev Noul question with yes and no criteria for each kind', () => {
@@ -669,26 +669,19 @@ describe('story gate prompt helpers and prechecks', () => {
 
       expect(state).not.toContain('Kind:');
       expect(state).not.toContain('Material version');
-      expect(state).toContain(LONG_TITLE);
+      expect(state).not.toContain(LONG_TITLE);
       expect(state).toContain('Unique Reddit item title');
-      expect(state).toContain('r/uniqueposts');
-      expect(state).toContain('2026-12-16T09:00:00.000Z');
+      expect(state).not.toContain('r/uniqueposts');
+      expect(state).not.toContain('2026-12-16T09:00:00.000Z');
       expect(state).toContain(longBody);
       for (const comment of comments) {
-        expect(state).toContain(comment.author ?? '');
+        expect(state).not.toContain(comment.author ?? '');
         expect(state).toContain(comment.body);
       }
-      expect(state).toContain(snapshotText);
-      expect(state).toContain('https://example.com/snapshot-link');
-      expect(state).toContain('media/snapshot-image.png');
-      expect(state).toContain('c'.repeat(64));
-      expect(state).toContain('media/call-in-photo.jpg');
-      expect(state).toContain('b'.repeat(64));
-      expect(state).toContain('1600');
-      expect(state).toContain('900');
-      expect(state).toContain(
-        'https://www.reddit.com/r/programming/comments/abc/post/',
-      );
+      expect(state).not.toContain(snapshotText);
+      expect(state).not.toContain('https://');
+      expect(state).not.toContain('media/');
+      expect(state).not.toContain('b'.repeat(64));
     });
 
     it('includes complete RSS summary, content and publication', () => {
@@ -716,18 +709,16 @@ describe('story gate prompt helpers and prechecks', () => {
 
       expect(state).not.toContain('Kind:');
       expect(state).not.toContain('Material version');
-      expect(state).toContain(LONG_TITLE);
+      expect(state).not.toContain(LONG_TITLE);
       expect(state).toContain('Unique news article title');
-      expect(state).toContain('Unique News Feed');
-      expect(state).toContain('2026-12-16T08:00:00.000Z');
-      expect(state).toContain('Wed, 16 Dec 2026 08:00:00 +0000');
+      expect(state).not.toContain('Unique News Feed');
+      expect(state).not.toContain('2026-12-16T08:00:00.000Z');
+      expect(state).not.toContain('Wed, 16 Dec 2026 08:00:00 +0000');
       expect(state).toContain(summary);
       expect(state).toContain(content);
-      expect(state).toContain(snapshotText);
-      expect(state).toContain('media/news-photo.jpg');
-      expect(state).not.toContain('Field-reporter question');
+      expect(state).not.toContain(snapshotText);
+      expect(state).not.toContain('media/');
       expect(state).not.toContain('reporterSuitable');
-      expect(state).not.toContain('strong scene, detail or quote');
     });
 
     it('includes every included item and no other story or digest content', () => {

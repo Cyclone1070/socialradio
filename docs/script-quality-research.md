@@ -453,59 +453,17 @@ Apply the same standard every round. Earlier reviews are context only; report ev
 ### State
 
 ```text
-Story title: Roommate rent split after a raise
-
-Item 1:
-  Item kind: reddit_post
-  Item title: Roommate rent split after a raise
-  Source: r/AmItheAsshole (reddit, id sub-1)
-  Author: op-author
-  Publication time: 2026-12-15T10:00:00.000Z
-  URL: https://www.reddit.com/r/AmItheAsshole/comments/rent-raise/example/
-  Reddit post kind: text
-  Complete stored Reddit body:
+Roommate rent split after a raise
 I (27F) have lived with Maya (28F) for three years in a two-bedroom apartment. We have always split the $2,700 rent 50/50 because that was what we agreed when we moved in. I am a veterinary technician and until last month I made $46,000. Maya works in tech sales; she told me she cleared $118,000 last year.
 
 Last week I got a promotion and a raise to $54,000. Maya found out from a mutual friend and said it was time to "do the fair thing": I should pay $1,900 and she should pay $800, since she makes more than twice what I do. She says this is the arrangement her sister has with her partner. I said that is not what we agreed and $1,900 is more than half my take-home. She said I was being greedy because her job is "more stressful" and she barely uses the living room.
 
 We have separate bedrooms of almost the same size. She pays for her own car and I take the bus. She also bought us a $400 air fryer last month and keeps bringing it up. We have been friends since college and I do not want to move. What do I say to her?
-  All collected comments (4 total):
-  Comment 1:
-    Author: rentlogic
-    Reddit id: r-0
-    Published at: 2026-12-15T11:00:00.000Z
-    Parent Reddit id: (none)
-    Is original poster: false
-    Body:
-You both earn enough to pay 50/50. $1,900 would be almost 42 percent of your gross pay. Her income is not a bill you owe.
-  Comment 2:
-    Author: second_opinion
-    Reddit id: r-1
-    Published at: 2026-12-15T11:00:00.000Z
-    Parent Reddit id: (none)
-    Is original poster: false
-    Body:
-If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number.
-  Comment 3:
-    Author: oldfriend
-    Reddit id: r-2
-    Published at: 2026-12-15T11:00:00.000Z
-    Parent Reddit id: (none)
-    Is original poster: false
-    Body:
-Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say.
-  Comment 4:
-    Author: throwaway_rent_split
-    Reddit id: r-3
-    Published at: 2026-12-15T11:00:00.000Z
-    Parent Reddit id: (none)
-    Is original poster: true
-    Body:
-She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.
-  Link snapshot:
-    (none stored)
-  Stored media:
-    (none stored)
+Comments:
+Comment 1: You both earn enough to pay 50/50. $1,900 would be almost 42 percent of your gross pay. Her income is not a bill you owe.
+Comment 2: If you wanted to offer something, $1,400 would be generous. But she did not come to you with a problem; she came with a number.
+Comment 3: Maybe she feels like she has been carrying the friendship. Did she pay for things before your raise? You didn’t say.
+Comment 4: She has never paid my share of rent. She paid for dinner on my birthday once. The air fryer was a gift for both of us and I use it too.
 ```
 
 ### Question `good_seed`
@@ -528,25 +486,9 @@ This state and question are the whole request. Jev answers `answers.good_seed.no
 ### State
 
 ```text
-Story title: Harbor bridge closure
-
-Item 1:
-  Item kind: rss_article
-  Item title: Harbor bridge closes Monday
-  Source: City News Feed (rss, id feed-1)
-  Author: Staff
-  Publication time: 2026-12-16T08:00:00.000Z
-  URL: https://news.example/bridge
-  RSS publication: Harbor Gazette
-  RSS link: https://news.example/bridge
-  Complete RSS summary:
+Harbor bridge closes Monday
 Complete article summary about the harbor bridge closure.
-  Complete RSS content:
 Complete article content with the late detail about extra ferry boats.
-  Link snapshot:
-    (none stored)
-  Stored media:
-    (none stored)
 ```
 
 ### Question `good_seed`

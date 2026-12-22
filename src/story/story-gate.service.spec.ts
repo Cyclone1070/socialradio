@@ -353,18 +353,16 @@ describe('StoryGateService', () => {
     const request = gateClient.decide.mock.calls[0][0];
     expect(request.questions.good_seed.instructions).toContain('call-in');
     expect(request.questions.good_seed.type).toBe('noul');
-    expect(request.state).toContain(CALL_IN_TITLE);
     expect(request.state).toContain(POST_TITLE);
-    expect(request.state).toContain('r/programming');
-    expect(request.state).toContain(POST_PUBLISHED.toISOString());
     expect(request.state).toContain(DEFAULT_POST_BODY);
     expect(request.state).toContain(COMMENT_ONE);
     expect(request.state).toContain(COMMENT_TWO);
-    expect(request.state).toContain('alice');
-    expect(request.state).toContain('bob');
-    expect(request.state).toContain(DEFAULT_SNAPSHOT_TEXT);
-    expect(request.state).toContain(DEFAULT_MEDIA_PATH);
-    expect(request.state).toContain(DEFAULT_MEDIA_SHA);
+    expect(request.state).not.toContain('r/programming');
+    expect(request.state).not.toContain(POST_PUBLISHED.toISOString());
+    expect(request.state).not.toContain('alice');
+    expect(request.state).not.toContain(DEFAULT_SNAPSHOT_TEXT);
+    expect(request.state).not.toContain(DEFAULT_MEDIA_PATH);
+    expect(request.state).not.toContain(DEFAULT_MEDIA_SHA);
 
     expect(storyRepo.nativeUpdate).toHaveBeenCalledTimes(1);
     const { criteria, data } = lastUpdate();
@@ -399,16 +397,13 @@ describe('StoryGateService', () => {
 
     expect(result.approved).toBe(1);
     const request = gateClient.decide.mock.calls[0][0];
-    expect(request.state).toContain(NEWS_TITLE);
     expect(request.state).toContain(RSS_TITLE);
-    expect(request.state).toContain('Example Feed');
-    expect(request.state).toContain(RSS_PUBLISHED.toISOString());
     expect(request.state).toContain(RSS_SUMMARY);
     expect(request.state).toContain(RSS_CONTENT);
-    expect(request.state).toContain('Wed, 16 Dec 2026 08:00:00 +0000');
-    expect(request.state).toContain(DEFAULT_SNAPSHOT_TEXT);
-    expect(request.state).toContain('media/news-photo.jpg');
-    expect(request.state).not.toContain('reporterSuitable');
+    expect(request.state).not.toContain('Example Feed');
+    expect(request.state).not.toContain(RSS_PUBLISHED.toISOString());
+    expect(request.state).not.toContain(DEFAULT_SNAPSHOT_TEXT);
+    expect(request.state).not.toContain('media/news-photo.jpg');
 
     const { criteria, data } = lastUpdate();
     expect(criteria).toEqual({

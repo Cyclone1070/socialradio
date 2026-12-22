@@ -1,5 +1,3 @@
-import type { LinkSnapshot } from '../../content/types/link-snapshot.types';
-import type { PostMediaData } from '../../content/types/post-media.types';
 import type {
   GateDecisionRequest,
   GateNoulQuestion,
@@ -36,16 +34,6 @@ export const STORY_GATE_PRECHECK_FAILURES = [
 export type StoryGatePrecheckFailure =
   (typeof STORY_GATE_PRECHECK_FAILURES)[number];
 
-function formatOptional(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '(none)';
-  return value;
-}
-
-function formatNullableNumber(value: number | null | undefined): string {
-  if (value === null || value === undefined) return '(none)';
-  return String(value);
-}
-
 export function storyGateQuestionFor(kind: StoryKind): GateNoulQuestion {
   const label = kind === 'call_in' ? 'call-in' : 'news roundup';
   const target =
@@ -76,145 +64,27 @@ export function storyGateQuestionFor(kind: StoryKind): GateNoulQuestion {
   };
 }
 
-function appendLinkSnapshot(
-  lines: string[],
-  snapshot: LinkSnapshot | null,
-): void {
-  if (snapshot === null) {
-    lines.push('    (none stored)');
-    return;
-  }
-  lines.push('    status: ' + snapshot.status);
-  lines.push('    canonicalUrl: ' + formatOptional(snapshot.canonicalUrl));
-  lines.push('    finalUrl: ' + formatOptional(snapshot.finalUrl));
-  lines.push('    title: ' + formatOptional(snapshot.title));
-  lines.push('    siteName: ' + formatOptional(snapshot.siteName));
-  lines.push('    author: ' + formatOptional(snapshot.author));
-  lines.push('    publishedAt: ' + formatOptional(snapshot.publishedAt));
-  lines.push('    truncated: ' + String(snapshot.truncated));
-  lines.push('    failureCode: ' + formatOptional(snapshot.failureCode));
-  lines.push('    contentHash: ' + formatOptional(snapshot.contentHash));
-  lines.push('    text:');
-  lines.push(snapshot.text === null ? '    (none stored)' : snapshot.text);
-  lines.push('    images (' + snapshot.images.length + '):');
-  if (snapshot.images.length === 0) lines.push('    (none stored)');
-  for (const image of snapshot.images) {
-    lines.push(
-      '    - position=' +
-        image.position +
-        ' storedPath=' +
-        formatOptional(image.storedPath) +
-        ' sha256=' +
-        formatOptional(image.sha256) +
-        ' width=' +
-        formatNullableNumber(image.width) +
-        ' height=' +
-        formatNullableNumber(image.height) +
-        ' caption=' +
-        formatOptional(image.caption) +
-        ' fetchStatus=' +
-        image.fetchStatus,
-    );
-  }
-}
-
-function appendMedia(lines: string[], media: readonly PostMediaData[]): void {
-  if (media.length === 0) {
-    lines.push('    (none stored)');
-    return;
-  }
-  for (const entry of media) {
-    lines.push(
-      '    - id=' +
-        entry.id +
-        ' position=' +
-        entry.position +
-        ' mediaKind=' +
-        entry.mediaKind +
-        ' sourceUrl=' +
-        entry.sourceUrl +
-        ' storedPath=' +
-        formatOptional(entry.storedPath) +
-        ' sha256=' +
-        formatOptional(entry.sha256) +
-        ' width=' +
-        formatNullableNumber(entry.width) +
-        ' height=' +
-        formatNullableNumber(entry.height) +
-        ' fetchStatus=' +
-        entry.fetchStatus,
-    );
-  }
-}
-
 export function buildStoryGateState(request: StoryGateRequest): string {
-  const lines: string[] = [];
-  lines.push('Story title: ' + request.title);
-
-  request.items.forEach((item: StoryItemMaterial, index: number) => {
-    lines.push('');
-    lines.push('Item ' + (index + 1) + ':');
-    lines.push('  Item kind: ' + item.itemKind);
-    lines.push('  Item title: ' + item.title);
-    lines.push(
-      '  Source: ' +
-        item.sourceName +
-        ' (' +
-        item.sourceKind +
-        ', id ' +
-        item.sourceId +
-        ')',
-    );
-    lines.push('  Author: ' + formatOptional(item.author));
-    lines.push('  Publication time: ' + item.publishedAt.toISOString());
-    lines.push('  URL: ' + item.url);
-    if (item.itemKind === 'reddit_post') {
-      lines.push('  Reddit post kind: ' + item.payload.postKind);
-      lines.push('  Complete stored Reddit body:');
-      lines.push(item.payload.body);
-      lines.push(
-        '  All collected comments (' +
-          item.payload.comments.length +
-          ' total):',
-      );
-      if (item.payload.comments.length === 0) {
-        lines.push('  (none collected)');
+  return request.items
+    .map((item) => {
+      const parts: string[] = [item.title];
+      if (item.itemKind === 'reddit_post') {
+        parts.push(item.payload.body);
+        if (item.payload.comments.length > 0) {
+          parts.push('Comments:');
+          item.payload.comments.forEach((comment, index) => {
+            parts.push('Comment ' + (index + 1) + ': ' + comment.body);
+          });
+        }
+      } else {
+        parts.push(item.payload.summary);
+        if (item.payload.content !== null && item.payload.content !== '') {
+          parts.push(item.payload.content);
+        }
       }
-      item.payload.comments.forEach((comment, commentIndex) => {
-        lines.push('  Comment ' + (commentIndex + 1) + ':');
-        lines.push('    Author: ' + formatOptional(comment.author));
-        lines.push('    Reddit id: ' + comment.redditId);
-        lines.push('    Published at: ' + comment.publishedAt);
-        lines.push(
-          '    Parent Reddit id: ' + formatOptional(comment.parentRedditId),
-        );
-        lines.push('    Is original poster: ' + String(comment.isOp));
-        lines.push('    Body:');
-        lines.push(comment.body);
-      });
-      lines.push('  Link snapshot:');
-      appendLinkSnapshot(lines, item.payload.linkSnapshot);
-      lines.push('  Stored media:');
-      appendMedia(lines, item.payload.media);
-    } else {
-      lines.push('  RSS publication: ' + item.payload.publication);
-      lines.push('  RSS link: ' + item.payload.link);
-      lines.push('  Complete RSS summary:');
-      lines.push(item.payload.summary);
-      lines.push('  Complete RSS content:');
-      lines.push(
-        item.payload.content === null
-          ? '  (none stored)'
-          : item.payload.content,
-      );
-      lines.push('  Link snapshot:');
-      appendLinkSnapshot(lines, item.payload.linkSnapshot);
-      lines.push('  Stored media:');
-      appendMedia(lines, item.payload.media);
-    }
-  });
-
-  return lines.join('\n');
+      return parts.join('\n');
+    })
+    .join('\n\n');
 }
 
 export function buildStoryGatePrompt(
