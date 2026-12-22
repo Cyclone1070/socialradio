@@ -35,6 +35,28 @@ class FakeSynth:
         return tone()
 
 
+
+class BatchFakeSynth(FakeSynth):
+    def __init__(self) -> None:
+        super().__init__()
+        self.many_calls: list[list] = []
+        self.last_deadline = None
+
+    def synthesize_many(self, turns, *, deadline_at_epoch_ms=None):
+        self.many_calls.append(list(turns))
+        self.last_deadline = deadline_at_epoch_ms
+        return [tone(0.2 + 0.01 * i) for i, _ in enumerate(turns)]
+
+
+class FakeGuard:
+    def __init__(self, rejects: set[str]) -> None:
+        self.rejects = rejects
+        self.calls: list[str] = []
+
+    def accepts(self, text: str, samples: np.ndarray) -> bool:
+        self.calls.append(text)
+        return text not in self.rejects
+
 class FakeConverter:
     sample_rate = 16000
 
@@ -158,6 +180,32 @@ class EngineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "telephone-band|guest-room"):
             SpeechRenderJob.model_validate(payload)
 
+    def test_multi_turn_job_uses_one_batch_synthesis_call(self) -> None:
+        synth = BatchFakeSynth()
+        engine = RenderEngine(synth, self.converter, self.bank)
+        clips = engine.render(SpeechRenderJob.model_validate(job_payload(self.sha)))
+        self.assertEqual(len(clips), 2)
+        self.assertEqual(len(synth.many_calls), 1)
+        self.assertEqual([t.turn_id for t in synth.many_calls[0]], ["turn-0", "turn-1"])
+        self.assertEqual(synth.calls, [])
+
+    def test_batch_call_receives_the_absolute_deadline(self) -> None:
+        synth = BatchFakeSynth()
+        engine = RenderEngine(synth, self.converter, self.bank)
+        payload = job_payload(self.sha)
+        payload["deadlineAtEpochMs"] = 4102444800000
+        engine.render(SpeechRenderJob.model_validate(payload))
+        self.assertEqual(synth.last_deadline, 4102444800000)
+
+    def test_guard_rejects_one_turn_and_retries_only_that_turn_per_turn(self) -> None:
+        synth = BatchFakeSynth()
+        guard = FakeGuard({"Welcome back."})
+        engine = RenderEngine(synth, self.converter, self.bank, guard)
+        engine.render(SpeechRenderJob.model_validate(job_payload(self.sha)))
+        self.assertEqual(guard.calls, ["Welcome back.", "Hi Nina."])
+        self.assertEqual([call["text"] for call in synth.calls], ["Welcome back."])
+        self.assertEqual(len(synth.many_calls), 1)
+
     def test_expired_deadline_stops_before_any_model_call(self) -> None:
         payload = job_payload(self.sha)
         payload["deadlineAtEpochMs"] = 1
@@ -165,6 +213,16 @@ class EngineTests(unittest.TestCase):
             self.engine.render(SpeechRenderJob.model_validate(payload))
         self.assertEqual(self.synth.calls, [])
         self.assertEqual(self.converter.calls, [])
+
+    def test_expired_deadline_blocks_the_batch_path_before_calling_it(self) -> None:
+        synth = BatchFakeSynth()
+        engine = RenderEngine(synth, self.converter, self.bank)
+        payload = job_payload(self.sha)
+        payload["deadlineAtEpochMs"] = 1
+        with self.assertRaises(RenderDeadlineExceeded):
+            engine.render(SpeechRenderJob.model_validate(payload))
+        self.assertEqual(synth.many_calls, [])
+        self.assertEqual(synth.calls, [])
 
 
 if __name__ == "__main__":

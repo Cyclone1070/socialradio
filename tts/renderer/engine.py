@@ -11,7 +11,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, Sequence
 
 import numpy as np
 
@@ -26,6 +26,7 @@ from .contract import (
 
 SAMPLE_RATE = 24000
 OPENVOICE_SAMPLE_RATE = 22050
+LIBRA_TURN_BATCH_SIZE = 64
 REFERENCE_DIR = Path(__file__).resolve().parent.parent / "derived" / "references"
 
 
@@ -41,6 +42,19 @@ class VoiceAssetError(RuntimeError):
 
 class RenderDeadlineExceeded(RuntimeError):
     """The caller's absolute render budget ran out before this turn started."""
+
+
+class BatchLibraSynthesizer(Protocol):
+    def synthesize_many(
+        self,
+        turns: Sequence[SpeechTurnPlan],
+        *,
+        deadline_at_epoch_ms: int | None = None,
+    ) -> list[np.ndarray]: ...
+
+
+class TranscriptGuard(Protocol):
+    def accepts(self, text: str, samples: np.ndarray) -> bool: ...
 
 
 class LibraSynthesizer(Protocol):
@@ -110,7 +124,7 @@ class LibraBackend:
             started = time.perf_counter()
             from libra_tts import LibraTTS
 
-            self._model = LibraTTS(backend="cuda", batch_size=16)
+            self._model = LibraTTS(backend="cuda", batch_size=LIBRA_TURN_BATCH_SIZE)
             self.load_seconds += time.perf_counter() - started
         return self._model
 
@@ -128,6 +142,98 @@ class LibraBackend:
         if pace is not None:
             kwargs["pace"] = pace
         return np.asarray(model.synthesize(text, **kwargs), dtype=np.float32)
+
+    def synthesize_many(
+        self,
+        turns: Sequence[SpeechTurnPlan],
+        *,
+        deadline_at_epoch_ms: int | None = None,
+    ) -> list[np.ndarray]:
+        """Batch up to 64 utterance prompts across turns, preserving each recipe.
+
+        This is the same prompt/seed/estimate computation as LibraTTS.synthesize,
+        but the prompt list spans the turns in one job. Each decoded turn is cut
+        with the same end_run_on and 0.3 s gap as the single-turn API.
+        """
+        model = self._load()
+        from libra_tts.api import end_run_on
+        from libra_tts.prompt import build_prompt
+
+        cfg = model.cfg
+        plans: list[dict] = []
+        queue: list[tuple[int, object, int, int]] = []
+        for turn_index, turn in enumerate(turns):
+            instruction = cfg.style_text(
+                turn.delivery.style, turn.delivery.pace
+            )
+            style_ids = (
+                model.tok.encode_style(instruction) if instruction else None
+            )
+            utterances = list(model.front.utterances(turn.text, "en"))
+            prompts = [
+                build_prompt(
+                    cfg,
+                    model.front.encode(utterance, "en"),
+                    turn.voice.performer,
+                    "en",
+                    style_ids,
+                )
+                for utterance in utterances
+            ]
+            est = [
+                len(utterance)
+                / cfg.language("en")["chars_per_second"]
+                * cfg.frame_rate
+                for utterance in utterances
+            ]
+            caps = [min(cfg.max_frames, int(estimate * 2.5) + 75) for estimate in est]
+            seeds = [
+                (turn.seed * 1000003 + 7919 * index) & 0x7FFFFFFF
+                for index in range(len(utterances))
+            ]
+            plans.append({"est": est, "codes": []})
+            for prompt, seed, cap in zip(prompts, seeds, caps):
+                queue.append((turn_index, prompt, seed, cap))
+
+        for start in range(0, len(queue), LIBRA_TURN_BATCH_SIZE):
+            if (
+                deadline_at_epoch_ms is not None
+                and int(time.time() * 1000) >= deadline_at_epoch_ms
+            ):
+                raise RenderDeadlineExceeded(
+                    "render deadline exceeded before the next Libra batch"
+                )
+            chunk = queue[start : start + LIBRA_TURN_BATCH_SIZE]
+            generated = model.backend.generate(
+                [item[1] for item in chunk],
+                [item[2] for item in chunk],
+                [item[3] for item in chunk],
+                cfg.sampling,
+            )
+            if len(generated) != len(chunk):
+                raise ValueError("Libra returned the wrong batch prompt count")
+            for (turn_index, _, _, _), code in zip(chunk, generated):
+                plans[turn_index]["codes"].append(code)
+
+        pause = np.zeros(int(0.3 * model.sample_rate), np.float32)
+        result: list[np.ndarray] = []
+        for plan in plans:
+            if not plan["est"]:
+                result.append(np.zeros(0, np.float32))
+                continue
+            pieces: list[np.ndarray] = []
+            for estimate, code in zip(plan["est"], plan["codes"]):
+                pieces.append(
+                    end_run_on(
+                        model.backend.decode(code),
+                        estimate,
+                        model.sample_rate,
+                        cfg.frame_rate,
+                    )
+                )
+                pieces.append(pause)
+            result.append(np.concatenate(pieces[:-1]).astype(np.float32))
+        return result
 
 
 class OpenVoiceBackend:
@@ -220,10 +326,12 @@ class RenderEngine:
         synthesizer: LibraSynthesizer | None = None,
         converter: VoiceConverter | None = None,
         references: ReferenceBank | None = None,
+        transcript_guard: TranscriptGuard | None = None,
     ) -> None:
         self.synthesizer = synthesizer or LibraBackend()
         self.converter = converter or OpenVoiceBackend()
         self.references = references or ReferenceBank()
+        self.transcript_guard = transcript_guard
 
     def _synthesize(self, turn: SpeechTurnPlan) -> np.ndarray:
         voice = turn.voice
@@ -249,8 +357,61 @@ class RenderEngine:
                 references[index] = self.references.get(turn.voice.reference)
         reference_seconds = time.perf_counter() - reference_started
 
+        synth_started = time.perf_counter()
+        samples_by_turn: list[np.ndarray] = []
+        batch_call = getattr(self.synthesizer, "synthesize_many", None)
+        if callable(batch_call):
+            if (
+                job.deadline_at_epoch_ms is not None
+                and int(time.time() * 1000) >= job.deadline_at_epoch_ms
+            ):
+                raise RenderDeadlineExceeded("render deadline exceeded before the batch")
+            raw_samples = batch_call(
+                job.turns, deadline_at_epoch_ms=job.deadline_at_epoch_ms
+            )
+            if len(raw_samples) != len(job.turns):
+                raise ValueError("batch synthesizer returned the wrong turn count")
+            samples_by_turn = [
+                audio.repair_terminal_and_fade(samples) for samples in raw_samples
+            ]
+        else:
+            for index, turn in enumerate(job.turns):
+                if (
+                    job.deadline_at_epoch_ms is not None
+                    and int(time.time() * 1000) >= job.deadline_at_epoch_ms
+                ):
+                    raise RenderDeadlineExceeded(
+                        f"render deadline exceeded before {turn.turn_id}"
+                    )
+                samples_by_turn.append(self._synthesize(turn))
+        synthesize_seconds = time.perf_counter() - synth_started
+
+        guard_checks = 0
+        guard_retries = 0
+        guard_seconds = 0.0
+        guard_fallback_seconds = 0.0
+        if (
+            callable(batch_call)
+            and self.transcript_guard is not None
+            and len(job.turns) > 1
+        ):
+            for index, turn in enumerate(job.turns):
+                guard_started = time.perf_counter()
+                accepted = self.transcript_guard.accepts(
+                    turn.text, samples_by_turn[index]
+                )
+                guard_seconds += time.perf_counter() - guard_started
+                guard_checks += 1
+                if accepted:
+                    continue
+                guard_retries += 1
+                fallback_started = time.perf_counter()
+                samples_by_turn[index] = self._synthesize(turn)
+                fallback_seconds = time.perf_counter() - fallback_started
+                guard_fallback_seconds += fallback_seconds
+                synthesize_seconds += fallback_seconds
+
         clips: list[RenderedClip] = []
-        synthesize_seconds = 0.0
         convert_seconds = 0.0
         resample_seconds = 0.0
         fx_seconds = 0.0
@@ -264,9 +425,7 @@ class RenderEngine:
                     f"render deadline exceeded before {turn.turn_id}"
                 )
             voice = turn.voice
-            turn_started = time.perf_counter()
-            samples = self._synthesize(turn)
-            synthesize_seconds += time.perf_counter() - turn_started
+            samples = samples_by_turn[index]
             if isinstance(voice, DerivedVoice):
                 convert_started = time.perf_counter()
                 converted = self.converter.convert(
@@ -317,6 +476,11 @@ class RenderEngine:
                     "encodeMs": round(encode_seconds * 1000),
                     "libraLoadMs": round(getattr(self.synthesizer, "load_seconds", 0.0) * 1000),
                     "openVoiceLoadMs": round(getattr(self.converter, "load_seconds", 0.0) * 1000),
+                    "batchUsed": callable(batch_call),
+                    "guardChecks": guard_checks,
+                    "guardRetries": guard_retries,
+                    "guardMs": round(guard_seconds * 1000),
+                    "guardFallbackMs": round(guard_fallback_seconds * 1000),
                 },
                 separators=(",", ":"),
             ),

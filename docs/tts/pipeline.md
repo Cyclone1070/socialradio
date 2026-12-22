@@ -148,7 +148,7 @@ model gave: per-turn baseline 18.36 s (RTF 0.144); 8-prompt batches 7.71 s
 from 1.45 GiB to 2.77 GiB. The exact warm measurements and comparison are in
 `tts/renderer/benchmarks/2026-12-22-l4-batching.json`.
 
-Batching is **not enabled in production**. The generated samples are not
+At the time of this measurement batching was not enabled in production (the later decision is recorded below). The generated samples are not
 bit-identical: only 3 of 32 turns had the same sample count, and equal-length
 turns diverged (minimum correlation 0.02). That can be harmless stochastic
 drift, but the approved quality gates have not cleared it; enabling it would
@@ -182,7 +182,7 @@ the absolute quality-predictor gate was not clean for either: baseline had
 2 pass / 5 warn / 1 fail, batch-256 had 2 pass / 3 warn / 3 fail. Mean UTMOS was
 4.150 vs 4.100, DNSMOS-overall 2.788 vs 2.634, and NISQA-MOS 2.134 vs 2.497 —
 mixed, not a clean win. This is not enough evidence to say batching is safe,
-so it stays **disabled** pending the listening gate and further quality work.
+so it was disabled at that point pending the listening gate and further quality work.
 
 A targeted follow-up on prompt 7 found a real audible regression at batch 128:
 its batch clip begins “That... that is...” (the normal clip begins “That is...”).
@@ -251,6 +251,31 @@ ceiling rather than one clean FLOPS number; SM occupancy and throttle-reason
 counters were not collected. Record:
 `tts/renderer/benchmarks/2026-12-22-l4-batching-telemetry.json`.
 
+
+### Production decision and implementation (2026-12-22)
+
+The decision is **batch 64**, not 128. The worker's `LibraBackend.synthesize_many`
+groups up to 64 utterance prompts across the turns in one job, using the same
+voice/style/pace/seed prompt construction and decode/gap semantics as the
+single-turn path. Jobs with more prompts use multiple groups; the model is
+constructed with batch_size=64. The library documents this range (up to 64
+utterances); 128 stays disabled.
+
+After a batch, `RenderEngine` runs `WhisperTranscriptGuard` (faster-whisper
+small.en on the L4): the clip's transcript must be within 0.05 normalized WER
+of the script after removing stage tags. A rejected clip is re-rendered alone
+through the ordinary per-turn path, then accepted. `render_timing` reports
+batchUsed, guardChecks, guardRetries, guardMs and guardFallbackMs. The guard
+is deliberately stricter than structural-v1 so it catches the 0.091-WER
+prompt-7 repeat; ordinary ASR number/spelling noise may also cause a harmless
+single-turn retry.
+
+Live check after deploy: a 4-turn job ran with batchUsed=true, guardChecks=4,
+guardRetries=0. Warm back-to-back calls took 1.7-1.8 s total for 12.7 s of
+audio, of which the guard was ~0.32 s per call (first call also paid the
+Whisper model load). The listening gate is still unverified; the product owner
+accepted the residual risk for batch 64 with this guard.
+
 ## Known limits
 
 - Libra terminal thump is intermittent. The online worker always applies the
@@ -265,10 +290,9 @@ counters were not collected. Record:
   signed off, they are not approved for production rotation, regardless of the
   successful transport smoke.
 - No streaming, per-turn HTTP job or provider failover. One active renderer is
-  selected at boot, and one GPU container serves the job. Turns are sequential
-  model calls; the whole-script job is not currently model-level batching across
-  turns. `LibraTTS(batch_size=16)` batches only the utterances inside one
-  turn's text.
+  selected at boot, and one GPU container serves the job. `LibraBackend` now
+  batches up to 64 utterance prompts across turns (then decodes each clip
+  individually); 64 is the documented Libra ceiling and the production choice.
 - A cold container still pays tens of seconds of model load/first-use work.
   Persistent compile caches and a 15 s idle window cut the measured isolated
   job by about 43%, but do not remove that startup. A GPU memory snapshot is

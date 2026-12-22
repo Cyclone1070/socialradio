@@ -5,7 +5,12 @@ transport smoke passed; the listening gate for the new derived pool is still
 pending.
 
 This is the as-built boundary between `voice-service` and the GPU render
-worker. It does not change the locked pipeline or the approval rules in
+worker.
+As of 2026-12-22 the worker batches up to 64 utterance prompts across turns. A
+Whisper transcript guard checks every batch clip against its script; a failed
+clip is re-rendered on the per-turn path. `render_timing` records guardChecks
+and guardRetries. Batch 128 remains disabled.
+ It does not change the locked pipeline or the approval rules in
 [pipeline.md](pipeline.md), [cast.md](cast.md) and [quality-gates.md](quality-gates.md).
 
 ## Decision
@@ -250,7 +255,7 @@ shared HF cache and the token.
 
 - Root `npm run gate`: 128 suites / 1,257 tests plus CLI 7 suites / 43 tests.
 - `cd voice-service && npm run gate`: 11 suites / 94 tests including lint and
-  `tsc --noEmit`. Python renderer tests (CPU fakes only): 30 passed, now in CI
+  `tsc --noEmit`. Python renderer tests (CPU fakes only): 38 passed, now in CI
   via `.github/workflows/ci.yml` and `tts/renderer/requirements-test.txt`.
 - Tier 1 Docker: all 9 suites passed after the compose and voice-service image
   changes. It still replays the deterministic voice mock, not the live worker.
