@@ -35,7 +35,9 @@ app = modal.App("late-line-tts-batching-quality-probe")
     scaledown_window=15,
     volumes={"/root/.cache/huggingface": hf_cache},
 )
-def quality_probe(turns_count: int = 256, batch_size: int = 256) -> dict:
+def quality_probe(
+    turns_count: int = 256, batch_size: int = 256, indices: list[int] | None = None
+) -> dict:
     import soundfile as sf
     from libra_tts import LibraTTS
 
@@ -45,7 +47,7 @@ def quality_probe(turns_count: int = 256, batch_size: int = 256) -> dict:
 
     baseline = synthesize_per_turn(model, turns)
     batched = synthesize_batched(model, turns, batch_size)
-    indices = list(range(0, turns_count, max(1, turns_count // 8)))[:8]
+    indices = indices if indices is not None else list(range(0, turns_count, max(1, turns_count // 8)))[:8]
 
     def wav_bytes(samples) -> bytes:
         buf = io.BytesIO()
@@ -68,9 +70,12 @@ def quality_probe(turns_count: int = 256, batch_size: int = 256) -> dict:
 
 @app.local_entrypoint()
 def main():
+    raw_indices = os.environ.get("QUALITY_INDICES")
+    indices = [int(x) for x in raw_indices.split(",")] if raw_indices else None
     result = quality_probe.remote(
         turns_count=int(os.environ.get("BENCH_TURNS", "256")),
         batch_size=int(os.environ.get("BENCH_BATCH_SIZE", "256")),
+        indices=indices,
     )
     out = Path(os.environ.get("QUALITY_OUT", "/tmp/late-line-batching-quality"))
     out.mkdir(parents=True, exist_ok=True)
