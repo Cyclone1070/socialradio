@@ -54,7 +54,6 @@ const review: ScriptReview = {
       storyId: 'story-1',
     },
     { severity: 'should_fix', issue: 'Fix the opening.' },
-    { severity: 'nitpick', issue: 'Shorten the sign-off.' },
   ],
 };
 
@@ -70,7 +69,6 @@ describe('script prompt rendering', () => {
     expect(text).toContain('Nina (style warm): Hello.');
     expect(text).toContain('Hard blockers — must fix');
     expect(text).toContain('Should fix');
-    expect(text).toContain('Nitpicks');
     expect(text).toContain('The credit is wrong.');
     expect(text).toContain('Name the Harbor Gazette.');
     expect(text).toContain('Roommate rent split');

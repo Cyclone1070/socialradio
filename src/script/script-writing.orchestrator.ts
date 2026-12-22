@@ -527,8 +527,6 @@ export class ScriptWritingOrchestrator {
           should_fix: review.issues.filter(
             (issue) => issue.severity === 'should_fix',
           ).length,
-          nitpick: review.issues.filter((issue) => issue.severity === 'nitpick')
-            .length,
         };
         this.logger.info(
           {

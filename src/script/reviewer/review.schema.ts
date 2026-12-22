@@ -1,11 +1,7 @@
 import { z } from 'zod';
 
-export const REVIEW_SCHEMA_VERSION = 'script-review-v2';
-export const REVIEW_SEVERITIES = [
-  'hard_blocker',
-  'should_fix',
-  'nitpick',
-] as const;
+export const REVIEW_SCHEMA_VERSION = 'script-review-v3';
+export const REVIEW_SEVERITIES = ['hard_blocker', 'should_fix'] as const;
 
 export const scriptReviewIssueSchema = z.strictObject({
   severity: z.enum(REVIEW_SEVERITIES),

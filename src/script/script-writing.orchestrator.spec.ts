@@ -276,7 +276,6 @@ const fixIssue = {
   severity: 'should_fix' as const,
   issue: 'A fixable problem.',
 };
-const nitpick = { severity: 'nitpick' as const, issue: 'A small improvement.' };
 
 describe('ScriptWritingOrchestrator', () => {
   let errorSpy: jest.SpyInstance;
@@ -410,19 +409,6 @@ describe('ScriptWritingOrchestrator', () => {
     expect(h.generateStructured).toHaveBeenCalledTimes(4);
   });
 
-  it('accepts nitpicks only, returning them in remainingIssues without a rewrite', async () => {
-    const h = harness({
-      writer: [{ turns: newsTurns() }],
-      reviewer: [{ issues: [nitpick] }],
-    });
-    const outcome = await h.orchestrator.writeScript(newsRequest());
-    expect(outcome.kind).toBe('ready');
-    if (outcome.kind !== 'ready') throw new Error('expected ready');
-    expect(outcome.remainingIssues).toEqual([nitpick]);
-    expect(h.writerPrompts).toHaveLength(1);
-    expect(h.reviewerPrompts).toHaveLength(1);
-  });
-
   it('keeps rewriting through round three and accepts softer findings on the final round', async () => {
     const h = harness({
       writer: [
@@ -433,13 +419,13 @@ describe('ScriptWritingOrchestrator', () => {
       reviewer: [
         { issues: [hardIssue] },
         { issues: [fixIssue] },
-        { issues: [nitpick] },
+        { issues: [fixIssue] },
       ],
     });
     const outcome = await h.orchestrator.writeScript(newsRequest());
     expect(outcome.kind).toBe('ready');
     if (outcome.kind !== 'ready') throw new Error('expected ready');
-    expect(outcome.remainingIssues).toEqual([nitpick]);
+    expect(outcome.remainingIssues).toEqual([fixIssue]);
     expect(h.reviewerPrompts).toHaveLength(3);
     expect(h.writerPrompts).toHaveLength(3);
   });
@@ -506,7 +492,9 @@ describe('ScriptWritingOrchestrator', () => {
       writer: [{ turns: newsTurns() }],
       reviewer: [
         {
-          issues: [{ severity: 'nitpick', issue: 'x', storyId: 'story-other' }],
+          issues: [
+            { severity: 'should_fix', issue: 'x', storyId: 'story-other' },
+          ],
         },
       ],
     });
@@ -660,7 +648,7 @@ describe('ScriptWritingOrchestrator', () => {
     expect(
       metas.some(
         (meta) =>
-          meta['reviewerSchemaVersion'] === 'script-review-v2' &&
+          meta['reviewerSchemaVersion'] === 'script-review-v3' &&
           meta['reviewerPromptVersion'] ===
             reviewerPromptVersionFor('news_roundup'),
       ),

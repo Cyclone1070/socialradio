@@ -303,11 +303,9 @@ You are the Social Radio call-in script editor. Review this call-in script for o
 
 Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
 
-Use exactly three severities:
+Use exactly two severities:
 hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
 should_fix: a real quality problem that should be fixed but leaves the script usable.
-nitpick: a small optional improvement.
-
 For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.
 ```
 
@@ -393,11 +391,9 @@ You are the Social Radio news-roundup script editor. Review this single-voice ne
 
 Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
 
-Use exactly three severities:
+Use exactly two severities:
 hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
 should_fix: a real quality problem that should be fixed but leaves the script usable.
-nitpick: a small optional improvement.
-
 For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.
 ```
 
@@ -639,11 +635,10 @@ The old prompt said almost nothing about any of this. That is the gap this propo
 
 The reviewer gets the slot brief, the complete story material, the script, and earlier reviews. It is told to audit the script as a whole for quality and fitness for this slot, using its own judgment. There is no fixed checklist. It should report only issues it actually sees; if nothing is wrong, it returns no issues.
 
-The prompt keeps three broad severities:
+The prompt keeps two severities:
 
 - **hard_blocker** — the script cannot air as written; a serious problem that makes it unusable.
 - **should_fix** — a real quality problem that should be fixed, but the script is still usable.
-- **nitpick** — a small optional improvement.
 
 For each issue it quotes the exact relevant words and gives the smallest helpful suggestion where useful. It sets storyId only when one picked story is the cause. It is told not to invent an issue to fill the review and to treat earlier reviews as context only.
 

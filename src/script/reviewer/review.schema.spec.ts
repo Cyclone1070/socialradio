@@ -6,7 +6,7 @@ import {
 } from './review.schema';
 
 describe('review schema', () => {
-  it('parses issues only, with three severities and no verdict or score', () => {
+  it('parses issues only, with two severities and no verdict or score', () => {
     const review = parseScriptReview({
       issues: [
         {
@@ -16,16 +16,14 @@ describe('review schema', () => {
           storyId: 'story-1',
         },
         { severity: 'should_fix', issue: 'Tighten the sign-off.' },
-        { severity: 'nitpick', issue: 'Word choice.' },
       ],
     });
 
     expect(review.issues.map((issue) => issue.severity)).toEqual([
       'hard_blocker',
       'should_fix',
-      'nitpick',
     ]);
-    expect(REVIEW_SCHEMA_VERSION).toBe('script-review-v2');
+    expect(REVIEW_SCHEMA_VERSION).toBe('script-review-v3');
   });
 
   it('accepts an empty issue list', () => {
@@ -45,7 +43,7 @@ describe('review schema', () => {
   it('rejects invalid severity, empty issue text and malformed input', () => {
     for (const value of [
       { issues: [{ severity: 'blocking', issue: 'Bad.' }] },
-      { issues: [{ severity: 'nitpick', issue: '   ' }] },
+      { issues: [{ severity: 'should_fix', issue: '   ' }] },
       { issues: 'nope' },
       null,
       [],
@@ -57,8 +55,8 @@ describe('review schema', () => {
   it('finds story ids outside the picked set after schema parsing', () => {
     const review = parseScriptReview({
       issues: [
-        { severity: 'nitpick', issue: 'One.', storyId: 'story-1' },
-        { severity: 'nitpick', issue: 'Two.', storyId: 'story-other' },
+        { severity: 'should_fix', issue: 'One.', storyId: 'story-1' },
+        { severity: 'should_fix', issue: 'Two.', storyId: 'story-other' },
       ],
     });
     expect(unknownStoryIds(review, ['story-1'])).toEqual(['story-other']);

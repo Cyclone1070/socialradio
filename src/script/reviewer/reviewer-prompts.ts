@@ -14,10 +14,9 @@ export const REVIEWER_PROMPT_VERSION = 'reviewer-v5';
 const REVIEWER_STANDARD = `
 Read the slot brief, the complete supplied story material and the script. Audit the script as a whole for quality and fitness for this slot. Use your own judgment about what is right and wrong with this script; there is no fixed checklist.
 
-Use exactly three severities:
+Use exactly two severities:
 hard_blocker: the script cannot air as written — a serious problem that makes it unusable. Describe the concrete problem in issue.
 should_fix: a real quality problem that should be fixed but leaves the script usable.
-nitpick: a small optional improvement.
 
 For every issue, quote the exact relevant words in issue and, where useful, give the smallest helpful fix in suggestion. Set storyId only when one picked story is the cause; otherwise omit it. Report every real issue you find in the current script; earlier reviews are context only. Do not invent an issue to fill the review. If nothing is wrong, return no issues.`;
 

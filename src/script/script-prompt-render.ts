@@ -24,7 +24,6 @@ const SEVERITY_SECTIONS: Array<{
 }> = [
   { severity: 'hard_blocker', heading: 'Hard blockers — must fix' },
   { severity: 'should_fix', heading: 'Should fix' },
-  { severity: 'nitpick', heading: 'Nitpicks' },
 ];
 
 function formatFindings(

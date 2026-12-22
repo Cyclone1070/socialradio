@@ -133,7 +133,7 @@ describe('reviewer prompts', () => {
       expect(prompt).not.toContain('weak first ten seconds');
       expect(prompt).toContain('hard_blocker:');
       expect(prompt).toContain('should_fix:');
-      expect(prompt).toContain('nitpick:');
+      expect(prompt).not.toContain('nitpick:');
       expect(prompt).not.toContain('satisfied');
       expect(prompt).not.toContain('"issues"');
     }
@@ -173,7 +173,7 @@ describe('reviewer prompts', () => {
 
   it('does not include writer outline, hidden reasoning, gate scores or review JSON', () => {
     const prompt = buildReviewPrompt(request, turns, [
-      { issues: [{ severity: 'nitpick', issue: 'Fix it.' }] },
+      { issues: [{ severity: 'should_fix', issue: 'Fix it.' }] },
     ]);
 
     expect(prompt).not.toContain('STEP 1');

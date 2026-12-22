@@ -152,8 +152,8 @@ requirement to match its earlier opinion. The prompt says to apply the same
 standard every round.
 
 The reviewer answer is `src/script/reviewer/review.schema.ts`
-(`REVIEW_SCHEMA_VERSION` = `script-review-v2`): an object with `issues` only,
-each having `severity` (`hard_blocker`, `should_fix`, `nitpick`), `issue`,
+(`REVIEW_SCHEMA_VERSION` = `script-review-v3`): an object with `issues` only,
+each having `severity` (`hard_blocker`, `should_fix`), `issue`,
 optional `suggestion` and optional `storyId`. There is no top-level verdict,
 score or blocking category. `unknownStoryIds` rejects a story id that is not one
 of the picks before any policy decision; malformed or out-of-set reviewer output
@@ -163,8 +163,7 @@ gets no repair round.
 `decideAfterReview(review, round, maxRounds = 3)` in
 `src/script/script-review-policy.ts` is pure and has the whole consequence:
 
-- Before the final round, any `hard_blocker` or `should_fix` means rewrite; only
-  nitpicks (or no issues) means accept and return them in `remainingIssues`.
+- Before the final round, any `hard_blocker` or `should_fix` means rewrite; no issues means accept with an empty list.
 - On the final round a `hard_blocker` means `review_hard_blocker` rejection;
   otherwise accept and return all remaining issues.
 - There is no score, no best-draft selection and no stall comparison.
