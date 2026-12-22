@@ -184,6 +184,29 @@ the absolute quality-predictor gate was not clean for either: baseline had
 mixed, not a clean win. This is not enough evidence to say batching is safe,
 so it stays **disabled** pending the listening gate and further quality work.
 
+### Instrumented telemetry (2026-12-22)
+
+On 128 turns (509.6 s of audio): baseline 72.97 s; batch 32 28.99 s, batch 64
+26.64 s, batch 128 25.85 s. The batch stage split is preparation 0.04 s,
+generation 23.01/20.83/20.05 s, and decode 5.94/5.77/5.76 s. Decode is outside
+the batch and leaves a roughly 5.8 s floor; preparation is negligible.
+
+At 5 Hz, nvidia-smi reported: GPU active-time utilization 92.7% for baseline
+and 93.3-93.4% for every batch (not a discriminator); memory-bandwidth
+utilization 53.6% -> 90.6/91.5/90.9%; mean power 66.0 W -> 71.1/71.8/71.2 W
+against a 72 W limit; mean SM clock ~1,997 -> 1,909/1,862/1,842 MHz; temperature
+~76-77 C; GPU memory used 1.99 -> 3.49/6.47/10.72 GB. Torch peak allocated was
+1.45 -> 2.31/4.08/6.74 GiB (peak reserved 1.63 -> 3.09/5.97/10.12 GiB). Process
+CPU time was ~0.99 core-equivalents in every configuration (includes the
+sampler; approximate).
+
+By batch 32 the memory subsystem is already near saturation and the GPU is
+running at its power limit. Doubling 64 -> 128 buys only ~3%. Combined with the
+~5.8 s non-batched decoder, this is consistent with a memory-bandwidth/power
+ceiling rather than one clean FLOPS number; SM occupancy and throttle-reason
+counters were not collected. Record:
+`tts/renderer/benchmarks/2026-12-22-l4-batching-telemetry.json`.
+
 ## Known limits
 
 - Libra terminal thump is intermittent. The online worker always applies the

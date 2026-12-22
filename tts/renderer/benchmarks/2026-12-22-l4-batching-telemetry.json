@@ -1,0 +1,371 @@
+{
+  "turns": 128,
+  "gpu": "NVIDIA L4",
+  "deviceGiB": 22.08,
+  "configs": {
+    "baseline": {
+      "name": "baseline",
+      "seconds": 72.969,
+      "audioSeconds": 509.6,
+      "rtf": 0.1432,
+      "stages": null,
+      "cpuUserSeconds": 71.97,
+      "cpuSystemSeconds": 0.27,
+      "cpuUsedPerWall": 0.99,
+      "peakAllocatedGiB": 1.45,
+      "peakReservedGiB": 1.63,
+      "nvidia": {
+        "utilization.gpu": {
+          "mean": 92.68,
+          "min": 59.0,
+          "max": 98.0,
+          "samples": 296
+        },
+        "utilization.memory": {
+          "mean": 53.62,
+          "min": 34.0,
+          "max": 63.0,
+          "samples": 296
+        },
+        "memory.used": {
+          "mean": 1985.0,
+          "min": 1985.0,
+          "max": 1985.0,
+          "samples": 296
+        },
+        "memory.total": {
+          "mean": 23034.0,
+          "min": 23034.0,
+          "max": 23034.0,
+          "samples": 296
+        },
+        "clocks.current.sm": {
+          "mean": 1996.67,
+          "min": 1575.0,
+          "max": 2040.0,
+          "samples": 296
+        },
+        "clocks.max.sm": {
+          "mean": 2040.0,
+          "min": 2040.0,
+          "max": 2040.0,
+          "samples": 296
+        },
+        "clocks.current.memory": {
+          "mean": 6251.0,
+          "min": 6251.0,
+          "max": 6251.0,
+          "samples": 296
+        },
+        "clocks.max.memory": {
+          "mean": 6251.0,
+          "min": 6251.0,
+          "max": 6251.0,
+          "samples": 296
+        },
+        "power.draw": {
+          "mean": 65.97,
+          "min": 62.16,
+          "max": 70.49,
+          "samples": 296
+        },
+        "power.limit": {
+          "mean": 72.0,
+          "min": 72.0,
+          "max": 72.0,
+          "samples": 296
+        },
+        "temperature.gpu": {
+          "mean": 76.28,
+          "min": 73.5,
+          "max": 78.78,
+          "samples": 296
+        }
+      },
+      "nvidiaSampleCount": 296
+    },
+    "32": {
+      "name": "batch-32",
+      "seconds": 28.992,
+      "audioSeconds": 509.36,
+      "rtf": 0.0569,
+      "stages": {
+        "promptCount": 128,
+        "chunkSizes": [
+          32,
+          32,
+          32,
+          32
+        ],
+        "promptLengthMin": 29,
+        "promptLengthMax": 34,
+        "prepSeconds": 0.042,
+        "generateSeconds": 23.01,
+        "decodeSeconds": 5.939
+      },
+      "cpuUserSeconds": 28.55,
+      "cpuSystemSeconds": 0.12,
+      "cpuUsedPerWall": 0.99,
+      "peakAllocatedGiB": 2.31,
+      "peakReservedGiB": 3.09,
+      "nvidia": {
+        "utilization.gpu": {
+          "mean": 93.33,
+          "min": 54.0,
+          "max": 100.0,
+          "samples": 115
+        },
+        "utilization.memory": {
+          "mean": 90.6,
+          "min": 45.0,
+          "max": 100.0,
+          "samples": 115
+        },
+        "memory.used": {
+          "mean": 3491.0,
+          "min": 3491.0,
+          "max": 3491.0,
+          "samples": 115
+        },
+        "memory.total": {
+          "mean": 23034.0,
+          "min": 23034.0,
+          "max": 23034.0,
+          "samples": 115
+        },
+        "clocks.current.sm": {
+          "mean": 1909.57,
+          "min": 1470.0,
+          "max": 2025.0,
+          "samples": 115
+        },
+        "clocks.max.sm": {
+          "mean": 2040.0,
+          "min": 2040.0,
+          "max": 2040.0,
+          "samples": 115
+        },
+        "clocks.current.memory": {
+          "mean": 6251.0,
+          "min": 6251.0,
+          "max": 6251.0,
+          "samples": 115
+        },
+        "clocks.max.memory": {
+          "mean": 6251.0,
+          "min": 6251.0,
+          "max": 6251.0,
+          "samples": 115
+        },
+        "power.draw": {
+          "mean": 71.12,
+          "min": 60.83,
+          "max": 74.9,
+          "samples": 115
+        },
+        "power.limit": {
+          "mean": 72.0,
+          "min": 72.0,
+          "max": 72.0,
+          "samples": 115
+        },
+        "temperature.gpu": {
+          "mean": 76.12,
+          "min": 75.25,
+          "max": 77.44,
+          "samples": 115
+        }
+      },
+      "nvidiaSampleCount": 115
+    },
+    "64": {
+      "name": "batch-64",
+      "seconds": 26.643,
+      "audioSeconds": 506.64,
+      "rtf": 0.0526,
+      "stages": {
+        "promptCount": 128,
+        "chunkSizes": [
+          64,
+          64
+        ],
+        "promptLengthMin": 29,
+        "promptLengthMax": 34,
+        "prepSeconds": 0.043,
+        "generateSeconds": 20.827,
+        "decodeSeconds": 5.771
+      },
+      "cpuUserSeconds": 26.27,
+      "cpuSystemSeconds": 0.11,
+      "cpuUsedPerWall": 0.99,
+      "peakAllocatedGiB": 4.08,
+      "peakReservedGiB": 5.97,
+      "nvidia": {
+        "utilization.gpu": {
+          "mean": 93.43,
+          "min": 65.0,
+          "max": 100.0,
+          "samples": 105
+        },
+        "utilization.memory": {
+          "mean": 91.53,
+          "min": 52.0,
+          "max": 100.0,
+          "samples": 105
+        },
+        "memory.used": {
+          "mean": 6465.0,
+          "min": 6465.0,
+          "max": 6465.0,
+          "samples": 105
+        },
+        "memory.total": {
+          "mean": 23034.0,
+          "min": 23034.0,
+          "max": 23034.0,
+          "samples": 105
+        },
+        "clocks.current.sm": {
+          "mean": 1861.57,
+          "min": 1470.0,
+          "max": 1995.0,
+          "samples": 105
+        },
+        "clocks.max.sm": {
+          "mean": 2040.0,
+          "min": 2040.0,
+          "max": 2040.0,
+          "samples": 105
+        },
+        "clocks.current.memory": {
+          "mean": 6251.0,
+          "min": 6251.0,
+          "max": 6251.0,
+          "samples": 105
+        },
+        "clocks.max.memory": {
+          "mean": 6251.0,
+          "min": 6251.0,
+          "max": 6251.0,
+          "samples": 105
+        },
+        "power.draw": {
+          "mean": 71.82,
+          "min": 63.88,
+          "max": 76.19,
+          "samples": 105
+        },
+        "power.limit": {
+          "mean": 72.0,
+          "min": 72.0,
+          "max": 72.0,
+          "samples": 105
+        },
+        "temperature.gpu": {
+          "mean": 76.78,
+          "min": 75.81,
+          "max": 77.84,
+          "samples": 105
+        }
+      },
+      "nvidiaSampleCount": 105
+    },
+    "128": {
+      "name": "batch-128",
+      "seconds": 25.85,
+      "audioSeconds": 506.4,
+      "rtf": 0.051,
+      "stages": {
+        "promptCount": 128,
+        "chunkSizes": [
+          128
+        ],
+        "promptLengthMin": 29,
+        "promptLengthMax": 34,
+        "prepSeconds": 0.04,
+        "generateSeconds": 20.049,
+        "decodeSeconds": 5.76
+      },
+      "cpuUserSeconds": 25.5,
+      "cpuSystemSeconds": 0.08,
+      "cpuUsedPerWall": 0.99,
+      "peakAllocatedGiB": 6.74,
+      "peakReservedGiB": 10.12,
+      "nvidia": {
+        "utilization.gpu": {
+          "mean": 93.35,
+          "min": 56.0,
+          "max": 100.0,
+          "samples": 102
+        },
+        "utilization.memory": {
+          "mean": 90.93,
+          "min": 44.0,
+          "max": 100.0,
+          "samples": 102
+        },
+        "memory.used": {
+          "mean": 10715.0,
+          "min": 10715.0,
+          "max": 10715.0,
+          "samples": 102
+        },
+        "memory.total": {
+          "mean": 23034.0,
+          "min": 23034.0,
+          "max": 23034.0,
+          "samples": 102
+        },
+        "clocks.current.sm": {
+          "mean": 1842.06,
+          "min": 1455.0,
+          "max": 2010.0,
+          "samples": 102
+        },
+        "clocks.max.sm": {
+          "mean": 2040.0,
+          "min": 2040.0,
+          "max": 2040.0,
+          "samples": 102
+        },
+        "clocks.current.memory": {
+          "mean": 6251.0,
+          "min": 6251.0,
+          "max": 6251.0,
+          "samples": 102
+        },
+        "clocks.max.memory": {
+          "mean": 6251.0,
+          "min": 6251.0,
+          "max": 6251.0,
+          "samples": 102
+        },
+        "power.draw": {
+          "mean": 71.23,
+          "min": 59.5,
+          "max": 75.68,
+          "samples": 102
+        },
+        "power.limit": {
+          "mean": 72.0,
+          "min": 72.0,
+          "max": 72.0,
+          "samples": 102
+        },
+        "temperature.gpu": {
+          "mean": 76.49,
+          "min": 75.81,
+          "max": 77.72,
+          "samples": 102
+        }
+      },
+      "nvidiaSampleCount": 102
+    }
+  },
+  "notes": [
+    "nvidia-smi sampled about every 0.2 s; averages include ramp-up/down and idle start.",
+    "utilization.gpu is percent of sampled intervals with at least one GPU kernel active, not SM occupancy.",
+    "Stage timings are for batch configs; baseline total is measured but its internal stage split was not captured.",
+    "CPU used per wall includes the nvidia-smi sampling thread; treat as approximate."
+  ]
+}
