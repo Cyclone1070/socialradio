@@ -1,0 +1,16 @@
+{
+  "text": "The city doesn't really go quiet at night.",
+  "voice": "nina",
+  "style": "warm",
+  "seed": 20261221,
+  "sampleRate": 24000,
+  "channels": 1,
+  "pairIndex": 0,
+  "workloadTurns": 128,
+  "batchSize": 128,
+  "files": {
+    "per-turn.wav": "normal per-turn path",
+    "batch-128.wav": "batch-128 path"
+  },
+  "note": "Same text, voice, style and seed. Only the rendering path differs."
+}
