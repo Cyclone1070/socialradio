@@ -16,6 +16,8 @@ import {
   truncateOcrText,
 } from './ocr';
 
+jest.setTimeout(30_000); // real tesseract can exceed Jest's 5 s default on CI
+
 const FIXTURES = join(__dirname, '__fixtures__', 'ocr');
 const TESSDATA = join(FIXTURES, 'tessdata');
 const HEADLINE =

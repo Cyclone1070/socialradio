@@ -41,6 +41,8 @@ import { minhashNearDuplicate } from './grouping/minhash';
 import { itemText, wordShingles } from './grouping/text';
 import { pairKey } from './grouping/pair-key';
 
+jest.setTimeout(30_000); // real OCR fixtures can exceed Jest's 5 s default on CI
+
 const NOW = new Date('2026-12-17T12:00:00.000Z');
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

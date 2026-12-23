@@ -11,6 +11,8 @@ import { GROUPING_CONSTANTS } from './constants';
 import { GROUPING_METHOD_VERSION } from './match.types';
 import { imageOcrTexts, matchOcrImageEvidence } from './ocr-evidence';
 
+jest.setTimeout(30_000); // real tesseract can exceed Jest's 5 s default on CI
+
 const SHA_A = 'a'.repeat(64);
 const SHA_B = 'b'.repeat(64);
 const FIXTURES = join(__dirname, '../../content/__fixtures__/ocr');

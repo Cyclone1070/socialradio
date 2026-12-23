@@ -12,6 +12,8 @@ import {
 } from './post-media-capture.service';
 import { computeLocalFeatures, parseLocalFeatures } from './local-features';
 
+jest.setTimeout(30_000); // real OCR fixtures can exceed Jest's 5 s default on CI
+
 function png(width = 10, height = 20): Buffer {
   const buffer = Buffer.alloc(24);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buffer, 0);
