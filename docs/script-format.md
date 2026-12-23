@@ -242,8 +242,8 @@ whether a story is a strong seed. The request is Jev's shape: one `state` (only
 the post/article title, its text and all comment bodies, with reply indentation and
 OP marks) and one `questions.good_seed` Noul question with `instructions` and
 `true` / `false` criteria. There is no prose response.
-`AiSdkGateDecisionClient` posts this to `/v1/systemone` and returns the probability
-from `answers.good_seed.noul`.
+`AiSdkGateDecisionClient` sends this through the configured Vercel AI Gateway
+decision route as a Boolean question and returns its probability.
 
 `parseGateDecision` turns that probability into the only gate outcome we need:
 `good` at or above 0.7, otherwise `bad`. There is no score, written reason or

@@ -2,39 +2,11 @@
   "$schema": "./config.schema.json",
   "models": {
     "providers": {
-      "opencode-go": {
-        "package": "@ai-sdk/openai-compatible",
-        "create": "createOpenAICompatible",
-        "options": {
-          "name": "opencode-go",
-          "baseURL": "https://opencode.ai/zen/go/v1"
-        },
-        "apiKeyEnvs": [
-          "OPENCODE_GO_API_KEY"
-        ]
-      },
       "vercel-ai-gateway": {
         "package": "ai",
         "create": "createGateway",
         "apiKeyEnvs": [
           "SOCIALRADIO_AI_GATEWAY_API_KEY"
-        ]
-      },
-      "deepseek": {
-        "package": "@ai-sdk/deepseek",
-        "create": "createDeepSeek",
-        "options": {
-          "baseURL": "https://api.deepseek.com"
-        },
-        "apiKeyEnvs": [
-          "DEEPSEEK_API_KEY"
-        ]
-      },
-      "typesafe": {
-        "package": "@ai-sdk/typesafe-ai",
-        "create": "createTypeSafeAi",
-        "apiKeyEnvs": [
-          "TYPESAFE_API_KEY"
         ]
       }
     },
@@ -43,16 +15,8 @@
         "kind": "language",
         "routes": [
           {
-            "provider": "opencode-go",
-            "model": "glm-5.3"
-          },
-          {
             "provider": "vercel-ai-gateway",
-            "model": "zai/glm-5.3"
-          },
-          {
-            "provider": "deepseek",
-            "model": "deepseek-chat"
+            "model": "deepseek/deepseek-v4.1-flash"
           }
         ]
       },
@@ -60,26 +24,14 @@
         "kind": "language",
         "routes": [
           {
-            "provider": "opencode-go",
-            "model": "glm-5.3"
-          },
-          {
             "provider": "vercel-ai-gateway",
-            "model": "zai/glm-5.3"
-          },
-          {
-            "provider": "deepseek",
-            "model": "deepseek-chat"
+            "model": "deepseek/deepseek-v4.1-flash"
           }
         ]
       },
       "story_gate": {
         "kind": "decision",
         "routes": [
-          {
-            "provider": "typesafe",
-            "model": "jev-1.16.0"
-          },
           {
             "provider": "vercel-ai-gateway",
             "model": "typesafe-ai/jev"

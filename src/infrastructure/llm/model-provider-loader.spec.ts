@@ -49,17 +49,14 @@ describe('ModelProviderLoader', () => {
         key === 'MODEL_CONFIG_PATH' ? resolve('config/config.json') : undefined,
     } as unknown as ConfigService);
     const loader = new ModelProviderLoader(realStore);
-    loader.env = {
-      OPENCODE_GO_API_KEY: 'test',
-      SOCIALRADIO_AI_GATEWAY_API_KEY: 'test',
-      DEEPSEEK_API_KEY: 'test',
-      TYPESAFE_API_KEY: 'test',
-    };
+    loader.env = { SOCIALRADIO_AI_GATEWAY_API_KEY: 'test' };
     const writers = await loader.candidatesFor('writer');
     const gates = await loader.candidatesFor('story_gate');
     expect(writers.length).toBeGreaterThan(0);
-    expect(writers[0].providerId).toBe('opencode-go');
+    expect(writers[0].providerId).toBe('vercel-ai-gateway');
+    expect(writers[0].modelId).toBe('deepseek/deepseek-v4.1-flash');
     expect(gates[0].kind).toBe('decision');
+    expect(gates[0].modelId).toBe('typesafe-ai/jev');
   });
   it('creates a candidate per key in route order and passes provider options plus the key', async () => {
     const loader = new ModelProviderLoader(store('language'));
