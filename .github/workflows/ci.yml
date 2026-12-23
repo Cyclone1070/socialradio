@@ -20,11 +20,12 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install Tesseract OCR for the real OCR fixtures
+      - name: Install CI test system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng ffmpeg
           tesseract --version
+          ffmpeg -version | head -1
 
       - name: Backend gate (format + lint + tsc + unit tests)
         run: |
