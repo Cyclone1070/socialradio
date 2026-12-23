@@ -17,7 +17,7 @@
         "package": "ai",
         "create": "createGateway",
         "apiKeyEnvs": [
-          "AI_GATEWAY_API_KEY"
+          "SOCIALRADIO_AI_GATEWAY_API_KEY"
         ]
       },
       "deepseek": {

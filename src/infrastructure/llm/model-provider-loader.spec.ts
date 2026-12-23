@@ -51,7 +51,7 @@ describe('ModelProviderLoader', () => {
     const loader = new ModelProviderLoader(realStore);
     loader.env = {
       OPENCODE_GO_API_KEY: 'test',
-      AI_GATEWAY_API_KEY: 'test',
+      SOCIALRADIO_AI_GATEWAY_API_KEY: 'test',
       DEEPSEEK_API_KEY: 'test',
       TYPESAFE_API_KEY: 'test',
     };
