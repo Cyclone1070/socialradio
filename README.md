@@ -118,7 +118,7 @@ Two tiers, and they never run together.
 ```sh
 npm run gate                                 # format + lint + tsc + unit tests
 sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mocks
-sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
+sh deployment/tests/run-contract-tests.sh    # Tier 2: live LLM, Reddit and voice probes
 ```
 
 `npm run gate` is green today: **129 suites / 1,240 tests** plus **CLI 7 suites / 43 tests**.
@@ -155,10 +155,12 @@ recompute for missing, partial or other-version rows; the Tier 1 assertion check
 evidence in PostgreSQL under the current version. See [docs/README.md](docs/README.md) for the
 exact verification status and known gaps.
 
-**Tier 2 runs only the reddit and voice probes.** The legacy script-generation probes
-(`deployment/tests/contracts/llm-contract.ts` and
-`deployment/tests/tools/record-llm-fixtures.ts`) were removed with their APIs. Tier 2 probes
-skip loudly for whatever they cannot reach.
+**Tier 2 runs live LLM, Reddit and voice contracts.** `llm-contract.ts` drives the
+app-owned config loader, structured script model and gate decision client against the
+configured model routes; `reddit-contract.ts` and `voice-contract.ts` cover their live
+services. The runner exits 1 on a failed probe and 2 when any probe reports SKIP — an
+unavailable check is not a pass. These probes do not certify model response quality, real
+TTS listening or production deployment readiness.
 
 ## Docs
 

@@ -3,7 +3,8 @@ set -e
 
 . /scripts/lib/common.sh
 
-TOKEN=$(get_admin_token)
+get_admin_token
+TOKEN=$ADMIN_TOKEN
 RSS_URL="${RSS_FEED_URL:-http://rss-mock:4013/feeds/news.xml}?ns=06"
 SUB_NAME="e2e_pipeline_sub"
 

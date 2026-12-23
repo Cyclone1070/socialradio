@@ -38,6 +38,8 @@ services:
   mocks:
     image: node:24-alpine
     command: ["node", "/mocks/model-server.mts"]
+    environment:
+      MOCK_MODEL_API_KEY: mock-key
     volumes:
       - ../mocks:/mocks:ro
     networks:
@@ -87,7 +89,13 @@ services:
     networks:
       default: {}
       mock_public: {}
-    depends_on:
+    depends_on: !override
+      db:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
+      seaweedfs:
+        condition: service_healthy
       mocks:
         condition: service_started
       rss-mock:

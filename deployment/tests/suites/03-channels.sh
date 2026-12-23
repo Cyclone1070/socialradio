@@ -3,8 +3,10 @@ set -e
 
 . /scripts/lib/common.sh
 
-TOKEN=$(get_admin_token)
-USER_TOKEN=$(get_user_token)
+get_admin_token
+TOKEN=$ADMIN_TOKEN
+get_user_token
+USER_TOKEN=$USER_TOKEN
 RSS_URL="${RSS_FEED_URL:-http://rss-mock:4013/feeds/news.xml}?ns=03"
 
 echo ""
@@ -206,39 +208,25 @@ assert_status GET "$BASE_URL/channels/active" 200 -H "x-internal-token: $SECRET"
 assert_jq 'type == "array"' 'active channels returns array'
 
 echo "42. DB invariants: channel/slot checks and legacy schema removal"
-if psql_run -c "INSERT INTO channel (name) VALUES ('   ');" 2>/dev/null; then
-  fail "DB allowed channel with whitespace name"
-fi
+expect_sql_error 23514 -c "INSERT INTO channel (name) VALUES ('   ');"
 echo "  ✓ channel whitespace name rejected"
 
-if psql_run -c "INSERT INTO channel (name, visibility) VALUES ('Invalid Visibility', 'bogus');" 2>/dev/null; then
-  fail "DB allowed invalid channel visibility"
-fi
+expect_sql_error 23514 -c "INSERT INTO channel (name, visibility) VALUES ('Invalid Visibility', 'bogus');"
 echo "  ✓ channel visibility constraint rejected invalid value"
 
-if psql_run -c "INSERT INTO channel (name, visibility, next_slot_position) VALUES ('Bad Cursor', 'public', 0);" 2>/dev/null; then
-  fail "DB allowed next_slot_position = 0"
-fi
+expect_sql_error 23514 -c "INSERT INTO channel (name, visibility, next_slot_position) VALUES ('Bad Cursor', 'public', 0);"
 echo "  ✓ channel cursor check rejected 0"
 
-if psql_run -c "INSERT INTO slot (channel_id, kind, position, duration_seconds) VALUES ('$CHAN_ID', 'bogus', 1, 60);" 2>/dev/null; then
-  fail "DB allowed invalid slot kind"
-fi
-if psql_run -c "INSERT INTO slot (channel_id, kind, position, duration_seconds, story_count) VALUES ('$CHAN_ID', 'call_in', 2, 60, 2);" 2>/dev/null; then
-  fail "DB allowed call_in with story_count = 2"
-fi
+expect_sql_error 23514 -c "INSERT INTO slot (channel_id, kind, position, duration_seconds) VALUES ('$CHAN_ID', 'bogus', 1, 60);"
+expect_sql_error 23514 -c "INSERT INTO slot (channel_id, kind, position, duration_seconds, story_count) VALUES ('$CHAN_ID', 'call_in', 2, 60, 2);"
 echo "  ✓ slot constraints reject invalid kind and call-in settings"
 
-if psql_run -c "INSERT INTO subreddit (name) VALUES ('   ');" 2>/dev/null; then
-  fail "DB allowed subreddit with whitespace name"
-fi
+expect_sql_error 23514 -c "INSERT INTO subreddit (name) VALUES ('   ');"
 echo "  ✓ subreddit whitespace name rejected"
 
 DUP_PATH="music/e2e-dup-test-track.mp3"
 psql_run -c "INSERT INTO music_track (title, artist, file_path, duration_seconds) VALUES ('Dup1', 'Artist1', '$DUP_PATH', 60) ON CONFLICT DO NOTHING;" >/dev/null
-if psql_run -c "INSERT INTO music_track (title, artist, file_path, duration_seconds) VALUES ('Dup2', 'Artist2', '$DUP_PATH', 120);" 2>/dev/null; then
-  fail "DB allowed duplicate music_track.file_path"
-fi
+expect_sql_error 23505 -c "INSERT INTO music_track (title, artist, file_path, duration_seconds) VALUES ('Dup2', 'Artist2', '$DUP_PATH', 120);"
 psql_run -c "DELETE FROM music_track WHERE file_path = '$DUP_PATH';" >/dev/null
 echo "  ✓ DB unique constraint rejected duplicate music_track.file_path"
 

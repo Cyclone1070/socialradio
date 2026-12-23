@@ -3,8 +3,10 @@ set -e
 
 . /scripts/lib/common.sh
 
-TOKEN=$(get_admin_token)
-REG_TOKEN=$(get_user_token)
+get_admin_token
+TOKEN=$ADMIN_TOKEN
+get_user_token
+REG_TOKEN=$USER_TOKEN
 
 # A dedicated channel with no line-up: the worker only sweeps channels that have
 # one, so the story_retry_at scheduled by prepare stays observable here.

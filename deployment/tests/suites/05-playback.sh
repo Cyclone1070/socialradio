@@ -3,8 +3,10 @@ set -e
 
 . /scripts/lib/common.sh
 
-TOKEN=$(get_admin_token)
-USER_TOKEN=$(get_user_token)
+get_admin_token
+TOKEN=$ADMIN_TOKEN
+get_user_token
+USER_TOKEN=$USER_TOKEN
 ensure_base_fixtures
 
 echo ""
@@ -74,9 +76,12 @@ echo "  ✓ FIFO playOrder advanced in DB: #$FIRST_ORDER -> #$SECOND_ORDER"
 
 echo "37c. Issue 1: Missing audio segment in window must not desync MEDIA-SEQUENCE"
 psql_run -c "UPDATE segment SET audio_url = '' WHERE id = '$SECOND_SEGMENT_ID';" >/dev/null
+NEXT_ORDER=$(psql_run -t -A -c "SELECT COALESCE(MAX(\"play_order\"), $SECOND_ORDER) + 1 FROM segment WHERE \"channel_id\" = '$PLAY_CHAN_ID';")
+psql_run -c "INSERT INTO segment (id, channel_id, play_order, type, duration_seconds, audio_url, title, artist) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', $NEXT_ORDER, 'music', 30, 'music/neon-waves.mp3', 'Missing Audio Recovery', 'Tier 1');" >/dev/null
 assert_status GET "$BASE_URL/channels/$PLAY_CHAN_ID/live.m3u8" 200
 DROPPED_SEQ=$(echo "$BODY" | grep '#EXT-X-MEDIA-SEQUENCE:' | sed 's/#EXT-X-MEDIA-SEQUENCE://')
 FIRST_CHUNK_ORDER=$(psql_run -t -A -c "SELECT \"play_order\" FROM segment WHERE \"channel_id\" = '$PLAY_CHAN_ID' AND \"audio_url\" != '' AND \"play_order\" >= '$SECOND_ORDER' ORDER BY \"play_order\" ASC LIMIT 1;")
+[ -n "$FIRST_CHUNK_ORDER" ] || fail "no playable chunk at or after play_order $SECOND_ORDER; cannot verify the missing-audio sequence rule"
 if [ "$DROPPED_SEQ" -ne "$FIRST_CHUNK_ORDER" ]; then
   fail "MEDIA-SEQUENCE ($DROPPED_SEQ) does not match first playable chunk play_order ($FIRST_CHUNK_ORDER)"
 fi
@@ -104,51 +109,31 @@ echo "  ✓ Idle freeze safely clamped advancement (sequence: #$FROZEN_SEQ <= 35
 
 echo "37f. Issue 4: DB constraints reject negative duration and null audio_url"
 ACTIVE_SEG_ID=$(psql_run -t -A -c "SELECT id FROM segment WHERE \"channel_id\" = '$PLAY_CHAN_ID' AND \"play_order\" >= '$FROZEN_SEQ' ORDER BY \"play_order\" ASC LIMIT 1;")
-if psql_run -c "UPDATE segment SET duration_seconds = -1 WHERE id = '$ACTIVE_SEG_ID';" 2>/dev/null; then
-  fail "DB allowed setting negative duration_seconds on segment"
-fi
+expect_sql_error 23514 -c "UPDATE segment SET duration_seconds = -1 WHERE id = '$ACTIVE_SEG_ID';"
 echo "  ✓ DB check constraint rejected negative duration_seconds"
 
-if psql_run -c "UPDATE segment SET duration_seconds = 99999 WHERE id = '$ACTIVE_SEG_ID';" 2>/dev/null; then
-  fail "DB allowed setting excessive duration_seconds (> 7200s) on segment"
-fi
+expect_sql_error 23514 -c "UPDATE segment SET duration_seconds = 99999 WHERE id = '$ACTIVE_SEG_ID';"
 echo "  ✓ DB check constraint rejected excessive duration_seconds (> 7200s)"
 
-if psql_run -c "UPDATE segment SET audio_url = NULL WHERE id = '$ACTIVE_SEG_ID';" 2>/dev/null; then
-  fail "DB allowed setting NULL audio_url on segment"
-fi
+expect_sql_error 23502 -c "UPDATE segment SET audio_url = NULL WHERE id = '$ACTIVE_SEG_ID';"
 echo "  ✓ DB NOT NULL constraint rejected NULL audio_url"
 
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 0, 'jingle', 10, 'jingles/id.mp3');" 2>/dev/null; then
-  fail "DB allowed inserting play_order = 0 on segment"
-fi
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', -5, 'jingle', 10, 'jingles/id.mp3');" 2>/dev/null; then
-  fail "DB allowed inserting negative play_order on segment"
-fi
+expect_sql_error 23514 -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 0, 'jingle', 10, 'jingles/id.mp3');"
+expect_sql_error 23514 -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', -5, 'jingle', 10, 'jingles/id.mp3');"
 echo "  ✓ DB check constraint rejected non-positive play_order (<= 0)"
 
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, status) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9999, 'jingle', 10, 'jingles/id.mp3', 'bogus');" 2>/dev/null; then
-  fail "DB allowed invalid segment status 'bogus'"
-fi
+expect_sql_error 23514 -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, status) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9999, 'jingle', 10, 'jingles/id.mp3', 'bogus');"
 echo "  ✓ DB check constraint rejected invalid segment status"
 
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, title, artist) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9998, 'music', 120, 'music/track.mp3', NULL, 'Artist');" 2>/dev/null; then
-  fail "DB allowed music segment with NULL title"
-fi
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, title, artist) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9997, 'music', 120, 'music/track.mp3', 'Title', NULL);" 2>/dev/null; then
-  fail "DB allowed music segment with NULL artist"
-fi
+expect_sql_error 23514 -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, title, artist) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9998, 'music', 120, 'music/track.mp3', NULL, 'Artist');"
+expect_sql_error 23514 -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, title, artist) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9997, 'music', 120, 'music/track.mp3', 'Title', NULL);"
 echo "  ✓ DB check constraint rejected music segment with missing title/artist"
 
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, slot_kind) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9996, 'talk', 60, 'talk/track.mp3', 'bogus');" 2>/dev/null; then
-  fail "DB allowed talk segment with invalid slot_kind"
-fi
+expect_sql_error 23514 -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url, slot_kind) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9996, 'talk', 60, 'talk/track.mp3', 'bogus');"
 echo "  ✓ DB check constraint rejected invalid segment slot_kind"
 
 # The advert is gone, not merely unused: its type and column are both gone.
-if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9995, 'ad', 30, 'ads/acme.mp3');" 2>/dev/null; then
-  fail "DB still accepts an advert segment"
-fi
+expect_sql_error 23514 -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9995, 'ad', 30, 'ads/acme.mp3');"
 ADVERTISER_COLUMN=$(psql_run -t -A -c "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'segment' AND column_name = 'advertiser';")
 [ "$ADVERTISER_COLUMN" = "0" ] || fail "segment.advertiser still exists"
 if psql_run -c "INSERT INTO segment (id, \"channel_id\", play_order, type, duration_seconds, audio_url) VALUES (gen_random_uuid(), '$PLAY_CHAN_ID', 9994, 'break_liner', 5, 'break_liners/seed-back-01.mp3');" 2>/dev/null; then
@@ -193,18 +178,14 @@ fi
 echo "  ✓ the drained station was filled once for all five requests ($BURST_MUSIC songs)"
 
 echo "37h. Issue 6: Channel FK integrity (current_segment_id, owner_id) & self-healing playhead"
-if psql_run -c "UPDATE channel SET current_segment_id = '00000000-0000-0000-0000-000000000000' WHERE id = '$PLAY_CHAN_ID';" 2>/dev/null; then
-  fail "DB allowed setting nonexistent current_segment_id on channel"
-fi
+expect_sql_error 23503 -c "UPDATE channel SET current_segment_id = '00000000-0000-0000-0000-000000000000' WHERE id = '$PLAY_CHAN_ID';"
 echo "  ✓ DB FK rejected nonexistent current_segment_id"
 
-if psql_run -c "UPDATE channel SET owner_id = '00000000-0000-0000-0000-000000000000' WHERE id = '$PLAY_CHAN_ID';" 2>/dev/null; then
-  fail "DB allowed setting nonexistent owner_id on channel"
-fi
+expect_sql_error 23503 -c "UPDATE channel SET owner_id = '00000000-0000-0000-0000-000000000000' WHERE id = '$PLAY_CHAN_ID';"
 echo "  ✓ DB FK rejected nonexistent owner_id"
 
 CHAN_CURR_SEG=$(psql_run -t -A -c "SELECT current_segment_id FROM channel WHERE id = '$PLAY_CHAN_ID';")
-if [ -n "$CHAN_CURR_SEG" ] && [ "$CHAN_CURR_SEG" != "" ]; then
+[ -n "$CHAN_CURR_SEG" ] || fail "precondition: channel has no current_segment_id before self-heal test"
   psql_run -c "DELETE FROM segment WHERE id = '$CHAN_CURR_SEG';" >/dev/null
   CHAN_SEG_AFTER_DEL=$(psql_run -t -A -c "SELECT current_segment_id FROM channel WHERE id = '$PLAY_CHAN_ID';")
   [ -z "$CHAN_SEG_AFTER_DEL" ] || fail "ON DELETE SET NULL failed: current_segment_id still set to $CHAN_SEG_AFTER_DEL"
@@ -214,7 +195,6 @@ if [ -n "$CHAN_CURR_SEG" ] && [ "$CHAN_CURR_SEG" != "" ]; then
   CHAN_SEG_HEALED=$(psql_run -t -A -c "SELECT current_segment_id FROM channel WHERE id = '$PLAY_CHAN_ID';")
   [ -n "$CHAN_SEG_HEALED" ] && [ "$CHAN_SEG_HEALED" != "" ] || fail "Playback service failed to self-heal current_segment_id"
   echo "  ✓ Playback service self-healed current_segment_id ($CHAN_SEG_HEALED)"
-fi
 
 echo "38. Access Control on Private Channels (Rule A-3)"
 assert_status POST "$BASE_URL/channels" 201 \

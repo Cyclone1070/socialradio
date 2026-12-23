@@ -68,7 +68,7 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
 | [operations/scaling.md](operations/scaling.md) | `src/infrastructure/lease/claim-lease.ts`, `src/channel/pipeline-worker.service.ts`, `src/channel/queue.service.ts`, `src/channel/slot-filler.service.ts`, `src/story/story-cleanup.service.ts`, `src/story/story.constants.ts`, `src/content/rss-collector.service.ts`, `src/content/link-snapshot.service.ts` |
 | [operations/roadmap.md](operations/roadmap.md) | Controllers, `src/main.ts`, `voice-service`, `.env.example`, `deployment/`, CI |
 
-**Known validation gaps (2026-12-22):**
+**Known validation gaps (2026-12-23):**
 
 - `npm run gate` is green (129 suites / 1,240 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
@@ -78,10 +78,12 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
   migration, grouping cache `v4`, runner `tesseract-ocr` + `tesseract-ocr-data-eng` and the
   embedded OpenCV.js WASM dependency. Local-feature behaviour itself is covered by the unit gate
   with real rotated/cropped raster fixtures rather than a dedicated Tier 1 assertion.
-- The Tier 2 script-generation probes were removed with their APIs:
-  `deployment/tests/contracts/llm-contract.ts` and
-  `deployment/tests/tools/record-llm-fixtures.ts` no longer exist. `run-contract-tests.sh` runs
-  only `reddit-contract.ts` and `voice-contract.ts`.
+- Tier 2 now runs `deployment/tests/contracts/llm-contract.ts` against the configured live
+  model routes (writer/reviewer structured responses and the Jev decision), plus
+  `reddit-contract.ts` and `voice-contract.ts`. `run-contract-tests.sh` exits 1 on a failed
+  probe and 2 when a probe reports SKIP: an unavailable service is not a pass. These probes
+  cannot establish model answer quality, TTS listening quality or production deployment
+  readiness.
 - The locked Libra-TTS + OpenVoice V2 renderer is wired into `voice-service` through
   `VOICE_RENDERER=libra-openvoice-v2` and the authenticated Modal worker. The voice-service
   gate is green (11 suites / 94 tests) and Python renderer tests pass (33, in CI); live four-turn smokes at batch64 succeeded and
@@ -165,7 +167,7 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
 ```sh
 npm run gate                                  # format + lint + tsc + unit tests + CLI
 COMPOSE_BIN='podman compose' sh deployment/tests/run-docker-test.sh all  # Tier 1 (Docker: omit COMPOSE_BIN)
-sh deployment/tests/run-contract-tests.sh     # Tier 2: reddit and voice probes only
+sh deployment/tests/run-contract-tests.sh     # Tier 2: live LLM, Reddit and voice probes (strict: SKIP exits 2)
 ```
 
 For docs-only changes, at minimum verify every referenced path still exists and every code symbol

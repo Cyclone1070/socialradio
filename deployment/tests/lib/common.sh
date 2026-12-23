@@ -193,6 +193,27 @@ psql_run() {
     -v ON_ERROR_STOP=1 "$@"
 }
 
+
+# Assert a SQL statement is rejected for the expected SQLSTATE, not merely for
+# any error (a typo or missing column must not look like a constraint rejection).
+#   expect_sql_error 23514 -c "INSERT ..."
+expect_sql_error() {
+  EXPECTED_STATE="$1"
+  shift
+  ERROR_LOG=$(mktemp)
+  if psql_run -v VERBOSITY=verbose "$@" >/dev/null 2>"$ERROR_LOG"; then
+    rm -f "$ERROR_LOG"
+    fail "SQL unexpectedly succeeded; expected SQLSTATE $EXPECTED_STATE"
+  fi
+  FOUND_STATE=$(sed -n 's/^ERROR:  *\([0-9A-Z][0-9A-Z]*\):.*/\1/p' "$ERROR_LOG" | head -1)
+  if [ "$FOUND_STATE" != "$EXPECTED_STATE" ]; then
+    echo "  SQL error was: $(head -3 "$ERROR_LOG")" >&2
+    rm -f "$ERROR_LOG"
+    fail "SQL was rejected with SQLSTATE ${FOUND_STATE:-unknown}, expected $EXPECTED_STATE"
+  fi
+  rm -f "$ERROR_LOG"
+}
+
 # ── Base Fixtures & Token Caching ──────────────────────────────────────
 
 ensure_base_fixtures() {
@@ -211,6 +232,7 @@ ensure_base_fixtures() {
   fi
 }
 
+# Sets ADMIN_TOKEN. Assigns in the caller shell so the instance-rotation counter persists.
 get_admin_token() {
   if [ -z "$ADMIN_TOKEN" ]; then
     req POST "$BASE_URL/auth/login" \
@@ -219,9 +241,9 @@ get_admin_token() {
     ADMIN_TOKEN=$(echo "$BODY" | jq -r '.accessToken')
     [ -n "$ADMIN_TOKEN" ] && [ "$ADMIN_TOKEN" != "null" ] || fail "failed to acquire admin token"
   fi
-  echo "$ADMIN_TOKEN"
 }
 
+# Sets USER_TOKEN. Assigns in the caller shell so the instance-rotation counter persists.
 get_user_token() {
   ensure_base_fixtures
   if [ -z "$USER_TOKEN" ]; then
@@ -231,5 +253,4 @@ get_user_token() {
     USER_TOKEN=$(echo "$BODY" | jq -r '.accessToken')
     [ -n "$USER_TOKEN" ] && [ "$USER_TOKEN" != "null" ] || fail "failed to acquire user token"
   fi
-  echo "$USER_TOKEN"
 }

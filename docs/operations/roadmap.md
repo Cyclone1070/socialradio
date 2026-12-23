@@ -171,10 +171,10 @@ PostgreSQL. Stored model image input is also implemented: writer and reviewer ro
 image content when their explicit role vision model is configured, and the
 Tier 1 seeds a stored PNG and checks writer and reviewer receive image parts; the gate is text-only.
 
-The legacy Tier 2 script-generation probes
-(`deployment/tests/contracts/llm-contract.ts` and
-`deployment/tests/tools/record-llm-fixtures.ts`) were removed with their APIs;
-`run-contract-tests.sh` runs only the reddit and voice probes.
+Tier 2 has a live LLM contract probe (`deployment/tests/contracts/llm-contract.ts`) driving
+the config-driven router and gate client; the reddit and voice probes remain.
+`run-contract-tests.sh` exits 1 on failure and 2 when any probe reports SKIP, so an
+unavailable service is not a pass.
 
 - **Still not accepted by Tier 1:** provider fidelity and real TTS quality.
   Exact, perceptual-hash, OCR-text and local-feature image matching are
@@ -265,7 +265,7 @@ Scraping is anonymous, through browserless, from whatever IP the host has. There
 no Reddit credentials anywhere.
 
 - **Blocks:** reliability. Datacenter IPs are widely blocked/rate-limited; the Tier 2
-  probe passes from a developer machine and SKIPs when Reddit is unreachable.
+  probe reports the run incomplete (exit 2) when Reddit is unreachable.
 - **Done means:** a deliberate choice between a Reddit API application and proxies
   per fetcher pair, plus the pacer's one-fetcher-per-egress-IP rule in deployment.
 

@@ -1,8 +1,8 @@
 /**
  * Tier 2 probe: does reality match what this backend requires of the fetcher?
  *
- * Unlike the LLM probe there is no third-party API to call directly — the thing
- * that touches reddit is our own fetcher. So this drives the REAL fetcher and
+ * The thing that touches Reddit is our own fetcher, so this drives the REAL
+ * fetcher and
  * validates its answers with the backend's own schema, which is the one belief
  * nothing else checks: our types could be perfectly consistent with each other
  * and still describe reddit wrongly.

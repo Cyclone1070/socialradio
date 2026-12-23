@@ -202,7 +202,7 @@ const activeGateMode = (): 'good' | 'bad' | 'invalid' | 'error' => {
   return gateMode;
 };
 
-const parseSlot = (user: string, system: string): SlotInfo => {
+const parseSlot = (user: string, system: string): SlotInfo | null => {
   const kindMatch = /^Kind: (call_in|news_roundup)\s*$/m.exec(user);
   const kind: SlotInfo['kind'] = kindMatch
     ? (kindMatch[1] as SlotInfo['kind'])
@@ -219,15 +219,19 @@ const parseSlot = (user: string, system: string): SlotInfo => {
     ),
   );
   const budgetMatch =
-    /^Target spoken words: (\d+) \(acceptable range (\d+)-(\d+)\)\s*$/m.exec(
+    /^Target (\d+) spoken words for ([0-9.]+) seconds \(allowed (\d+)-(\d+); scale by duration\)\./m.exec(
       user,
     );
+  const isOutline = user.includes('=== CALL-IN OUTLINE TASK ===');
+  if (!budgetMatch && !isOutline) {
+    return null;
+  }
   const targetWords = budgetMatch ? Number(budgetMatch[1]) : computedTarget;
   const minWords = budgetMatch
-    ? Number(budgetMatch[2])
+    ? Number(budgetMatch[3])
     : Math.max(1, Math.floor(targetWords * 0.5));
   const maxWords = budgetMatch
-    ? Number(budgetMatch[3])
+    ? Number(budgetMatch[4])
     : Math.max(minWords, Math.ceil(targetWords * 1.5));
 
   const continuityMatch =
@@ -439,6 +443,7 @@ const writerContent = (
   user: string,
 ): { status: number; content?: string } => {
   const slot = parseSlot(user, system);
+  if (!slot) return { status: 500 };
   const isOutline = user.includes('=== CALL-IN OUTLINE TASK ===');
   const isDialogue = user.includes('=== SCRIPT WRITING TASK ===');
   let mode: 'normal' | 'contradict' | 'invalid' | 'error' =
@@ -757,6 +762,9 @@ createServer((req, res) => {
 
   if (req.method === 'POST' && path === '/v1/systemone') {
     return readBody(req).then((raw: any) => {
+      if (req.headers.authorization !== `Bearer ${process.env.MOCK_MODEL_API_KEY ?? ''}`) {
+        return json(res, 401, { error: { message: 'missing or wrong mock model API key' } });
+      }
       gateCalls += 1;
       if (raw.assets !== undefined || JSON.stringify(raw).includes('data_base64')) {
         gateImages += 1;
@@ -808,6 +816,9 @@ createServer((req, res) => {
   }
 
   return readBody(req).then(async (raw) => {
+    if (req.headers.authorization !== `Bearer ${process.env.MOCK_MODEL_API_KEY ?? ''}`) {
+      return json(res, 401, { error: { message: 'missing or wrong mock model API key' } });
+    }
     const messages = normalizeMessages(raw.messages);
     const model = typeof raw.model === 'string' ? raw.model : DEFAULT_MODEL;
     const stream = raw.stream === true;
@@ -822,6 +833,9 @@ createServer((req, res) => {
     }
 
     if (kind === 'writer') {
+      if (model !== 'mock-writer-model') {
+        return json(res, 400, { error: { message: `unexpected writer model: ${model}` } });
+      }
       writerCalls += 1;
       writerImages += images;
       if (images > 0) writerImageCalls += 1;
@@ -838,6 +852,9 @@ createServer((req, res) => {
     }
 
     if (kind === 'reviewer') {
+      if (model !== 'mock-reviewer-model') {
+        return json(res, 400, { error: { message: `unexpected reviewer model: ${model}` } });
+      }
       reviewerCalls += 1;
       reviewerImages += images;
       if (images > 0) reviewerImageCalls += 1;

@@ -3,7 +3,8 @@ set -e
 
 . /scripts/lib/common.sh
 
-TOKEN=$(get_admin_token)
+get_admin_token
+TOKEN=$ADMIN_TOKEN
 ensure_base_fixtures
 
 echo ""
@@ -61,7 +62,7 @@ fi
 if ! echo "$MANIFEST_BODY" | grep -qE '#EXT-X-MEDIA-SEQUENCE:[0-9]+'; then
   fail "Manifest missing valid #EXT-X-MEDIA-SEQUENCE"
 fi
-INF_COUNT=$(echo "$MANIFEST_BODY" | grep -c '#EXTINF:' || echo "0")
+INF_COUNT=$(echo "$MANIFEST_BODY" | grep -c '#EXTINF:' || true)
 # The station serves what has actually been produced: a cold start gets its
 # filler first, and the window grows as the run appends whole blocks.
 # What must never happen is an empty or two-chunk window with a stale playhead.
@@ -176,12 +177,8 @@ PREV_SEQ=$(psql_run -t -A -c "SELECT COALESCE(\"current_play_order\", 1) FROM ch
 [ -n "$PREV_SEQ" ] || PREV_SEQ=1
 
 # Verify DB constraints actively reject corrupted state
-if psql_run -c "INSERT INTO segment (\"id\", \"channel_id\", \"play_order\", \"type\", \"duration_seconds\", \"audio_url\", \"created_at\") VALUES ('00000000-0000-0000-0000-000000000001', '$BC_CHAN_ID', -1, 'jingle', 10, 'jingles/station-id.mp3', now() - interval '1 hour');" 2>/dev/null; then
-  fail "DB allowed inserting negative play_order on segment"
-fi
-if psql_run -c "UPDATE channel SET \"current_segment_id\" = '00000000-0000-0000-0000-000000000099' WHERE \"id\" = '$BC_CHAN_ID';" 2>/dev/null; then
-  fail "DB allowed setting nonexistent current_segment_id on channel"
-fi
+expect_sql_error 23514 -c "INSERT INTO segment (\"id\", \"channel_id\", \"play_order\", \"type\", \"duration_seconds\", \"audio_url\", \"created_at\") VALUES ('00000000-0000-0000-0000-000000000001', '$BC_CHAN_ID', -1, 'jingle', 10, 'jingles/station-id.mp3', now() - interval '1 hour');"
+expect_sql_error 23503 -c "UPDATE channel SET \"current_segment_id\" = '00000000-0000-0000-0000-000000000099' WHERE \"id\" = '$BC_CHAN_ID';"
 
 # Simulate orphaned playhead: set current_segment_id to NULL
 psql_run -c "UPDATE channel SET \"current_segment_id\" = NULL WHERE \"id\" = '$BC_CHAN_ID';" >/dev/null
@@ -229,8 +226,8 @@ req GET "$BASE_URL/channels/$BC_CHAN_ID/live.m3u8"
 if [ "$STATUS" != "200" ]; then
   fail "the station did not recover once the library came back (HTTP $STATUS)"
 fi
-RECOVERED_CHUNKS=$(echo "$BODY" | grep -c '#EXTINF:' || echo "0")
-if [ "$RECOVERED_CHUNKS" -lt 2 ] && [ "$RECOVERED_CHUNKS" -lt 1 ]; then
+RECOVERED_CHUNKS=$(echo "$BODY" | grep -c '#EXTINF:' || true)
+if [ "$RECOVERED_CHUNKS" -lt 2 ]; then
   fail "the station served no chunks after the library was restored"
 fi
 echo "  ✓ library restored: the station covers itself again ($RECOVERED_CHUNKS chunk(s))"
@@ -250,7 +247,7 @@ fi
 if echo "$BODY" | grep -q 'deleted-by-someone'; then
   fail "the station aired a break liner whose audio is not in the bucket: $BODY"
 fi
-SERVED_CHUNKS=$(echo "$BODY" | grep -c '#EXTINF:' || echo "0")
+SERVED_CHUNKS=$(echo "$BODY" | grep -c '#EXTINF:' || true)
 if [ "$SERVED_CHUNKS" -lt 1 ]; then
   fail "the station served nothing at all once the only break liner lost its audio"
 fi

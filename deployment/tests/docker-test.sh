@@ -51,8 +51,9 @@ run_suite() {
   # A suite whose assertions pass but which never reached the second instance fails
   # anyway: it is evidence about one process, not about the stack.
   if [ "$SUITE_PASSED" = "1" ] &&
-    [ "$INSTANCE_ONE_URL" != "$INSTANCE_TWO_URL" ] && [ "$ON_TWO" = "0" ]; then
-    echo "  ⛔ $SUITE_NAME never reached the second instance ($ON_ONE call(s) on app, 0 on app2)"
+    [ "$INSTANCE_ONE_URL" != "$INSTANCE_TWO_URL" ] &&
+    { [ "$ON_TWO" = "0" ] || [ "$ON_ONE" = "0" ]; }; then
+    echo "  ⛔ $SUITE_NAME did not exercise both instances ($ON_ONE on app, $ON_TWO on app2)"
     RESULTS="$RESULTS
   FAIL $SUITE_NAME (single instance)"
     FAILED_SUITES="$FAILED_SUITES $SUITE_NAME(single-instance)"
