@@ -1,71 +1,112 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { LlmProviderRegistry } from './llm-provider';
-import { LlmService, StructuredGenerationError } from './llm.service';
+import {
+  generateText,
+  NoObjectGeneratedError,
+  Output,
+  type LanguageModelUsage,
+} from 'ai';
+import { ModelProviderLoader } from './model-provider-loader';
+import { runModelFallback, type ModelCandidate } from './model-fallback';
 import {
   ScriptModel,
   ScriptModelFormatError,
   type ScriptModelReply,
   type ScriptModelRequest,
   type ScriptModelRole,
+  type ScriptModelUsage,
 } from './script-model';
 
+function usageOf(usage: LanguageModelUsage | undefined): ScriptModelUsage {
+  const inputTokens = usage?.inputTokens ?? 0;
+  const outputTokens = usage?.outputTokens ?? 0;
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens: usage?.totalTokens ?? inputTokens + outputTokens,
+  };
+}
+
 /**
- * Vercel AI SDK implementation of the script model boundary. Writer and
- * reviewer keep independent provider settings (WRITER_LLM_*, REVIEWER_LLM_*,
- * each falling back to LLM_*).
+ * The structured model boundary. A role's routes come from config/config.json;
+ * any provider failure moves to the next candidate. A schema-invalid answer is
+ * terminal for this call and goes back to the orchestrator's repair loop.
  */
 @Injectable()
 export class AiSdkScriptModel extends ScriptModel {
-  private readonly services: Record<ScriptModelRole, LlmService>;
-
-  constructor(
-    configService: ConfigService,
-    providerRegistry: LlmProviderRegistry,
-  ) {
+  constructor(private readonly candidates: ModelProviderLoader) {
     super();
-    this.services = {
-      writer: new LlmService(
-        configService,
-        providerRegistry,
-        'WRITER_LLM',
-        'LLM',
-      ),
-      reviewer: new LlmService(
-        configService,
-        providerRegistry,
-        'REVIEWER_LLM',
-        'LLM',
-      ),
-    };
   }
 
   supportsImages(role: ScriptModelRole): boolean {
-    return this.services[role].hasVisionModel();
+    return this.candidates.supportsImages(role);
   }
 
   async generateStructured<T>(
     request: ScriptModelRequest<T>,
   ): Promise<ScriptModelReply<T>> {
-    try {
-      const result = await this.services[
-        request.role
-      ].generateStructuredWithUsage(
-        request.systemPrompt,
-        request.prompt,
-        request.schema,
-        request.images ?? [],
+    const candidates = await this.candidates.candidatesFor(request.role);
+    const usable =
+      request.images && request.images.length > 0
+        ? candidates.filter((candidate) => candidate.vision)
+        : candidates;
+    if (request.images && request.images.length > 0 && usable.length === 0) {
+      throw new Error(
+        `No vision-capable model route is configured for ${request.role}`,
       );
-      return { value: result.value, usage: result.usage };
+    }
+
+    return runModelFallback(
+      usable,
+      (candidate) => this.generateWithCandidate(candidate, request),
+      (error) => error instanceof ScriptModelFormatError,
+    );
+  }
+
+  private async generateWithCandidate<T>(
+    candidate: ModelCandidate,
+    request: ScriptModelRequest<T>,
+  ): Promise<ScriptModelReply<T>> {
+    const images = request.images ?? [];
+    const content =
+      images.length > 0
+        ? {
+            messages: [
+              {
+                role: 'user' as const,
+                content: [
+                  { type: 'text' as const, text: request.prompt },
+                  ...images.map((image) => ({
+                    type: 'image' as const,
+                    image: Buffer.from(image.dataBase64, 'base64'),
+                    mediaType: image.mediaType,
+                  })),
+                ],
+              },
+            ],
+          }
+        : { prompt: request.prompt };
+
+    let result;
+    try {
+      result = await generateText({
+        model: candidate.model as Parameters<typeof generateText>[0]['model'],
+        system: request.systemPrompt,
+        ...content,
+        output: Output.object({ schema: request.schema }),
+        maxRetries: 0,
+        timeout: { firstChunkMs: 30000, chunkMs: 15000, totalMs: 300000 },
+      });
     } catch (error) {
-      if (error instanceof StructuredGenerationError) {
+      if (NoObjectGeneratedError.isInstance(error)) {
         throw new ScriptModelFormatError(error.message, {
           cause: error,
-          usage: error.usage,
-          rejectedText: error.rejectedText,
+          usage: usageOf(error.usage),
+          rejectedText: error.text,
         });
       }
       throw error;
     }
+
+    return { value: result.output, usage: usageOf(result.usage) };
   }
 }

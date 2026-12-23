@@ -1,0 +1,186 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SocialRadio config",
+  "type": "object",
+  "required": [
+    "models"
+  ],
+  "properties": {
+    "models": {
+      "type": "object",
+      "required": [
+        "providers",
+        "roles"
+      ],
+      "properties": {
+        "providers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "package",
+              "create"
+            ],
+            "properties": {
+              "package": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Installed npm package of the AI SDK provider."
+              },
+              "create": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Factory export to call with the provider options."
+              },
+              "options": {
+                "type": "object",
+                "description": "Provider-specific options passed to the factory. ${ENV_NAME} placeholders are supported."
+              },
+              "apiKeyEnvs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "description": "Environment variable names holding this provider account's API keys. Keys are tried in order before moving to the next route."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "roles": {
+          "type": "object",
+          "required": [
+            "writer",
+            "reviewer",
+            "story_gate"
+          ],
+          "properties": {
+            "writer": {
+              "allOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "routes"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "language"
+                    },
+                    "routes": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "provider",
+                          "model"
+                        ],
+                        "properties": {
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "capabilities": {
+                            "type": "object",
+                            "properties": {
+                              "vision": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "reviewer": {
+              "allOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "routes"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "language"
+                    },
+                    "routes": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "provider",
+                          "model"
+                        ],
+                        "properties": {
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "capabilities": {
+                            "type": "object",
+                            "properties": {
+                              "vision": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "story_gate": {
+              "allOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "routes"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "decision"
+                    },
+                    "routes": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "provider",
+                          "model"
+                        ],
+                        "properties": {
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

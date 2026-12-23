@@ -31,7 +31,7 @@ services:
     image: node:24-alpine
     command: ["node", "-e", "setInterval(() => {}, 1 << 30)"]
   # Tier 1 mock for the Jev gate (/v1/systemone) and writer/reviewer
-  # structured calls (WRITER_LLM_* / REVIEWER_LLM_*). The app's AI SDK, LlmService,
+  # structured calls. The test model config names these routes. The app's AI SDK,
   # schema parsing and validation stay real; only the provider endpoint is mock.
   # It lives only on the public-unicast mock_public network so rss-mock can pass
   # the app's safe-URL checks without weakening them.
@@ -82,6 +82,8 @@ services:
       INTERNAL_SERVICE_SECRET: tier1-internal-secret
       REDDIT_FETCHER_URL: http://fetcher-mock:4011
       VOICE_SERVICE_URL: http://voice-mock:4012
+    volumes:
+      - ../tests/model-config:/usr/src/app/config-tier1:ro
     networks:
       default: {}
       mock_public: {}
@@ -115,6 +117,8 @@ services:
       INTERNAL_SERVICE_SECRET: tier1-internal-secret
       REDDIT_FETCHER_URL: http://fetcher-mock:4011
       VOICE_SERVICE_URL: http://voice-mock:4012
+    volumes:
+      - ../tests/model-config:/usr/src/app/config-tier1:ro
     networks:
       default: {}
       mock_public: {}
@@ -181,6 +185,9 @@ services:
       STORAGE_ACCESS_KEY: socialradio-local
       STORAGE_SECRET_KEY: socialradio-local-secret
       STORAGE_PUBLIC_URL: http://localhost:9000/socialradio-media
+      MODEL_CONFIG_PATH: /usr/src/app/config-tier1/config.json
+    volumes:
+      - ../tests/model-config:/usr/src/app/config-tier1:ro
     networks:
       default: {}
       mock_public: {}

@@ -157,12 +157,12 @@ environment variables those steps need are not written down anywhere.
 
 ### 2.8 Tier 1 Docker acceptance now uses the current contracts (migrated)
 
-`npm run gate` is green (128 suites / 1,248 tests plus CLI 7 suites / 43 tests).
+`npm run gate` is green (129 suites / 1,240 tests plus CLI 7 suites / 43 tests).
 Tier 1's nine black-box suites and its deterministic mocks are migrated:
 `deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS and media, and
 `deployment/mocks/fetcher-server.mts` serves Reddit fixtures. Compose and
-`deployment/tests/tier1.env` use the `TYPESAFE_API_KEY`/`GATE_JEV_*`, `WRITER_LLM_*` and `REVIEWER_LLM_*` paths, and the suites
+`deployment/tests/tier1.env` points at `deployment/tests/model-config/config.json`, and the suites
 exercise line-up fill, story pick/hold/air, claims, the news path, audio storage and
 continuity refusal against the real app, workers, database and storage. `StoryMatchService` is now an active
 cache: grouping reuses current-version positive and complete negative outcomes,
@@ -271,27 +271,15 @@ no Reddit credentials anywhere.
 
 ### 3.3 The language model
 
-Model calls are split by role. Writer and reviewer share the `LlmProvider` adapter registry in
-`src/infrastructure/llm/llm-provider.ts`; the built-in adapter uses the official
-`@ai-sdk/deepseek` provider. `LLM_PROVIDER` selects the adapter (default
-`deepseek`); `WRITER_LLM_PROVIDER` and `REVIEWER_LLM_PROVIDER` can override it.
-Writer and reviewer read their own `*_API_KEY`, `*_BASE_URL`, `*_MODEL` and
-`*_VISION_MODEL`, falling back per setting to `LLM_*`. The story gate is
-TypeSafe Jev instead: it needs `TYPESAFE_API_KEY` and optionally
-`GATE_JEV_MODEL` and `GATE_JEV_BASE_URL`. It sends one state and one Noul
-question and thresholds the returned probability at 0.7; there is no score or
-reason. Writer and reviewer image input stays off unless their explicit vision
-model is set; the gate does not send images.
-The adapter contract, add-provider steps and limits are in
-[architecture.md](../architecture.md#model-provider-boundary).
-
-- **Blocks:** predictable cost and availability. There is no live-provider
-  contract test; a gate outage leaves the story open and retries later, and a
-  script-model provider outage stops the slot fill and releases its holds.
-- **Done means:** a paid first-party provider (or per-role providers) with a
-  contract test, which is also when the deferred second-provider fallback becomes
-  worth building.
-
+Model calls split by role. Writer and reviewer are `kind: "language"` roles and the story gate
+is a `kind: "decision"` role in `config/config.json`. Each role has an ordered route list.
+A provider entry names an AI SDK package/factory (`package`, `create`, optional `options`)
+and an `apiKeyEnvs` list; `ModelProviderLoader` dynamically loads those packages and
+`runModelFallback` tries the candidates in order on any provider failure. No vendor
+adapter class is registered in source. The gate maps its Boolean decision probability
+to good at 0.7; there is no score or reason. A route marked `capabilities.vision: true`
+is eligible for images; all other routes and the gate stay text-only.
+See [docs/architecture.md](../architecture.md#model-provider-boundary).
 ## Deliberately not on this list
 
 - **The black-box Docker suites stay black box**; when migrated they are not ported

@@ -2,7 +2,7 @@
 
 **Main docs:** open [index.html](index.html) for the docs home. The locked content-pipeline decisions are in [content-pipeline-decisions.md](content-pipeline-decisions.md), the explainer in [content-pipeline.html](content-pipeline.html), and the low-level design plus implementation status in [content-pipeline-low-level-design.md](content-pipeline-low-level-design.md). This README stays the reference map for implementation detail; the code is the authority.
 
-Last verified against the repository: **2026-12-22**.
+Last verified against the repository: **2026-12-23**.
 
 **Field reporter — removed from the MVP code on 2026-12-20 (script contract v2).** It is a v2 idea only: no reporter field, speaker, story choice, voice map or voice continuity remains. See [content-pipeline-decisions.md](content-pipeline-decisions.md).
 
@@ -70,7 +70,7 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
 
 **Known validation gaps (2026-12-22):**
 
-- `npm run gate` is green (128 suites / 1,248 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` is green (129 suites / 1,240 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate and writer/reviewer models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
@@ -136,19 +136,19 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
 - Model image input is implemented. `storyImagePaths` keeps ordered unique stored raster references
   from included material; `ModelImageLoader` reads those objects, validates PNG/JPEG/GIF/WebP bytes,
   and skips unreadable objects without hiding the text material. The writer and reviewer send
-  image content only when their role has an explicit `WRITER_LLM_VISION_MODEL` or
-  `REVIEWER_LLM_VISION_MODEL` (falling back to `LLM_VISION_MODEL`); text-only roles are never
-  given images. The story gate is TypeSafe Jev: one `state` and one `good_seed` Noul question
+  image content only through a route marked `capabilities.vision: true` in
+  `config/config.json`; text-only routes and the gate are never given images. The story gate is TypeSafe Jev: one `state` and one `good_seed` Noul question
   with true/false criteria. It returns only a probability thresholded to a good/bad
   verdict, with no score, reason or image input. Writer/reviewer vision settings are
   unchanged. Tier 1 checks writer and reviewer image parts only.
-- Model providers are swappable behind `LlmProvider` and `LlmProviderRegistry`
-  (`src/infrastructure/llm/llm-provider.ts`): `LLM_PROVIDER` (default `deepseek`)
-  and the per-role provider settings select a registered adapter, while
-  `LlmService` owns generation and error handling. `llm.service.spec.ts` wires a
-  second in-memory provider through settings. Adding a provider is an adapter and
-  registry change, not a story/script/prompt/schema change; there is no plugin
-  loading, automatic fallback routing or live-provider contract test. See
+- Model routes live in `config/config.json`. Each role (`writer`, `reviewer`,
+  `story_gate`) has an ordered route array; a provider entry names an AI SDK
+  package/factory and an `apiKeyEnvs` list. `ModelProviderLoader` dynamically
+  loads provider packages, and `runModelFallback` tries each candidate in order
+  with no vendor-specific classifier. Writer/reviewer are language models; the
+  gate is a decision model. Compose mounts the config directory read-only into
+  `app` and `pipeline-worker`, and the file is reread on each call. No provider
+  adapter class is registered in source. See
   [architecture.md](architecture.md#model-provider-boundary).
 - `story_match` is now a per-pass reusable evidence cache, not an HTTP endpoint or an LLM prompt
   cache. `StoryPrepService` prefetches outcomes for the current `GROUPING_METHOD_VERSION` inside

@@ -88,46 +88,36 @@ slice contracts; it does not own collection, grouping or gating logic.
 
 ## Model provider boundary
 
-All model calls go through `LlmService` (`src/infrastructure/llm/llm.service.ts`),
-which owns structured and text generation, timeouts and error mapping. Provider
-construction is behind `LlmProvider` and `LlmProviderRegistry`
-(`src/infrastructure/llm/llm-provider.ts`). `DeepSeekLlmProvider`
-(`src/infrastructure/llm/deepseek-llm-provider.ts`) is the only built-in adapter;
-it owns the `@ai-sdk/deepseek` connection and the vision-model allowlist. The
-writer and reviewer reach this layer through `AiSdkScriptModel` and the
-script-owned `ScriptModel` boundary. The story gate is separate: it uses
-`JevGateDecisionClient` with Jev state/Noul decisions, not this LLM layer.
+Model calls go through the config-driven AI SDK router in
+`src/infrastructure/llm/`. `ModelConfigStore` reads `config/config.json` on
+each call; `ModelProviderLoader` dynamically imports the provider package and
+factory named in config; and `runModelFallback` tries the role’s routes in
+order until one succeeds. There are no vendor adapter classes registered in
+source. Compose bind-mounts the config directory read-only into `app` and
+`pipeline-worker`, so editing the host file applies without rebuilding the
+image. `MODEL_CONFIG_PATH` can point at another mounted file; the default is
+`config/config.json`, validated by `config/config.schema.json`.
 
-`LLM_PROVIDER` selects a registered adapter for the writer and reviewer.
-`WRITER_LLM_PROVIDER` and `REVIEWER_LLM_PROVIDER` override it per role; otherwise
-`LLM_PROVIDER` is the fallback. The gate uses `TYPESAFE_API_KEY` and optional
-`GATE_JEV_MODEL` / `GATE_JEV_BASE_URL`, not LLM_PROVIDER. Each role's `*_API_KEY`, `*_BASE_URL`, `*_MODEL`
-and `*_VISION_MODEL` follow the existing fallback to the matching `LLM_*`
-settings. `deepseek` is the default.
+Writer and reviewer reach the router through `AiSdkScriptModel` and the
+script-owned `ScriptModel` boundary. Each role declares `kind: "language"` and
+an ordered `routes` array. A route names a configured provider and model. A
+provider entry supplies `package`, `create` and optional `options`; its
+`apiKeyEnvs` names environment variables whose keys are tried in order before
+the next route. A provider-call failure moves to the next candidate. AI SDK
+`maxRetries` is disabled so this route order is the retry policy. A
+schema-invalid structured answer becomes `ScriptModelFormatError` and goes back
+to the existing repair loop instead. Routes with `capabilities.vision: true`
+are the only candidates used for image input.
 
-Adding a provider is a code change in one adapter:
+The story gate is a separate `story_gate` role with `kind: "decision"`.
+`AiSdkGateDecisionClient` uses AI SDK `experimental_decide`: the direct-API
+Noul request maps to a Boolean question, and the returned probability is
+thresholded by `parseGateDecision`. It uses the same ordered route fallback
+and does not share writer/reviewer routes.
 
-1. Depend on that vendor's official Vercel AI SDK provider package and implement
-   `LlmProvider`: `id`, `createLanguageModel({ apiKey, baseURL, model })` and
-   `supportsVision(model)`.
-2. Add its instance to the `LLM_PROVIDERS` factory in `LlmModule`
-   (`src/infrastructure/llm/llm.module.ts`).
-3. Set `LLM_PROVIDER` (or a role-specific provider setting), credentials, base
-   URL and model in the environment.
-
-No story rule, prompt, decision schema, stored field or `ScriptModel` caller
-changes. `llm.service.spec.ts` exercises this route with a second in-memory
-provider selected by settings.
-
-The limits of the seam are deliberate: provider adapters are compiled and
-registered, not loaded as plugins by name. There is no automatic fallback, load
-balancing or cost routing between providers. The connection contract carries
-only `apiKey`, `baseURL` and `model`, so a provider with other credential fields
-needs an adapter-specific code change. A provider must implement the AI SDK
-`LanguageModel` interface and support the `generateText` + `Output.object`
-structured path and `streamText`. Vision capability is adapter-owned, not
-discovered at runtime. The wiring is unit-tested; Tier 1 uses deterministic
-mocks, and there is no live alternate-provider contract test.
+`apiKeyEnvs` contains only environment variable names; secrets stay in the
+environment. Dynamic provider packages are installed dependencies — we do not
+install arbitrary packages at runtime.
 
 ## Enforced guardrails
 

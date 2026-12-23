@@ -1,16 +1,15 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { LlmModule } from '../llm/llm.module';
+import { AiSdkGateDecisionClient } from './ai-sdk-gate-decision.client';
 import { GATE_DECISION_CLIENT } from './gate-decision.client';
-import { JevGateDecisionClient } from './jev-gate-decision.client';
 
 @Module({
-  imports: [ConfigModule],
+  imports: [LlmModule],
   providers: [
+    AiSdkGateDecisionClient,
     {
       provide: GATE_DECISION_CLIENT,
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) =>
-        new JevGateDecisionClient(configService),
+      useExisting: AiSdkGateDecisionClient,
     },
   ],
   exports: [GATE_DECISION_CLIENT],

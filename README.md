@@ -41,9 +41,8 @@ requests, and the audio is static files served from object storage.
 
 ```sh
 cp .env.example .env
-# Fill in TYPESAFE_API_KEY for the Jev story gate, plus LLM_API_KEY for writer/reviewer.
-# Set WRITER_LLM_MODEL and REVIEWER_LLM_MODEL; credentials and base URL fall back
-# to the shared LLM_* values. Writer and reviewer use the AI SDK; the gate uses Jev.
+# Fill in the provider API key variables named by config/config.json.
+# Edit config/config.json to add, remove or reorder model routes.
 docker compose -f deployment/docker/docker-compose.yml up --build
 ```
 
@@ -122,7 +121,7 @@ sh deployment/tests/run-docker-test.sh all   # Tier 1: the full stack against mo
 sh deployment/tests/run-contract-tests.sh    # Tier 2: live reddit and voice probes
 ```
 
-`npm run gate` is green today: **128 suites / 1,248 tests** plus **CLI 7 suites / 43 tests**.
+`npm run gate` is green today: **129 suites / 1,240 tests** plus **CLI 7 suites / 43 tests**.
 It covers the content pipeline, story lifecycle, grouping, typed gate, writer/reviewer loop,
 line-up and slot filling, script validation, voice casting contract and architecture guardrails.
 
@@ -131,12 +130,11 @@ the real app, workers, database and object storage against deterministic mock pr
 `deployment/mocks/model-server.mts` serves the typed gate and writer/reviewer structured calls,
 `deployment/mocks/content-server.mts` serves RSS articles and images, `fetcher-server.mts` serves
 Reddit fixtures, and `voice-server.mts` replays a fixed test recording. Compose and
-`deployment/tests/tier1.env` wire the `TYPESAFE_API_KEY`/`GATE_JEV_*`, `WRITER_LLM_*` and `REVIEWER_LLM_*` model paths, RSS/article URLs and
+`deployment/tests/tier1.env` points at `deployment/tests/model-config/config.json`, which maps writer, reviewer and gate to the mock provider routes; they also carry RSS/article URLs and
 storage settings. The suites cover auth, line-ups, security, playback, scraping/RSS/media/link
 capture, story prep/gate/claims, writing/reviewing, audio storage, broadcasting and continuity
 refusal. Image bytes are passed to models that declare image input: writer and reviewer
-roles need an explicit `WRITER_LLM_VISION_MODEL` / `REVIEWER_LLM_VISION_MODEL`, and
-the Jev gate is text-only. The committed voice fixture is
+role routes opt in to images with `capabilities.vision: true`; the Jev gate is text-only. The committed voice fixture is
 **not** output from the locked TTS engine; a live smoke has separately exercised that
 boundary, but Tier 1 remains deterministic. Exact, perceptual-hash, local OCR-text and local-feature (ORB via the npm
 `@techstark/opencv-js` WASM build) image matching are implemented in grouping and covered by the

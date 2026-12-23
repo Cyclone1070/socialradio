@@ -109,10 +109,10 @@ brief and continuity directive. For each picked story it includes:
 There are no excerpts, top-comment subsets, model-written digests or unrelated
 stories in the prompt. Stored material is text plus image metadata/references.
 Separately, `storyImagePaths` and `ModelImageLoader` read stored raster bytes.
-The writer and reviewer receive them as image content only when their role has
-an explicit vision model configured: `WRITER_LLM_VISION_MODEL` or
-`REVIEWER_LLM_VISION_MODEL` (falling back to `LLM_VISION_MODEL`). Without one,
-the role is text-only and stored image bytes are not loaded for it.
+The writer and reviewer receive them as image content only through routes
+marked `capabilities.vision: true` in `config/config.json`. Routes without that
+capability, and every route for the text-only story gate, are never given
+images.
 
 The system prompt does not carry the duration-derived word target; `buildScriptPrompt` adds the target/range in its user message. The structured request carries the response schema. Allowed speakers are supplied as data. Prompt instructions say material is a seed and may be expanded while staying consistent.
 
@@ -133,18 +133,20 @@ Each prompt is an independent call through the injected `ScriptModel` interface
 (`src/infrastructure/llm/script-model.ts`), implemented by
 `AiSdkScriptModel` (`src/infrastructure/llm/ai-sdk-script-model.ts`) with the
 Vercel AI SDK. There is no hidden writer transcript carried between prompts.
-The writer's provider, model, API key and base URL are read from `WRITER_LLM_*`,
-falling back per setting to the matching `LLM_*` value. `LLM_PROVIDER` selects
-the registered `LlmProvider` adapter (default `deepseek`; see
-[architecture.md](architecture.md#model-provider-boundary)). The adapter sends the Zod schema through `Output.object` and
-returns its parsed value and token usage. A schema-invalid answer is a
-`ScriptModelFormatError`; it ends that model request and is handled by the
-existing validation-repair path (no automatic model retry).
+The writer role resolves an ordered route list from `config/config.json`; a
+provider entry names an AI SDK package/factory, so changing providers is a
+config change. Each candidate's model is dynamically loaded by
+`ModelProviderLoader`; `runModelFallback` tries the list in order. The adapter
+sends the Zod schema through `Output.object` and returns its parsed value and
+token usage. A schema-invalid answer is a `ScriptModelFormatError`; it stops
+that call and is handled by the existing validation-repair path. Provider
+calls set AI SDK `maxRetries` to 0 so route order owns retries. See
+[architecture.md](architecture.md#model-provider-boundary).
 
 ## Reviewer and the code-owned loop
 
 Reviewer calls use the same `ScriptModel` interface with role `reviewer` and
-separate `REVIEWER_LLM_*` settings (including its provider override). Each review
+its own ordered route list in `config/config.json`. Each review
 prompt is an independent structured call. It sees the slot brief, the same
 complete picked material, the current script and prior reviews rendered by
 `formatReviewHistory`; it never sees hidden writer reasoning, gate verdicts or a
@@ -240,16 +242,18 @@ whether a story is a strong seed. The request is Jev's shape: one `state` (only
 the post/article title, its text and all comment bodies, with reply indentation and
 OP marks) and one `questions.good_seed` Noul question with `instructions` and
 `true` / `false` criteria. There is no prose response.
-`JevGateDecisionClient` posts this to `/v1/systemone` and returns the probability
+`AiSdkGateDecisionClient` posts this to `/v1/systemone` and returns the probability
 from `answers.good_seed.noul`.
 
 `parseGateDecision` turns that probability into the only gate outcome we need:
 `good` at or above 0.7, otherwise `bad`. There is no score, written reason or
 reason-code list. Those fields no longer exist in the schema. The gate does not send images; it is text-only.
 
-Configuration is `TYPESAFE_API_KEY` plus optional `GATE_JEV_MODEL` (default
-`jev-1.16.0`) and `GATE_JEV_BASE_URL` (default `https://api.typesafe.ai`).
-Writer and reviewer LLM settings and their image input remain unchanged.
+The gate is the `story_gate` role in `config/config.json`, with an ordered
+`routes` list of decision-modality providers (for example direct TypeSafe Jev,
+then Jev through the Vercel AI Gateway). `AiSdkGateDecisionClient` calls AI SDK
+`experimental_decide` with a boolean version of the same question. Provider
+credentials are named by each provider entry's `apiKeyEnvs`.
 
 ## Voice delivery boundary
 

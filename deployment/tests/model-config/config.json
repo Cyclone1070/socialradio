@@ -1,0 +1,62 @@
+{
+  "models": {
+    "providers": {
+      "mock-language": {
+        "package": "@ai-sdk/openai-compatible",
+        "create": "createOpenAICompatible",
+        "options": {
+          "name": "tier1-mock",
+          "baseURL": "http://mocks:4010/v1"
+        },
+        "apiKeyEnvs": [
+          "MOCK_MODEL_API_KEY"
+        ]
+      },
+      "mock-decision": {
+        "package": "@ai-sdk/typesafe-ai",
+        "create": "createTypeSafeAi",
+        "options": {
+          "baseURL": "http://mocks:4010/v1"
+        },
+        "apiKeyEnvs": [
+          "MOCK_MODEL_API_KEY"
+        ]
+      }
+    },
+    "roles": {
+      "writer": {
+        "kind": "language",
+        "routes": [
+          {
+            "provider": "mock-language",
+            "model": "mock-writer-model",
+            "capabilities": {
+              "vision": true
+            }
+          }
+        ]
+      },
+      "reviewer": {
+        "kind": "language",
+        "routes": [
+          {
+            "provider": "mock-language",
+            "model": "mock-reviewer-model",
+            "capabilities": {
+              "vision": true
+            }
+          }
+        ]
+      },
+      "story_gate": {
+        "kind": "decision",
+        "routes": [
+          {
+            "provider": "mock-decision",
+            "model": "jev-mock"
+          }
+        ]
+      }
+    }
+  }
+}
