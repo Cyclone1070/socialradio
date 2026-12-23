@@ -1,6 +1,6 @@
 # TTS pipeline
 
-Last verified: **2026-12-22**. Status: **locked and implemented**. The
+Last verified: **2026-12-23**. Status: **locked and implemented**. The
 provider/worker boundary is described in [provider-boundary.md](provider-boundary.md).
 
 **MVP scope — 2026-12-20: the field reporter was removed from the MVP code in the script contract v2 rework.** The locked pipeline's MVP derived voices are guest/caller only.
@@ -303,5 +303,6 @@ batchUsed=true and no guard fields. Warm `render_timing` total was 1,245 ms for
 1. Listen to the new derived voices and complete the structural-v1 / echo-comb
    pre-screens.
 2. Benchmark GPU memory snapshots and T4 vs L4 after production inter-arrival
-   data; run the quality gates on turn batching before deciding whether to
-   enable it (speed measured at 2.83x on 128 prompts; quality not cleared).
+   data. Turn batching at batch-64 is the implemented production path; review
+   the measured quality/cost results in the sections above before further
+   batching changes.

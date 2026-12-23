@@ -4,7 +4,7 @@ The fetcher is a root-level sidecar. Its detailed, code-adjacent documentation i
 [../reddit-fetcher/README.md](../reddit-fetcher/README.md); this page records the
 contract and the decisions that matter to the app.
 
-Last verified: **2026-12-18**.
+Last verified: **2026-12-23**.
 
 ## Default path: rendered browser DOM
 
@@ -43,6 +43,17 @@ reaches the word target with the comments Reddit ranks as most split; the final
 response is still deduplicated and sorted by score (`finalizeComments` in
 `reddit-fetcher/src/comments.ts`), not by controversy. Implemented in
 `reddit-fetcher/src/comment-collection.ts` and `reddit-fetcher/src/scraper.ts`.
+
+
+## Browser context rotation
+
+`reddit-fetcher/src/browser-session.ts` keeps one browser context per subreddit.
+It closes an idle context after 10 minutes (`CONTEXT_IDLE_MS`), marks a context stale
+when Reddit's `x-ratelimit-remaining` header is at or below
+`REDDIT_CONTEXT_QUOTA_MIN` (default 40), and also rotates after
+`REDDIT_CONTEXT_MAX_PAGES` pages in one context (default 18).
+`REDDIT_CONTEXT_QUOTA_FLOOR` (default 10) is the exhaustion floor. These are
+anti-429 heuristics, not a guarantee: Reddit can still rate-limit a fresh context.
 
 ## Post payload
 

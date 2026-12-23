@@ -65,6 +65,9 @@ no URL or media fields.
 | `PORT` | HTTP port (defaults to 3000) |
 | `LOG_LEVEL` | Pino level (defaults to `info`) |
 | `REDDIT_EMBED_COMMENTS` | `true` tries the experimental embed before Chromium; default `false`. Its comments still require the rendered thread post gate. |
+| `REDDIT_CONTEXT_QUOTA_MIN` | Rotate a browser context when Reddit's remaining quota is at or below this value (default 40). |
+| `REDDIT_CONTEXT_QUOTA_FLOOR` | Quota value that marks the current context exhausted (default 10). |
+| `REDDIT_CONTEXT_MAX_PAGES` | No more than this many pages per browser context before rotation (default 18). |
 
 ## Commands
 

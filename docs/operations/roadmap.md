@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 What SocialRadio needs and does not have yet. Last verified against the code:
-**2026-12-21**.
+**2026-12-23**.
 
 This is the one place a "not built yet" belongs. Completed implementation logs
 live in [../archive/](../archive/); current architecture is
@@ -67,7 +67,7 @@ The liner starts on the last syllable of the goodbye, in a new voice, with no st
   so playback needs no new step. The repo has `fluent-ffmpeg` in `package.json`, but
   there is no current mix step in `media-tools` or the voice service.
 
-## 2. Never built
+## 2. Built or partially built, not fully accepted
 
 ### 2.1 A listener client
 
@@ -144,8 +144,7 @@ for the app without a concrete provisioning need.
 
 ### 2.7 No deploy pipeline and no rollback
 
-`ci.yml` runs the gate and the Tier 1 Docker suites (migrated to the current contracts;
-see 2.8). Nothing promotes a build: no migrate, manifest promote, seed, or boot. The
+`ci.yml` runs the gate, the Tier 1 Docker suites and a pull-request-only Tier 2 contracts job (requires repository secrets; strict SKIP exit 2). Nothing promotes a build: no migrate, manifest promote, seed, or boot. The
 environment variables those steps need are not written down anywhere.
 
 - **Blocks:** shipping. The media path has only run inside the test stack, where the
@@ -248,8 +247,8 @@ Nina/Sam/Bob hosts and the 24-id derived caller pool. The former msedge
 dependency no longer blocks operation.
 
 - **Still open:** listen to the 24 new derived voices and finish the
-  structural-v1 / echo-comb pre-screens. No warm OpenVoice batch-cost
-  measurement exists yet.
+  structural-v1 / echo-comb pre-screens. Warm OpenVoice batch-cost measurements are
+  recorded in [../tts/pipeline.md](../tts/pipeline.md).
 - **Done for the engine:** `/synthesize` now takes the script plus channel
   context, rotation hint and deadline in an authenticated envelope and returns
   a typed voice cast. Per-channel rotation and segment voice evidence are
@@ -296,12 +295,12 @@ See [docs/architecture.md](../architecture.md#model-provider-boundary).
 
 ## Next step
 
-Migrate Tier 1 to the new contracts (2.8) and build the missing mocks, so the
-content pipeline has end-to-end acceptance beyond the unit gate. In parallel, put a
-real listener on a real station: the section 1 items, an edge config from 2.5, and
-a browser or phone pointed at a public channel. That is the only check that
-exercises the product the way a listener does, and it forces the two decisions with
-real lead time — Reddit access (3.2) and the locked voice pipeline (3.1).
+Follow [../testing.md](../testing.md): rerun the final all-nine Tier 1 pass, run a complete
+Tier 2 with reachable live fetcher and voice services, then work the open
+release blockers in this roadmap (deployment/rollback, Reddit access and the TTS
+listening/cost items). Put a real listener on a real station before calling the
+service launch-ready; that is still the only check that exercises the product the
+way a listener does.
 
 ## Related
 

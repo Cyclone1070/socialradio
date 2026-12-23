@@ -38,8 +38,10 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
 | Working on TTS or listening to voices | [tts/README.md](tts/README.md), [tts/cast.md](tts/cast.md), [tts/pipeline.md](tts/pipeline.md), [tts/provider-boundary.md](tts/provider-boundary.md) |
 | Running or changing TTS quality gates | [tts/quality-gates.md](tts/quality-gates.md) |
 | Sizing the monthly TTS GPU bill | [tts/pipeline.md](tts/pipeline.md#cost) |
+| Managing the music/break-liner library | [../media-tools/library/README.md](../media-tools/library/README.md) |
 | Scaling the app or debugging claims | [operations/scaling.md](operations/scaling.md) |
 | Looking for unfinished work | [operations/roadmap.md](operations/roadmap.md) |
+| Running or auditing tests / handing over | [testing.md](testing.md) |
 | Looking for old reasoning | [archive/README.md](archive/README.md) |
 
 ## Rules for docs
@@ -52,6 +54,8 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
 6. **Archive is not current.** Files under `docs/archive/` explain history; they do not describe today's behaviour.
 
 ## Verification status
+
+See [testing.md](testing.md) for the exact QA tiers, commands, exit codes and the 2026-12-23 audit evidence.
 
 | Doc | Verified against |
 |---|---|
@@ -70,7 +74,7 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
 
 **Known validation gaps (2026-12-23):**
 
-- `npm run gate` is green (129 suites / 1,240 tests + CLI 7 suites / 43 tests). Tier 1 has nine
+- `npm run gate` passed on 2026-12-23 (129 suites / 1,240 tests + CLI 7 suites / 43 tests). Tier 1 has nine
   black-box suites against the real app, workers, database and storage, with deterministic mocks
   under `deployment/mocks/` for the typed gate and writer/reviewer models, RSS/article/media fetches, Reddit fetch
   and voice. A green Tier 1 run verifies those integration paths through mocks, not provider
@@ -78,12 +82,13 @@ The complete current writer, reviewer and Jev story-gate prompts are in [prompts
   migration, grouping cache `v4`, runner `tesseract-ocr` + `tesseract-ocr-data-eng` and the
   embedded OpenCV.js WASM dependency. Local-feature behaviour itself is covered by the unit gate
   with real rotated/cropped raster fixtures rather than a dedicated Tier 1 assertion.
+  After the 2026-12-23 QA hardening, one full Tier 1 run passed 8/9; only 07 failed because three call-in fixtures were under the 600-character gate precheck minimum. Extending those fixtures made the isolated 07 pass. A final single all-nine run after that last fixture edit was not recorded. See [testing.md](testing.md).
 - Tier 2 now runs `deployment/tests/contracts/llm-contract.ts` against the configured live
   model routes (writer/reviewer structured responses and the Jev decision), plus
   `reddit-contract.ts` and `voice-contract.ts`. `run-contract-tests.sh` exits 1 on a failed
   probe and 2 when a probe reports SKIP: an unavailable service is not a pass. These probes
   cannot establish model answer quality, TTS listening quality or production deployment
-  readiness.
+  readiness. On 2026-12-23 the live LLM probe passed all 8 checks; the Reddit and voice probes were skipped because local services were not running, so the runner exited 2 (INCOMPLETE).
 - The locked Libra-TTS + OpenVoice V2 renderer is wired into `voice-service` through
   `VOICE_RENDERER=libra-openvoice-v2` and the authenticated Modal worker. The voice-service
   gate is green (11 suites / 94 tests) and Python renderer tests pass (33, in CI); live four-turn smokes at batch64 succeeded and
@@ -173,4 +178,4 @@ sh deployment/tests/run-contract-tests.sh     # Tier 2: live LLM, Reddit and voi
 For docs-only changes, at minimum verify every referenced path still exists and every code symbol
 still exists. TTS gates are separate from `npm run gate`; see
 [tts/quality-gates.md](tts/quality-gates.md). The current docs were checked against the code on
-2026-12-22.
+2026-12-23.

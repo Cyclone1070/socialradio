@@ -1,6 +1,6 @@
 # Running more than one app instance
 
-Last verified: **2026-12-21** (first audited 2026-10-01). Verdict: several app,
+Last verified: **2026-12-23** (first audited 2026-10-01). Verdict: several app,
 scrape-worker and pipeline-worker processes can run against the same database
 without corrupting channel, queue, source or story state. Paid work is serialized
 per channel (buffer fill, story preparation) and per RSS feed by database claims.
@@ -204,11 +204,11 @@ doubles the rate the pacer exists to hold down.
   `LINK_MAX_BYTES` and `LINK_MAX_REDIRECTS`. Image bytes are stored once per
   SHA-256 under `reddit/images/`; video-kind posts store metadata only. The link
   snapshot cache is in-process and bounded (above).
-- **Speech client:** still has **no explicit timeout** in
-  `src/voice/audio.service.ts`. The voice-service render job now has a
-  `VOICE_RENDERER_TIMEOUT_MS` per HTTP attempt (default 180000 ms) plus one
-  retry, but the app's fetch is not bounded by that. Add a deadline for the
-  slower GPU service.
+- **Speech client:** `src/voice/audio.service.ts` bounds its fetch with
+  `AbortSignal.timeout(remainingMs)` derived from the request's
+  `deadlineAtEpochMs` (see `src/voice/render-deadline.ts`). The voice-service
+  render job has its own `VOICE_RENDERER_TIMEOUT_MS` per HTTP attempt. Keep those
+  two budgets aligned when changing either side.
 - **Not done:** cancelling an in-flight model call the moment a claim is lost. For
   the buffer lease the cap stops renewals and the next checkpoint stops the next
   paid step, but one call can still finish. The story-preparation claim has the

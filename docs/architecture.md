@@ -3,7 +3,7 @@
 This is the placement and runtime contract for SocialRadio. It is a summary of
 the rules enforced by `src/architecture.spec.ts`; if they disagree, the spec wins.
 
-Last verified: **2026-12-21**.
+Last verified: **2026-12-23**.
 
 ## Runtime shape
 
@@ -58,7 +58,7 @@ pipeline-worker (same app image, no HTTP port, poll-only)
    For example, `content/content.contract.ts` is implemented by `content` and
    imported by a caller; `story/story.contract.ts` and
    `script/script.contract.ts` follow the same rule. There is no shared
-   `src/domain/` package.
+   domain package.
 4. **A payload type lives with its producer.**
    `content/types/content-item.types.ts` and `content/types/source.types.ts` are
    the content shapes; `story/types/story.types.ts` carries `StoryMaterial`
@@ -158,6 +158,8 @@ a matching schema mapping.
   whole loop; it is regenerated when a line-up is saved and when a loop ends,
   never mid-loop. A fill block is at most two talk slots
   (`SlotFillerService.fillBlock`) and never crosses a loop boundary.
+- The material around talk blocks is policy in `src/channel/break-shape.ts` (`breakShape`): a break is one break liner plus one music track; a watchdog filler is two music tracks, with a break liner only when it follows a talk or jingle. `QueueService.appendBlock` prepends a jingle when the previous segment in the queue is music and the next block starts with talk; a break does not own the jingle. See [content-pipeline-decisions.md](content-pipeline-decisions.md#line-up-and-loop).
+- `MediaService.draw` (`src/media/media.service.ts`) checks the bucket before serving a music, break liner or jingle row. Rows whose object is missing are excluded (with a warning); if nothing servable remains the pool is empty. The in-process existence cache is per app instance.
 - `PlaybackService` notices low runway and calls `QueueService.bufferAhead`.
   A channel-row claim lease serializes fills. `SlotFillerService` picks stories
   through `StoryContract.pickForSlot` (holding them under the buffer claim token),

@@ -160,13 +160,15 @@ app-owned config loader, structured script model and gate decision client agains
 configured model routes; `reddit-contract.ts` and `voice-contract.ts` cover their live
 services. The runner exits 1 on a failed probe and 2 when any probe reports SKIP — an
 unavailable check is not a pass. These probes do not certify model response quality, real
-TTS listening or production deployment readiness.
+TTS listening or production deployment readiness. See [docs/testing.md](docs/testing.md) for the
+current QA map, verified state and remaining gaps.
 
 ## Docs
 
 Start at [docs/README.md](docs/README.md). It has the current decisions, verification status and
 known gaps, and a task → doc map.
 
+- [docs/testing.md](docs/testing.md) — QA tiers, commands, exit codes, audit evidence and release-confidence limits
 - [docs/architecture.md](docs/architecture.md) — placement rules, runtime shape and the guardrails `src/architecture.spec.ts` enforces
 - [docs/content-pipeline-decisions.md](docs/content-pipeline-decisions.md) — the locked content-pipeline decisions
 - [docs/content-pipeline-low-level-design.md](docs/content-pipeline-low-level-design.md) — the low-level design and current implementation status
@@ -178,4 +180,5 @@ known gaps, and a task → doc map.
 - [docs/tts/quality-gates.md](docs/tts/quality-gates.md) — approved gates and how to run them
 - [docs/operations/scaling.md](docs/operations/scaling.md) — multi-instance safety, claims and deadlines
 - [docs/operations/roadmap.md](docs/operations/roadmap.md) — what is still missing and what each gap blocks
+- [media-tools/library/README.md](media-tools/library/README.md) — authoring the music, break-liner and jingle library; manifest, speak/upload/seed/promote workflow
 - [docs/archive/](docs/archive/README.md) — completed plans and superseded research
